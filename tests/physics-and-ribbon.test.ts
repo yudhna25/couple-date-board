@@ -3,11 +3,19 @@ import {
   rubber,
   stepSignPhysics,
   computePerfProfile,
-  evaluateLoopState
+  evaluateLoopState,
+  computeSlidePillTransform
 } from '@/lib/physics';
 import { fillRibbonSplineBuffer } from '@/lib/ribbon-math';
 
 describe('Tactile Sign Physics & Low-End Device Guarantee', () => {
+  it('stretches tab pill horizontally (1.3x) and squashes vertically (0.84x) at mid-flight', () => {
+    const from = { left: 0, width: 100 } as DOMRect;
+    const to = { left: 200, width: 100 } as DOMRect;
+    const mid = computeSlidePillTransform(from, to, 0.5);
+    expect(mid.scaleX).toBeCloseTo(1.3, 1);
+    expect(mid.scaleY).toBeCloseTo(0.84, 2);
+  });
   it('applies rubberband diminishing resistance as drag distance increases', () => {
     const near = rubber(20, 120);
     const far = rubber(240, 120);

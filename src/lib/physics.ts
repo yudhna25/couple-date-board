@@ -122,3 +122,20 @@ export function evaluateLoopState(opts: {
 
   return { shouldKeepRaf: true, shouldDrawFrame: true };
 }
+
+export function computeSlidePillTransform(
+  fromRect: Pick<DOMRect, 'left' | 'width'>,
+  toRect: Pick<DOMRect, 'left' | 'width'>,
+  progress: number
+): { x: number; width: number; scaleX: number; scaleY: number } {
+  const t = Math.max(0, Math.min(1, progress));
+  const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const bell = Math.sin(t * Math.PI);
+
+  const x = fromRect.left + (toRect.left - fromRect.left) * ease;
+  const width = fromRect.width + (toRect.width - fromRect.width) * ease;
+  const scaleX = 1 + 0.3 * bell;
+  const scaleY = 1 - 0.16 * bell;
+
+  return { x, width, scaleX, scaleY };
+}
