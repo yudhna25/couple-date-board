@@ -153,6 +153,10 @@ export default function CoupleDateBoardApp() {
     return () => clearInterval(id);
   }, []);
 
+  const handlePreloaderComplete = useCallback(() => {
+    setPreloaderDone(true);
+  }, []);
+
   const heroDates = selectHeroDates(dates, nowMs);
   const currentHeroDate =
     heroDates.find((d) => d.id === selectedHeroDateId) || heroDates[0] || null;
@@ -246,7 +250,7 @@ export default function CoupleDateBoardApp() {
         <Preloader
           mascotPack={theme.mascotPack}
           ribbonText={theme.ribbonText}
-          onComplete={() => setPreloaderDone(true)}
+          onComplete={handlePreloaderComplete}
         />
       )}
 
