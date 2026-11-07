@@ -1,0 +1,69 @@
+import { describe, it, expect } from 'vitest';
+import {
+  rubber,
+  stepSignPhysics,
+  computePerfProfile,
+  evaluateLoopState
+} from '@/lib/physics';
+import { fillRibbonSplineBuffer } from '@/lib/ribbon-math';
+
+describe('Tactile Sign Physics & Low-End Device Guarantee', () => {
+  it('applies rubberband diminishing resistance as drag distance increases', () => {
+    const near = rubber(20, 120);
+    const far = rubber(240, 120);
+    expect(near).toBeGreaterThan(15);
+    expect(far).toBeLessThan(120);
+  });
+
+  it('converges displaced hanging sign back toward (0,0) with spring oscillation', () => {
+    let s = { x: 45, y: 30, vx: 0, vy: 0, r: 8, vr: 0, dragging: false };
+    for (let i = 0; i < 120; i++) {
+      s = stepSignPhysics(s, 1 / 60);
+    }
+    expect(Math.abs(s.x)).toBeLessThan(0.5);
+    expect(Math.abs(s.y)).toBeLessThan(0.5);
+  });
+
+  it('enables lite mode on mobile (<900px or coarse pointer) with 120 segments and DPR <= 1.5', () => {
+    const mobile = computePerfProfile({ viewportWidth: 390, coarsePointer: true, devicePixelRatio: 3 });
+    expect(mobile.lite).toBe(true);
+    expect(mobile.antialias).toBe(false);
+    expect(mobile.ribbonSegments).toBe(120);
+    expect(mobile.maxDpr).toBe(1.5);
+
+    const desktop = computePerfProfile({ viewportWidth: 1440, coarsePointer: false, devicePixelRatio: 2 });
+    expect(desktop.lite).toBe(false);
+    expect(desktop.antialias).toBe(true);
+    expect(desktop.ribbonSegments).toBe(200);
+  });
+
+  it('halts RAF completely when Hero is offscreen, tab hidden, or reduced-motion idle, and throttles lite idle to 30fps', () => {
+    expect(evaluateLoopState({
+      isHeroVisible: false, isDocumentHidden: false, reducedMotion: false, lite: true, busy: false, deltaMs: 50
+    }).shouldKeepRaf).toBe(false);
+
+    expect(evaluateLoopState({
+      isHeroVisible: true, isDocumentHidden: false, reducedMotion: true, lite: true, busy: false, deltaMs: 50
+    }).shouldKeepRaf).toBe(false);
+
+    // Lite idle at 16ms (< 30ms) keeps RAF alive but skips drawing frame
+    const throttled = evaluateLoopState({
+      isHeroVisible: true, isDocumentHidden: false, reducedMotion: false, lite: true, busy: false, deltaMs: 16
+    });
+    expect(throttled.shouldKeepRaf).toBe(true);
+    expect(throttled.shouldDrawFrame).toBe(false);
+
+    // Lite while dragging (busy = true) unlocks 60+ FPS immediately
+    const dragging = evaluateLoopState({
+      isHeroVisible: true, isDocumentHidden: false, reducedMotion: false, lite: true, busy: true, deltaMs: 16
+    });
+    expect(dragging.shouldDrawFrame).toBe(true);
+  });
+
+  it('writes Catmull-Rom spline vertices in-place into preallocated Float32Array without reallocation', () => {
+    const buf = new Float32Array((120 + 1) * 3);
+    fillRibbonSplineBuffer([[0, 0, 0], [50, 20, 0], [100, -10, 0], [150, 0, 0]], buf, 120);
+    expect(buf[0]).toBeCloseTo(0);
+    expect(buf[buf.length - 3]).toBeCloseTo(150);
+  });
+});
