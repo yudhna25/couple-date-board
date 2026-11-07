@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getMemoryStore } from '@/lib/supabase';
+import { summarizeDateRatings, validateRatingInput } from '@/lib/ratings';
+import { DateRating, PartnerId } from '@/types/domain';
+
+function resolveViewerId(req: NextRequest): PartnerId {
+  const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const fromCookie = verifySessionToken(cookieToken);
+  if (fromCookie) return fromCookie;
+  const headerViewer = req.headers.get('x-partner-id');
+  if (headerViewer === 'partner_b') return 'partner_b';
+  return 'partner_a';
+}
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const body = await req.json();
+  const partnerId: PartnerId = body.partnerId || resolveViewerId(req);
+  const score = Number(body.score);
+  const comment = String(body.comment || '').trim();
+  const lowScoreReason =
+    body.lowScoreReason !== undefined && body.lowScoreReason !== null
+      ? String(body.lowScoreReason)
+      : null;
+
+  const store = getMemoryStore();
+  const date = store.dates.find((d) => d.id === id);
+  if (!date) {
+    return NextResponse.json({ error: 'Không tìm thấy lịch hẹn' }, { status: 404 });
+  }
+
+  const threshold = store.theme.lowScoreThreshold || 6.0;
+  const validation = validateRatingInput({ score, comment, lowScoreReason }, threshold);
+  if (!validation.valid) {
+    return NextResponse.json({ error: validation.error }, { status: 400 });
+  }
+
+  const existingIdx = store.ratings.findIndex(
+    (r) => r.dateId === id && r.partnerId === partnerId
+  );
+  const newRating: DateRating = {
+    id: existingIdx >= 0 ? store.ratings[existingIdx].id : `rat-${Date.now()}`,
+    dateId: id,
+    partnerId,
+    score,
+    comment,
+    lowScoreReason: score < threshold ? lowScoreReason!.trim() : null,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (existingIdx >= 0) {
+    store.ratings[existingIdx] = newRating;
+  } else {
+    store.ratings.push(newRating);
+  }
+
+  const dateRatings = store.ratings.filter((r) => r.dateId === id);
+  const summary = summarizeDateRatings(dateRatings, threshold);
+
+  // Only archive into Memories when BOTH Partner A & Partner B have rated
+  if (summary.isComplete) {
+    date.status = 'archived';
+  } else {
+    date.status = 'pending_rating';
+  }
+
+  return NextResponse.json({
+    rating: newRating,
+    summary,
+    dateStatus: date.status,
+  });
+}
