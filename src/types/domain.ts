@@ -32,13 +32,46 @@ export const STAGE_VIBE_LABELS: Record<
 
 export const DEFAULT_LOW_SCORE_THRESHOLD = 6.0;
 
+export type Gender = 'female' | 'male' | 'other';
+
 export interface PartnerProfile {
   id: PartnerId;
+  /** How this person is addressed on the board, e.g. "Anh", "Bé". */
   displayName: string;
   email: string;
+  /** Uploaded photo as a small data URL, or empty for the gender mascot. */
   avatarUrl: string;
   catchphrase: string;
+  /** Pet names; either partner can add or remove them. */
+  nicknames?: string[];
+  gender?: Gender;
   pinHash?: string;
+}
+
+/* ---------- Scrapbook ---------- */
+
+export type ScrapPaper = 'cream' | 'blush' | 'grid' | 'kraft' | 'night';
+
+export interface ScrapItem {
+  id: string;
+  kind: 'photo' | 'sticker' | 'text' | 'doodle';
+  /** Centre position and width as % of the page, so a page renders identically at any size. */
+  x: number;
+  y: number;
+  w: number;
+  rot: number;
+  z: number;
+  /** photo: data URL; sticker: art key; doodle: doodle key. */
+  src?: string;
+  text?: string;
+  color?: string;
+  font?: 'hand' | 'serif' | 'sans';
+}
+
+export interface ScrapPage {
+  paper: ScrapPaper;
+  items: ScrapItem[];
+  updatedAt?: string;
 }
 
 export interface TodoItem {

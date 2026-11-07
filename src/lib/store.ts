@@ -9,6 +9,7 @@ import {
   DateStage,
   PartnerId,
   PartnerProfile,
+  ScrapPage,
   ThemeConfig,
 } from '@/types/domain';
 
@@ -67,6 +68,8 @@ function partnerFromRow(r: Row): PartnerProfile {
     email: String(r.email),
     avatarUrl: String(r.avatar_url || ''),
     catchphrase: String(r.catchphrase || ''),
+    nicknames: Array.isArray(r.nicknames) ? (r.nicknames as string[]) : [],
+    gender: (r.gender as PartnerProfile['gender']) || undefined,
     pinHash: pinHashFor(id, r.pin_hash as string | null),
   };
 }
@@ -79,6 +82,8 @@ function partnerToRow(p: PartnerProfile): Row {
     email: p.email,
     avatar_url: p.avatarUrl || '',
     catchphrase: p.catchphrase,
+    nicknames: p.nicknames || [],
+    gender: p.gender || null,
     updated_at: new Date().toISOString(),
   };
 }
@@ -231,14 +236,29 @@ export async function loadStore(): Promise<MemoryStore> {
   if (!sb) return getMemoryStore();
 
   const base = getMemoryStore(); // event bank and relationship start still come from code
-  const [partners, dates, stages, logs, ratings, theme] = await Promise.all([
+  const [partners, dates, stages, logs, ratings, theme, pages] = await Promise.all([
     sb.from('partners').select('*'),
     sb.from('dates').select('*'),
     sb.from('date_stages').select('*').order('sort_order', { ascending: true }),
     sb.from('date_event_logs').select('*'),
     sb.from('date_ratings').select('*'),
     sb.from('theme_settings').select('*').eq('id', 'global').limit(1),
+    sb.from('scrapbook_pages').select('*'),
   ]);
+
+  const scrapbook: MemoryStore['scrapbook'] = {};
+  // Until the scrapbook migration has run, the table is missing: show default pages instead of failing.
+  const pageRows = pages.error && /scrapbook_pages|does not exist|schema cache/i.test(pages.error.message)
+    ? []
+    : check<Row[]>(pages, 'load scrapbook');
+  for (const r of pageRows) {
+    const data = (r.data || {}) as ScrapPage;
+    scrapbook[String(r.date_id)] = {
+      paper: data.paper || 'cream',
+      items: Array.isArray(data.items) ? data.items : [],
+      updatedAt: toIso(r.updated_at),
+    };
+  }
 
   const stageRows = check<Row[]>(stages, 'load stages').map(stageFromRow);
   const byDate = new Map<string, DateStage[]>();
@@ -265,6 +285,7 @@ export async function loadStore(): Promise<MemoryStore> {
     eventLogs: check<Row[]>(logs, 'load event logs').map(logFromRow),
     ratings: check<Row[]>(ratings, 'load ratings').map(ratingFromRow),
     theme: themeFromRow(check<Row[]>(theme, 'load theme')[0]),
+    scrapbook,
   };
   snapshots.set(store, JSON.stringify(store));
   return store;
@@ -317,7 +338,20 @@ export async function saveStore(store: MemoryStore): Promise<void> {
   if (ratings.changed.length) check(await sb.from('date_ratings').upsert(ratings.changed.map(ratingToRow)), 'save ratings');
   if (ratings.removed.length) check(await sb.from('date_ratings').delete().in('id', ratings.removed), 'remove ratings');
 
-  // Deleting a date cascades to its stages, logs and ratings.
+  const pageIds = new Set([...Object.keys(before.scrapbook || {}), ...Object.keys(store.scrapbook || {})]);
+  const changedPages: Row[] = [];
+  const removedPages: string[] = [];
+  for (const id of pageIds) {
+    const now = store.scrapbook?.[id];
+    if (!now) removedPages.push(id);
+    else if (JSON.stringify(now) !== JSON.stringify(before.scrapbook?.[id])) {
+      changedPages.push({ date_id: id, data: { paper: now.paper, items: now.items }, updated_at: new Date().toISOString() });
+    }
+  }
+  if (changedPages.length) check(await sb.from('scrapbook_pages').upsert(changedPages, { onConflict: 'date_id' }), 'save scrapbook');
+  if (removedPages.length) check(await sb.from('scrapbook_pages').delete().in('date_id', removedPages), 'remove scrapbook');
+
+  // Deleting a date cascades to its stages, logs, ratings and scrapbook page.
   if (dates.removed.length) check(await sb.from('dates').delete().in('id', dates.removed), 'remove dates');
 
   snapshots.set(store, JSON.stringify(store));

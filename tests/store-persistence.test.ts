@@ -29,11 +29,12 @@ function builder(name: string) {
       return q;
     },
     then: (res: (v: unknown) => void) => res(result()),
-    upsert: (input: Row | Row[]) => {
+    upsert: (input: Row | Row[], opts?: { onConflict?: string }) => {
+      const key = opts?.onConflict || 'id';
       const list = Array.isArray(input) ? input : [input];
       const t = (tables[name] ||= []);
       for (const r of list) {
-        const i = t.findIndex((x) => x.id === r.id);
+        const i = t.findIndex((x) => x[key] === r[key]);
         if (i >= 0) t[i] = { ...t[i], ...r };
         else t.push({ ...r });
       }
@@ -41,11 +42,12 @@ function builder(name: string) {
     },
     delete: () => ({
       in: (col: string, ids: unknown[]) => {
-        const removed = new Set((tables[name] || []).filter((r) => ids.includes(r[col])).map((r) => r.id));
-        tables[name] = (tables[name] || []).filter((r) => !removed.has(r.id));
+        const doomed = (tables[name] || []).filter((r) => ids.includes(r[col]));
+        const removed = new Set(doomed.map((r) => r.id));
+        tables[name] = (tables[name] || []).filter((r) => !doomed.includes(r));
         // Emulate ON DELETE CASCADE from dates.
         if (name === 'dates') {
-          for (const child of ['date_stages', 'date_event_logs', 'date_ratings']) {
+          for (const child of ['date_stages', 'date_event_logs', 'date_ratings', 'scrapbook_pages']) {
             tables[child] = (tables[child] || []).filter((r) => !removed.has(r.date_id as string));
           }
         }
@@ -75,6 +77,7 @@ function seedTables() {
   ];
   tables.date_event_logs = [];
   tables.date_ratings = [];
+  tables.scrapbook_pages = [];
   tables.theme_settings = [
     { id: 'global', palette_preset: 'romantic_rose', custom_vars: {}, mascot_pack: 'elements', ribbon_text: 'minthuw ♥ jue', font_pair: 'editorial', apply_scope: 'both', low_score_threshold: '6.0' },
   ];
@@ -146,6 +149,23 @@ describe('Supabase-backed store', () => {
     await saveStore(store);
     expect(tables.partners.find((p) => p.id === 'partner_a')).toMatchObject({ catchphrase: 'mới', pin_hash: null });
     delete process.env.PARTNER_A_PIN;
+  });
+
+  it('round-trips a scrapbook page and profile fields', async () => {
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const store = await loadStore();
+    store.scrapbook.d1 = { paper: 'kraft', items: [{ id: 'i1', kind: 'text', x: 50, y: 20, w: 60, rot: -3, z: 1, text: 'Ngày đầu' }] };
+    store.partners.partner_b.nicknames = ['Bé Mây'];
+    store.partners.partner_b.gender = 'female';
+    await saveStore(store);
+    const again = await loadStore();
+    expect(again.scrapbook.d1.paper).toBe('kraft');
+    expect(again.scrapbook.d1.items[0].text).toBe('Ngày đầu');
+    expect(again.partners.partner_b.nicknames).toEqual(['Bé Mây']);
+    expect(again.partners.partner_b.gender).toBe('female');
+    again.scrapbook.d1.items = [];
+    await saveStore(again);
+    expect((await loadStore()).scrapbook.d1.items).toEqual([]);
   });
 
   it('falls back to the in-process store when Supabase is not configured', async () => {

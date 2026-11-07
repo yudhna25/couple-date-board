@@ -122,10 +122,34 @@ ALTER TABLE date_ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE theme_settings ENABLE ROW LEVEL SECURITY;
 
 
+-- ===== 20261108100000_profiles_scrapbook.sql =====
+-- Profiles get pet names and a gender (drives the mascot); memories become scrapbook pages.
+-- Migration: 20261108100000_profiles_scrapbook.sql
+
+ALTER TABLE partners ADD COLUMN IF NOT EXISTS nicknames JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE partners ADD COLUMN IF NOT EXISTS gender TEXT CHECK (gender IN ('female', 'male', 'other'));
+
+-- New default names; only rows still on the old defaults are touched.
+UPDATE partners SET display_name = 'Anh', gender = COALESCE(gender, 'male')
+  WHERE id = 'partner_a' AND display_name = 'Anh Yêu';
+UPDATE partners SET display_name = 'Bé', gender = COALESCE(gender, 'female')
+  WHERE id = 'partner_b' AND display_name = 'Em Yêu';
+-- The old placeholder avatar paths never existed; empty means "use the mascot".
+UPDATE partners SET avatar_url = '' WHERE avatar_url LIKE '/chars/%.svg';
+
+CREATE TABLE IF NOT EXISTS scrapbook_pages (
+  date_id TEXT PRIMARY KEY REFERENCES dates(id) ON DELETE CASCADE,
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+ALTER TABLE scrapbook_pages ENABLE ROW LEVEL SECURITY;
+
+
 -- ===== Board content (generated from src/lib/seed-data.ts) =====
-INSERT INTO partners (id, display_name, email, avatar_url, catchphrase) VALUES
-  ('partner_a', 'Anh Yêu', 'anh@couple.vn', '', 'Hôm nay muốn đi đâu nào em ơi? ✨'),
-  ('partner_b', 'Em Yêu', 'em@couple.vn', '', 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸')
+INSERT INTO partners (id, display_name, email, avatar_url, catchphrase, gender) VALUES
+  ('partner_a', 'Anh', 'anh@couple.vn', '', 'Hôm nay muốn đi đâu nào em ơi? ✨', 'male'),
+  ('partner_b', 'Bé', 'em@couple.vn', '', 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸', 'female')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO dates (id, creator_id, title, visibility, reveal_at, vibe, status, created_at) VALUES ('date-1794065829781', 'partner_a', 'Chủ Nhật tui iu #1', 'public', NULL, 'relax', 'scheduled', '2026-11-07T15:37:09.782Z') ON CONFLICT (id) DO NOTHING;
 INSERT INTO date_stages (id, date_id, sort_order, start_at, end_at, title, vibe, location_name, map_url, dresscode, description, todos) VALUES ('date-1794065829781-st-1', 'date-1794065829781', 0, '2026-11-08T07:00:00+07:00', '2026-11-08T08:00:00+07:00', 'Đón em và đi thôiii', 'main', 'Bcons Greenview', NULL, 'Trắng / đen', NULL, '[{"id":"todo-0-0","text":"Chuẩn bị một tâm hồn thật cute và xinh gái để bắt đầu một ngày vui nhé","doneByA":false,"doneByB":false}]'::jsonb) ON CONFLICT (id) DO NOTHING;

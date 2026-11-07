@@ -6,6 +6,7 @@ import {
   PartnerId,
   PartnerProfile,
   RandomEventCard,
+  ScrapPage,
   ThemeConfig,
   DEFAULT_LOW_SCORE_THRESHOLD,
 } from '@/types/domain';
@@ -32,6 +33,8 @@ export interface MemoryStore {
   ratings: DateRating[];
   theme: ThemeConfig;
   relationshipStartIso: string;
+  /** Scrapbook page layouts keyed by date id. */
+  scrapbook: Record<string, ScrapPage>;
 }
 
 const DEFAULT_EVENT_BANK: RandomEventCard[] = [
@@ -64,17 +67,21 @@ export function getMemoryStore(): MemoryStore {
       partners: {
         partner_a: {
           id: 'partner_a',
-          displayName: 'Anh Yêu',
+          displayName: 'Anh',
+          gender: 'male',
+          nicknames: [],
           email: 'anh@couple.vn',
-          avatarUrl: '/chars/earth.svg',
+          avatarUrl: '',
           catchphrase: 'Hôm nay muốn đi đâu nào em ơi? ✨',
           pinHash: hashPin(process.env.PARTNER_A_PIN || '1234'),
         },
         partner_b: {
           id: 'partner_b',
-          displayName: 'Em Yêu',
+          displayName: 'Bé',
+          gender: 'female',
+          nicknames: [],
           email: 'em@couple.vn',
-          avatarUrl: '/chars/fire.svg',
+          avatarUrl: '',
           catchphrase: 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸',
           pinHash: hashPin(process.env.PARTNER_B_PIN || '1234'),
         },
@@ -85,6 +92,7 @@ export function getMemoryStore(): MemoryStore {
       eventLogs: structuredClone(SEED_EVENT_LOGS),
       ratings: structuredClone(SEED_RATINGS),
       theme: { ...SEED_THEME },
+      scrapbook: {},
     };
   }
   return globalForStore.__cdbMemoryStore;

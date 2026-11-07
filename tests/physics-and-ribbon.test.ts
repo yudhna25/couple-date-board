@@ -86,3 +86,16 @@ describe('catmullRomToSvgPath', () => {
     expect(d.match(/C/g)?.length).toBe(2);
   });
 });
+
+describe('ribbonPoints', () => {
+  it('spans past both edges and keeps a gentle slope on narrow screens', async () => {
+    const { ribbonPoints } = await import('@/lib/ribbon-math');
+    const phone = ribbonPoints(375, 520);
+    expect(phone[0][0]).toBeLessThan(0);
+    expect(phone[4][0]).toBeGreaterThan(375);
+    const slope = Math.abs(phone[4][1] - phone[0][1]) / (phone[4][0] - phone[0][0]);
+    expect(slope).toBeLessThan(0.3);
+    const desktop = ribbonPoints(1440, 470);
+    expect(desktop[0][1]).toBeGreaterThan(desktop[4][1]);
+  });
+});

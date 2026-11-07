@@ -5,6 +5,7 @@ import { Sheet } from '@/components/Sheet';
 import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 import { DatePlan, DateRating, PartnerId } from '@/types/domain';
 import { validateRatingInput } from '@/lib/ratings';
+import { burstHearts } from '@/lib/hearts';
 
 interface PostDateRatingSheetProps {
   date: DatePlan;
@@ -70,6 +71,7 @@ export function PostDateRatingSheet({
         return;
       }
       await onSubmitted();
+      if (score >= 9) burstHearts(window.innerWidth / 2, window.innerHeight * 0.45, 22);
       onClose();
     } catch {
       setError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PartnerId, PartnerProfile } from '@/types/domain';
 import { Sheet } from '@/components/Sheet';
 import { CoupleArt } from '@/components/CoupleArt';
+import { PartnerAvatar } from '@/components/PartnerAvatar';
 
 interface AuthPinGateProps {
   partners: Record<PartnerId, PartnerProfile>;
@@ -79,9 +80,7 @@ export function AuthPinGate({ partners, onAuthenticated, onCancel, initialPartne
               }}
               className={`partner-chip ${active ? 'is-active' : ''} ${pid === 'partner_b' ? 'is-b' : ''}`}
             >
-              <span className="partner-mono" aria-hidden="true">
-                {p.displayName.trim().charAt(0).toUpperCase() || '?'}
-              </span>
+              <PartnerAvatar partner={p} size={60} />
               <span className="partner-name">{p.displayName}</span>
             </button>
           );

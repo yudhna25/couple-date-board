@@ -16,11 +16,16 @@ export async function GET(req: NextRequest) {
     sanitizeDateForViewer(d, viewerId, nowMs)
   );
 
+  // Scrapbook pages only for dates this viewer can already see.
+  const visible = new Set(sanitizedDates.filter((d) => !d.isLockedSecret).map((d) => d.id));
+  const scrapbook = Object.fromEntries(Object.entries(store.scrapbook || {}).filter(([id]) => visible.has(id)));
+
   return NextResponse.json({
     viewerId,
     dates: sanitizedDates,
     eventLogs: store.eventLogs,
     ratings: store.ratings,
+    scrapbook,
   });
 }
 

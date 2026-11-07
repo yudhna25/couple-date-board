@@ -101,3 +101,24 @@ export function catmullRomToSvgPath(points: Array<[number, number]>): string {
   }
   return d;
 }
+
+/**
+ * Control points for a ribbon that crosses a W×H box edge to edge, rising left→right.
+ * Drawn in real pixels (never a stretched viewBox) so the text on it keeps its proportions.
+ * The rise is capped by width, so narrow phones get a gentle slope instead of a steep slash.
+ */
+export function ribbonPoints(
+  W: number,
+  H: number,
+  opts: { centerY?: number; lead?: { x: number; y: number }; wave?: (k: number) => number } = {}
+): Array<[number, number]> {
+  const yc = opts.centerY ?? H * 0.62;
+  const rise = Math.min(H * 0.42, W * 0.22);
+  const wave = opts.wave ?? (() => 0);
+  const lead = opts.lead ?? { x: 0, y: 0 };
+  const fs = [-0.06, 0.22, 0.5, 0.78, 1.06];
+  return fs.map((f, i) => {
+    const pull = i === 2 ? 0.55 : i === 1 || i === 3 ? 0.2 : 0;
+    return [f * W + lead.x * pull, yc + rise * (0.5 - f) + lead.y * pull + (i === 0 || i === 4 ? 0 : wave(i))];
+  });
+}

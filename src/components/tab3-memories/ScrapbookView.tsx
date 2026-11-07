@@ -1,0 +1,208 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Sheet } from '@/components/Sheet';
+import { CoupleArt } from '@/components/CoupleArt';
+import { burstHearts } from '@/lib/hearts';
+import { summarizeDateRatings } from '@/lib/ratings';
+import { defaultScrapPage, scrapbookDates } from '@/lib/scrapbook';
+import { formatStageDuration, formatVnDateTime } from '@/lib/time';
+import { DateEventLog, DatePlan, DateRating, PartnerId, PartnerProfile, ScrapPage } from '@/types/domain';
+import { BookViewer } from './scrap/BookViewer';
+import { ScrapEditor } from './scrap/ScrapEditor';
+import { ScrapPageView } from './scrap/ScrapPageView';
+
+interface ScrapbookViewProps {
+  dates: DatePlan[];
+  ratings: DateRating[];
+  eventLogs: DateEventLog[];
+  partners: Record<PartnerId, PartnerProfile>;
+  viewerId: PartnerId;
+  threshold: number;
+  scrapbook: Record<string, ScrapPage>;
+  onRateDateClick: (date: DatePlan) => void;
+  onSavePage: (dateId: string, page: ScrapPage) => Promise<void>;
+}
+
+export function ScrapbookView({
+  dates,
+  ratings,
+  eventLogs,
+  partners,
+  viewerId,
+  threshold,
+  scrapbook,
+  onRateDateClick,
+  onSavePage,
+}: ScrapbookViewProps) {
+  const [bookAt, setBookAt] = useState<number | null | undefined>(null); // null closed, undefined = cover
+  const [editing, setEditing] = useState<DatePlan | null>(null);
+  const [journal, setJournal] = useState<DatePlan | null>(null);
+
+  const memoryDates = scrapbookDates(dates);
+  const pages = useMemo(
+    () =>
+      memoryDates.map((d) => {
+        const fallback = defaultScrapPage(d, eventLogs, ratings, threshold);
+        return { date: d, fallback, page: scrapbook[d.id] || fallback, custom: Boolean(scrapbook[d.id]) };
+      }),
+    [memoryDates, eventLogs, ratings, threshold, scrapbook]
+  );
+  const names: [string, string] = [partners.partner_a.displayName, partners.partner_b.displayName];
+
+  return (
+    <section aria-labelledby="scrap-heading">
+      <div className="page-head scrap-head">
+        <div>
+          <h2 id="scrap-heading" className="display-title page-title">
+            Scrapbook kỷ niệm
+          </h2>
+          <p className="page-lead">Mỗi buổi hẹn là một trang. Trang trí theo ý hai đứa, rồi mở cả quyển ra lật xem.</p>
+        </div>
+        {pages.length > 0 && (
+          <button type="button" className="tactile-btn hot" onClick={() => setBookAt(undefined)}>
+            Xem cả quyển
+          </button>
+        )}
+      </div>
+
+      {pages.length === 0 ? (
+        <div className="tactile-card scrap-empty">
+          <CoupleArt art="selfie" decorative className="scrap-empty-art" />
+          <h3 className="display-title">Quyển sách còn trống</h3>
+          <p className="field-hint">Sau mỗi buổi hẹn, chấm điểm xong là trang mới tự xuất hiện ở đây.</p>
+        </div>
+      ) : (
+        <div className="scrap-shelf">
+          <button type="button" className="scrap-cover-card" onClick={() => setBookAt(undefined)} aria-label="Mở sách từ bìa">
+            <span className="scrap-cover-spine" aria-hidden="true" />
+            <span className="display-title scrap-cover-title">
+              {names[0]} &amp; {names[1]}
+            </span>
+            <CoupleArt art="hug" decorative className="scrap-cover-art" />
+            <span className="scrap-cover-meta">{pages.length} trang</span>
+          </button>
+
+          {pages.map(({ date, page, custom }, i) => {
+            const summary = summarizeDateRatings(ratings.filter((r) => r.dateId === date.id), threshold);
+            const mine = ratings.find((r) => r.dateId === date.id && r.partnerId === viewerId);
+            return (
+              <article key={date.id} className="scrap-card" style={{ ['--tilt' as string]: `${i % 2 ? 1.6 : -1.4}deg` }}>
+                <button
+                  type="button"
+                  className="scrap-thumb"
+                  onClick={() => setBookAt(i)}
+                  onDoubleClick={(e) => burstHearts(e.clientX, e.clientY)}
+                  aria-label={`Mở sách ở trang ${date.title}`}
+                >
+                  <ScrapPageView page={page} pageNumber={i + 1} />
+                </button>
+                <div className="scrap-card-meta">
+                  <h3 className="scrap-card-title">{date.title}</h3>
+                  <p className="field-hint">
+                    {date.stages[0] ? formatVnDateTime(date.stages[0].startAt) : ''}
+                    {summary.averageScore !== null ? ` · ${summary.averageScore.toFixed(1)}/10` : ' · chờ đủ 2 người chấm'}
+                    {custom ? '' : ' · bố cục gợi ý'}
+                  </p>
+                </div>
+                <div className="scrap-card-actions">
+                  <button type="button" className="tactile-btn" onClick={() => setEditing(date)}>
+                    Trang trí
+                  </button>
+                  <button type="button" className="tactile-btn ghost" onClick={() => setJournal(date)}>
+                    Nhật ký
+                  </button>
+                  <button type="button" className="tactile-btn ghost" onClick={() => onRateDateClick(date)}>
+                    {mine ? 'Sửa điểm' : 'Chấm điểm'}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {bookAt !== null && (
+        <BookViewer
+          pages={pages.map((p) => ({ id: p.date.id, title: p.date.title, page: p.page }))}
+          coupleNames={names}
+          startPage={bookAt}
+          onClose={() => setBookAt(null)}
+        />
+      )}
+
+      {editing &&
+        (() => {
+          const p = pages.find((x) => x.date.id === editing.id);
+          if (!p) return null;
+          return (
+            <ScrapEditor
+              title={editing.title}
+              initial={p.page}
+              fallback={p.fallback}
+              onCancel={() => setEditing(null)}
+              onSave={async (page) => {
+                await onSavePage(editing.id, page);
+                setEditing(null);
+              }}
+            />
+          );
+        })()}
+
+      {journal && (
+        <Sheet title={`Nhật ký: ${journal.title}`} onClose={() => setJournal(null)}>
+          <div className="journal">
+            <h3 className="field-label">Các chặng đã đi qua</h3>
+            <ol className="journal-list">
+              {journal.stages.map((st) => (
+                <li key={st.id}>
+                  <strong>{st.title}</strong> · {st.locationName} ({formatStageDuration(st.startAt, st.endAt)})
+                </li>
+              ))}
+            </ol>
+
+            {eventLogs.some((l) => l.dateId === journal.id) && (
+              <>
+                <h3 className="field-label">Khoảnh khắc và câu trả lời</h3>
+                <ul className="journal-list">
+                  {eventLogs
+                    .filter((l) => l.dateId === journal.id)
+                    .map((log) => (
+                      <li key={log.id}>
+                        <span className="journal-prompt">{log.promptText}</span>
+                        {log.answerText && <p>{log.answerText}</p>}
+                        {log.mediaUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={log.mediaUrl} alt="Ảnh kỷ niệm" className="journal-photo" />
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </>
+            )}
+
+            <h3 className="field-label">Cảm nhận của hai người</h3>
+            <ul className="journal-list">
+              {ratings
+                .filter((r) => r.dateId === journal.id)
+                .map((r) => (
+                  <li key={r.id}>
+                    <strong>
+                      {partners[r.partnerId].displayName} · {r.score.toFixed(1)}/10
+                    </strong>
+                    <p>{r.comment || 'Không có lời nhắn thêm.'}</p>
+                    {r.lowScoreReason && (
+                      <div className="letter compact">
+                        <div className="letter-from">Mong lần sau</div>
+                        <p className="letter-body">“{r.lowScoreReason}”</p>
+                      </div>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </Sheet>
+      )}
+    </section>
+  );
+}

@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PartnerProfile } from '@/types/domain';
+import { PartnerAvatar } from '@/components/PartnerAvatar';
 
 export type TabKey = 'tab1' | 'tab2' | 'tab3' | 'tab4' | 'tab5';
 
 export const TAB_ITEMS: Array<{ key: TabKey; label: string; shortLabel: string }> = [
   { key: 'tab1', label: 'Buổi hẹn hiện tại', shortLabel: 'Hiện tại' },
   { key: 'tab2', label: 'Lịch hẹn đã tạo', shortLabel: 'Lịch hẹn' },
-  { key: 'tab3', label: 'Kho kỷ niệm', shortLabel: 'Kỷ niệm' },
+  { key: 'tab3', label: 'Scrapbook kỷ niệm', shortLabel: 'Scrapbook' },
   { key: 'tab4', label: 'Góc đôi mình', shortLabel: 'Đôi mình' },
   { key: 'tab5', label: 'Giao diện', shortLabel: 'Giao diện' },
 ];
@@ -142,8 +143,6 @@ export function NavigationShell({
     tabRefs.current[key]?.focus();
   }
 
-  const initial = currentPartner.displayName.trim().charAt(0).toUpperCase() || '?';
-
   return (
     <header className="app-header">
       <div className="brand" aria-label="Couple Date Board">
@@ -162,9 +161,7 @@ export function NavigationShell({
         className={`partner-switch ${currentPartner.id === 'partner_b' ? 'is-b' : ''}`}
         aria-label={`Đang dùng: ${currentPartner.displayName}. Đổi người`}
       >
-        <span className="partner-mono small" aria-hidden="true">
-          {initial}
-        </span>
+        <PartnerAvatar partner={currentPartner} size={34} />
         <span className="partner-switch-name">{currentPartner.displayName}</span>
       </button>
 

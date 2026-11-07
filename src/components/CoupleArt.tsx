@@ -9,6 +9,10 @@ export const COUPLE_ART = {
   selfie: { src: '/chars/selfie.webp', w: 760, h: 782, alt: 'Minthư và Jue chụp ảnh selfie' },
   cheers: { src: '/chars/cheers.webp', w: 760, h: 644, alt: 'Minthư và Jue cụng ly trà sữa và cocktail' },
   adventure: { src: '/chars/adventure.webp', w: 760, h: 492, alt: 'Minthư và Jue nắm tay chạy đi khám phá' },
+  girl: { src: '/chars/girl.webp', w: 560, h: 844, alt: 'Cô gái vẫy tay chào' },
+  boy: { src: '/chars/boy.webp', w: 560, h: 818, alt: 'Chàng trai vẫy tay chào' },
+  girlFace: { src: '/chars/girl-face.webp', w: 320, h: 320, alt: 'Chân dung cô gái' },
+  boyFace: { src: '/chars/boy-face.webp', w: 320, h: 320, alt: 'Chân dung chàng trai' },
 } as const;
 
 export type CoupleArtKey = keyof typeof COUPLE_ART;

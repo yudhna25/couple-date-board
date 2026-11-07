@@ -7,15 +7,18 @@ import {
 } from '@/lib/auth';
 import { loadStore, saveStore } from '@/lib/store';
 import { PartnerId } from '@/types/domain';
+import { privatePartner, publicPartner } from '@/lib/profile';
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const partnerId = verifySessionToken(token);
   const store = await loadStore();
 
+  // Before a PIN, only what the gate needs (name, gender, avatar); the rest after sign-in.
+  const view = partnerId ? privatePartner : publicPartner;
   const publicPartners = {
-    partner_a: { ...store.partners.partner_a, pinHash: undefined },
-    partner_b: { ...store.partners.partner_b, pinHash: undefined },
+    partner_a: view(store.partners.partner_a),
+    partner_b: view(store.partners.partner_b),
   };
 
   return NextResponse.json({

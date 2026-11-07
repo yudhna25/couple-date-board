@@ -20,9 +20,9 @@ for (const f of readdirSync(migrationsDir).sort()) {
 }
 
 lines.push('-- ===== Board content (generated from src/lib/seed-data.ts) =====');
-lines.push(`INSERT INTO partners (id, display_name, email, avatar_url, catchphrase) VALUES
-  ('partner_a', 'Anh Yêu', 'anh@couple.vn', '', 'Hôm nay muốn đi đâu nào em ơi? ✨'),
-  ('partner_b', 'Em Yêu', 'em@couple.vn', '', 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸')
+lines.push(`INSERT INTO partners (id, display_name, email, avatar_url, catchphrase, gender) VALUES
+  ('partner_a', 'Anh', 'anh@couple.vn', '', 'Hôm nay muốn đi đâu nào em ơi? ✨', 'male'),
+  ('partner_b', 'Bé', 'em@couple.vn', '', 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸', 'female')
 ON CONFLICT (id) DO NOTHING;`);
 
 for (const d of seed.SEED_DATES) {

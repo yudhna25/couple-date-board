@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import { Portal } from '@/components/Portal';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 interface SheetProps {
   /** Visible heading; also names the dialog for screen readers. */
@@ -26,6 +27,20 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const [closing, setClosing] = useState(false);
+
+  // Play the exit animation, then tell the parent. Reduced motion closes at once.
+  const requestClose = useCallback(() => {
+    if (!onCloseRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onCloseRef.current();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(() => onCloseRef.current?.(), 320);
+  }, []);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -44,7 +59,7 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && onCloseRef.current) {
         e.stopPropagation();
-        onCloseRef.current();
+        requestCloseRef.current();
         return;
       }
       if (e.key !== 'Tab' || !panel) return;
@@ -75,10 +90,11 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
   }, []);
 
   return (
+    <Portal>
     <div
-      className="sheet-backdrop"
+      className={`sheet-backdrop ${closing ? 'is-closing' : ''}`}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCloseRef.current?.();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div
@@ -96,7 +112,7 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
           </h2>
           {aside}
           {onClose && (
-            <button type="button" className="sheet-close" onClick={onClose} aria-label="Đóng">
+            <button type="button" className="sheet-close" onClick={requestClose} aria-label="Đóng">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
               </svg>
@@ -106,6 +122,7 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
         {children}
       </div>
     </div>
+    </Portal>
   );
 }
 

@@ -1,6 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { CoupleArt } from '@/components/CoupleArt';
+import { PartnerAvatar } from '@/components/PartnerAvatar';
+import { ProfileSheet } from '@/components/tab4-corner/ProfileSheet';
+import { burstHearts, flyHearts } from '@/lib/hearts';
 import { computeCoupleStats } from '@/lib/ratings';
 import {
   DatePlan,
@@ -20,7 +24,7 @@ interface OurCornerViewProps {
   viewerId: PartnerId;
   onChangeThreshold: (value: number) => Promise<void>;
   onResolveNote: (dateId: string, ratingId: string) => Promise<void>;
-  onUpdateCatchphrase: (partnerId: PartnerId, newCatchphrase: string) => Promise<void>;
+  onSaveProfile: (partnerId: PartnerId, patch: Partial<PartnerProfile>) => Promise<void>;
 }
 
 export function OurCornerView({
@@ -33,11 +37,13 @@ export function OurCornerView({
   viewerId,
   onChangeThreshold,
   onResolveNote,
-  onUpdateCatchphrase,
+  onSaveProfile,
 }: OurCornerViewProps) {
   const [boingPartner, setBoingPartner] = useState<PartnerId | null>(null);
-  const [editingPartner, setEditingPartner] = useState<PartnerId | null>(null);
-  const [draftPhrase, setDraftPhrase] = useState('');
+  const [editingOwn, setEditingOwn] = useState(false);
+  const [nickDraft, setNickDraft] = useState<Record<PartnerId, string>>({ partner_a: '', partner_b: '' });
+  const [hugging, setHugging] = useState(false);
+  const avatarRefs = useRef<Record<PartnerId, HTMLSpanElement | null>>({ partner_a: null, partner_b: null });
 
   const archivedDates = dates.filter(
     (d) => d.status === 'archived' || d.status === 'pending_rating'
@@ -49,119 +55,125 @@ export function OurCornerView({
     nowMs,
     threshold
   );
+  const other: PartnerId = viewerId === 'partner_a' ? 'partner_b' : 'partner_a';
 
   function triggerBuddyBoing(pid: PartnerId) {
     setBoingPartner(pid);
     setTimeout(() => setBoingPartner((cur) => (cur === pid ? null : cur)), 650);
   }
 
+  async function sendHug() {
+    const from = avatarRefs.current[viewerId];
+    const to = avatarRefs.current[other];
+    if (!from || !to || hugging) return;
+    setHugging(true);
+    await flyHearts(from, to, 10);
+    triggerBuddyBoing(other);
+    setHugging(false);
+  }
+
+  async function addNick(pid: PartnerId) {
+    const n = nickDraft[pid].trim();
+    const list = partners[pid].nicknames || [];
+    if (!n || list.includes(n)) return;
+    await onSaveProfile(pid, { nicknames: [...list, n] });
+    setNickDraft((d) => ({ ...d, [pid]: '' }));
+  }
+
   return (
-    <section aria-label="Góc đôi mình">
-      <div style={{ marginBottom: 18 }}>
-        <h2 className="display-title" style={{ fontSize: '2rem' }}>
+    <section aria-labelledby="corner-heading">
+      <div className="page-head">
+        <h2 id="corner-heading" className="display-title page-title">
           Góc đôi mình
         </h2>
-        <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Chạm vào thẻ của mỗi người để nghe câu cửa miệng.
-        </p>
+        <p className="page-lead">Chạm vào người kia để họ nhún nhảy. Thêm biệt danh cho nhau, hoặc gửi một cái ôm.</p>
       </div>
 
-      {/* 2 Interactive Buddy Cards (.bcard & .bbub) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: 18,
-          marginBottom: 24,
-        }}
-      >
+      <div className="buddy-grid">
         {(['partner_a', 'partner_b'] as PartnerId[]).map((pid) => {
           const p = partners[pid];
-          const isBoing = boingPartner === pid;
+          const isMe = pid === viewerId;
+          const fullArt = p.gender === 'female' ? 'girl' : p.gender === 'male' ? 'boy' : null;
           return (
-            <div
-              key={pid}
-              onClick={() => triggerBuddyBoing(pid)}
-              className={`bcard ${isBoing ? 'boing' : ''}`}
-            >
-              <div
-                style={{
-                  width: 84,
-                  height: 84,
-                  margin: '0 auto 10px',
-                  borderRadius: '50%',
-                  background: pid === 'partner_a' ? 'var(--sun)' : 'var(--violet)',
-                  border: '3px solid #221429',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '2.8rem',
-                  boxShadow: 'var(--shadow-sm)',
-                  transform: isBoing ? 'rotate(8deg) scale(1.08)' : 'none',
-                  transition: 'transform 0.25s ease',
+            <article key={pid} className={`bcard buddy ${boingPartner === pid ? 'boing' : ''}`}>
+              {fullArt && !p.avatarUrl && (
+                <CoupleArt art={fullArt} decorative className="buddy-mascot" />
+              )}
+              <button
+                type="button"
+                className="buddy-face"
+                onClick={(e) => {
+                  triggerBuddyBoing(pid);
+                  burstHearts(e.clientX || e.currentTarget.getBoundingClientRect().left + 48, e.clientY || e.currentTarget.getBoundingClientRect().top + 48, 8);
                 }}
+                aria-label={`Chọc ${p.displayName}`}
               >
-                <span className={`partner-mono ${pid === 'partner_b' ? 'is-b' : ''}`} aria-hidden="true">{p.displayName.trim().charAt(0).toUpperCase()}</span>
-              </div>
-
-              <h3 className="display-title" style={{ fontSize: '1.6rem' }}>
+                <PartnerAvatar partner={p} size={96} ref={(el) => { avatarRefs.current[pid] = el; }} />
+              </button>
+              <h3 className="display-title buddy-name">
                 {p.displayName}
+                {isMe && <span className="buddy-me">bạn</span>}
               </h3>
-              <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 700 }}>
-                {p.email}
-              </div>
 
-              <div className="bbub">“{p.catchphrase}”</div>
+              {(p.nicknames || []).length > 0 && (
+                <ul className="nick-list centered" aria-label={`Biệt danh của ${p.displayName}`}>
+                  {(p.nicknames || []).map((n) => (
+                    <li key={n} className="nick-chip">
+                      {n}
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-              <div
-                style={{ marginTop: 10 }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {editingPartner === pid ? (
-                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                    <input
-                      type="text"
-                      value={draftPhrase}
-                      onChange={(e) => setDraftPhrase(e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: '6px 10px',
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="tactile-btn hot"
-                      style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                      onClick={async () => {
-                        if (draftPhrase.trim()) {
-                          await onUpdateCatchphrase(pid, draftPhrase.trim());
-                        }
-                        setEditingPartner(null);
+              {p.catchphrase && <div className="bbub">“{p.catchphrase}”</div>}
+
+              <div className="buddy-actions">
+                {isMe ? (
+                  <button type="button" className="tactile-btn ghost" onClick={() => setEditingOwn(true)}>
+                    Sửa hồ sơ
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="tactile-btn hot" onClick={sendHug} disabled={hugging}>
+                      {hugging ? 'Đang gửi…' : 'Gửi một cái ôm'}
+                    </button>
+                    <form
+                      className="todo-add nick-add"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        addNick(pid);
                       }}
                     >
-                      Lưu
-                    </button>
-                  </div>
-                ) : pid === viewerId ? (
-                  <button
-                    type="button"
-                    className="tactile-btn ghost"
-                    style={{ padding: '5px 12px', fontSize: '0.78rem', marginTop: 6 }}
-                    onClick={() => {
-                      setEditingPartner(pid);
-                      setDraftPhrase(p.catchphrase);
-                    }}
-                  >
-                    Đổi câu cửa miệng
-                  </button>
-                ) : null}
+                      <label htmlFor={`nick-${pid}`} className="visually-hidden">
+                        Thêm biệt danh cho {p.displayName}
+                      </label>
+                      <input
+                        id={`nick-${pid}`}
+                        className="text-input"
+                        maxLength={24}
+                        placeholder={`Biệt danh mới cho ${p.displayName}`}
+                        value={nickDraft[pid]}
+                        onChange={(e) => setNickDraft((d) => ({ ...d, [pid]: e.target.value }))}
+                      />
+                      <button type="submit" className="tactile-btn ghost">
+                        Thêm
+                      </button>
+                    </form>
+                  </>
+                )}
               </div>
-            </div>
+            </article>
           );
         })}
       </div>
+
+      {editingOwn && (
+        <ProfileSheet
+          profile={partners[viewerId]}
+          onClose={() => setEditingOwn(false)}
+          onSave={(patch) => onSaveProfile(viewerId, patch)}
+        />
+      )}
 
       {/* Love Statistics Dashboard */}
       <div

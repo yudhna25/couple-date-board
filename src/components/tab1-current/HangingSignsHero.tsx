@@ -9,7 +9,7 @@ import {
   SpringSignState,
   stepSignPhysics,
 } from '@/lib/physics';
-import { catmullRomToSvgPath } from '@/lib/ribbon-math';
+import { catmullRomToSvgPath, ribbonPoints } from '@/lib/ribbon-math';
 import {
   formatCountdownParts,
   formatVnDateTime,
@@ -18,6 +18,7 @@ import {
 } from '@/lib/time';
 import { DatePlan, INTIMACY_LABELS, PartnerId } from '@/types/domain';
 import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
+import { burstHearts } from '@/lib/hearts';
 
 interface HangingSignsHeroProps {
   heroDates: DatePlan[];
@@ -79,6 +80,7 @@ export function HangingSignsHero({
     travel: 0,
   });
   const ensureLoopRef = useRef<() => void>(() => {});
+  const lastTap = useRef({ i: -1, t: 0 });
   const reducedMotionRef = useRef(false);
 
   const selectedIndex = Math.max(
@@ -128,12 +130,15 @@ export function HangingSignsHero({
 
     let heroW = heroEl.clientWidth;
     let heroH = heroEl.clientHeight;
+    // The ribbon SVG is full-bleed (100vw), so it is measured on its own.
+    let ribbonW = heroW;
     let ribbonUnit = 0;
     let isVisible = true;
 
     const measure = () => {
       heroW = heroEl.clientWidth;
       heroH = heroEl.clientHeight;
+      ribbonW = (ribbonOutlineRef.current?.ownerSVGElement?.clientWidth as number) || heroW;
       signRefs.current.forEach((el, i) => {
         if (!el) return;
         boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
@@ -184,14 +189,7 @@ export function HangingSignsHero({
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
       const wave = (k: number) => (reducedMotion ? 0 : Math.sin(t * 1.3 + k * 1.7) * 9);
-      const pts: Array<[number, number]> = [
-        [-60, heroH * 0.86],
-        [heroW * 0.22, heroH * 0.7 + wave(0)],
-        [heroW * 0.5 + lead.x * 0.55, heroH * 0.56 + lead.y * 0.55 + wave(1)],
-        [heroW * 0.78, heroH * 0.4 + wave(2)],
-        [heroW + 60, heroH * 0.26],
-      ];
-      const d = catmullRomToSvgPath(pts);
+      const d = catmullRomToSvgPath(ribbonPoints(ribbonW, heroH, { lead, wave }));
       outline.setAttribute('d', d);
       body.setAttribute('d', d);
       // Characters drift against the lead sign for parallax and bob gently on their own.
@@ -310,8 +308,8 @@ export function HangingSignsHero({
 
   function handlePointerDown(i: number, e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
-    // Touch scrolls the carousel; fingers swing signs through scroll velocity instead of dragging.
-    if (e.pointerType === 'touch') return;
+    // On touch, horizontal swipes still scroll the carousel (touch-action: pan-x hands them to the
+    // browser, which then cancels this pointer); vertical pulls stay with the sign.
     if ((e.target as HTMLElement).closest('button, a, input')) return;
     e.preventDefault();
     e.currentTarget.focus({ preventScroll: true });
@@ -359,9 +357,20 @@ export function HangingSignsHero({
     springs.current[i] = { ...springs.current[i], x, y, r: x * 0.1, dragging: true };
   }
 
-  function handlePointerUp(i: number) {
+  function handlePointerUp(i: number, e?: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (d.index !== i) return;
+    // Double-tap a sign: a little fountain of hearts.
+    if (e && d.travel < 6) {
+      const now = performance.now();
+      if (lastTap.current.i === i && now - lastTap.current.t < 320) {
+        burstHearts(e.clientX, e.clientY, 14);
+        springs.current[i] = { ...springs.current[i], vy: springs.current[i].vy - 260 };
+        lastTap.current = { i: -1, t: 0 };
+      } else {
+        lastTap.current = { i, t: now };
+      }
+    }
     const s = springs.current[i];
     const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
     springs.current[i] = {
@@ -524,7 +533,7 @@ export function HangingSignsHero({
                   }`}
                   onPointerDown={(e) => handlePointerDown(i, e)}
                   onPointerMove={(e) => handlePointerMove(i, e)}
-                  onPointerUp={() => handlePointerUp(i)}
+                  onPointerUp={(e) => handlePointerUp(i, e)}
                   onPointerCancel={() => handlePointerUp(i)}
                   onClick={(e) => handleSignClick(i, e)}
                   onKeyDown={(e) => handleKeyDown(i, e)}
@@ -604,7 +613,7 @@ function CompactFace({
       : `${resolved.isSecretLocked ? 'Mở khóa' : 'Còn'} ${cd.hours}:${cd.minutes}`;
   return (
     <>
-      <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''}`}>
+      <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''} ${resolved.phase === 'during' || resolved.phase === 'gap' ? 'is-live' : ''}`}>
         {statusLabel(date, resolved, nowMs)}
       </span>
       <h3 className="display-title sign-title compact">
@@ -630,7 +639,7 @@ function FullFace({
   return (
     <>
       <div className="sign-head">
-        <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''}`}>
+        <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''} ${resolved.phase === 'during' || resolved.phase === 'gap' ? 'is-live' : ''}`}>
           {statusLabel(date, resolved, nowMs)}
         </span>
         {!resolved.isSecretLocked && date.vibe && (

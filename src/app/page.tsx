@@ -10,12 +10,13 @@ import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
 import { RandomEventBanner } from '@/components/tab1-current/RandomEventBanner';
 import { CreatedDatesQueue } from '@/components/tab2-history/CreatedDatesQueue';
-import { MemoriesArchive } from '@/components/tab3-memories/MemoriesArchive';
+import { ScrapbookView } from '@/components/tab3-memories/ScrapbookView';
 import { PostDateRatingSheet } from '@/components/tab3-memories/PostDateRatingSheet';
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { resolveThemeVariables } from '@/lib/theme';
 import { SEED_THEME } from '@/lib/seed-data';
+import { burstHearts } from '@/lib/hearts';
 import { resolveDateState, selectHeroDates } from '@/lib/time';
 import {
   CreateDateInput,
@@ -25,6 +26,7 @@ import {
   DEFAULT_LOW_SCORE_THRESHOLD,
   PartnerId,
   PartnerProfile,
+  ScrapPage,
   ThemeConfig,
 } from '@/types/domain';
 
@@ -34,20 +36,32 @@ export default function CoupleDateBoardApp() {
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
+  const [tabDir, setTabDir] = useState(0);
+  const selectTab = useCallback(
+    (next: TabKey) => {
+      setTabDir(Math.sign(Number(next.slice(3)) - Number(activeTab.slice(3))));
+      setActiveTab(next);
+    },
+    [activeTab]
+  );
 
   const [partners, setPartners] = useState<Record<PartnerId, PartnerProfile>>({
     partner_a: {
       id: 'partner_a',
-      displayName: 'Anh Yêu',
+      displayName: 'Anh',
+          gender: 'male',
+          nicknames: [],
       email: 'anh@couple.vn',
-      avatarUrl: '/chars/earth.svg',
+      avatarUrl: '',
       catchphrase: 'Hôm nay muốn đi đâu nào em ơi? ✨',
     },
     partner_b: {
       id: 'partner_b',
-      displayName: 'Em Yêu',
+      displayName: 'Bé',
+          gender: 'female',
+          nicknames: [],
       email: 'em@couple.vn',
-      avatarUrl: '/chars/fire.svg',
+      avatarUrl: '',
       catchphrase: 'Đang thèm ăn đồ ngon và đi chơi đây! 🌸',
     },
   });
@@ -57,6 +71,7 @@ export default function CoupleDateBoardApp() {
   const [dates, setDates] = useState<DatePlan[]>([]);
   const [eventLogs, setEventLogs] = useState<DateEventLog[]>([]);
   const [ratings, setRatings] = useState<DateRating[]>([]);
+  const [scrapbook, setScrapbook] = useState<Record<string, ScrapPage>>({});
   const [theme, setTheme] = useState<ThemeConfig>(SEED_THEME);
 
   const [selectedHeroDateId, setSelectedHeroDateId] = useState<string>('');
@@ -105,6 +120,7 @@ export default function CoupleDateBoardApp() {
         setDates(dData.dates || []);
         setEventLogs(dData.eventLogs || []);
         setRatings(dData.ratings || []);
+        setScrapbook(dData.scrapbook || {});
       }
 
       if (themeRes.ok) {
@@ -208,6 +224,7 @@ export default function CoupleDateBoardApp() {
       setSelectedHeroDateId(data.date.id);
     }
     showToast(editingId ? 'Đã cập nhật lịch hẹn.' : 'Đã treo lịch hẹn mới lên bảng.');
+    if (!editingId) burstHearts(window.innerWidth / 2, window.innerHeight * 0.3, 18);
     setActiveTab('tab1');
   }
 
@@ -292,7 +309,7 @@ export default function CoupleDateBoardApp() {
       <>
       <NavigationShell
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={selectTab}
         currentPartner={partners[viewerId]}
         onSwitchPartnerClick={() => setShowAuthModal(true)}
         onCreateDateClick={() => {
@@ -314,6 +331,11 @@ export default function CoupleDateBoardApp() {
           padding: '24px 16px',
         }}
       >
+        <div
+          key={activeTab}
+          className="tab-page"
+          style={{ '--px': `${tabDir * 48}px` } as React.CSSProperties}
+        >
         {activeTab === 'tab1' && (
           <div>
             <HangingSignsHero
@@ -390,28 +412,25 @@ export default function CoupleDateBoardApp() {
         )}
 
         {activeTab === 'tab3' && (
-          <MemoriesArchive
+          <ScrapbookView
             dates={dates}
             ratings={ratings}
             eventLogs={eventLogs}
             partners={partners}
+            viewerId={viewerId}
             threshold={theme.lowScoreThreshold}
+            scrapbook={scrapbook}
             onRateDateClick={(d) => setRatingTargetDate(d)}
-            onAddRetroPhoto={async (dateId, dataUrl, caption) => {
-              await fetch(`/api/dates/${dateId}/events`, {
-                method: 'POST',
+            onSavePage={async (dateId, page) => {
+              const res = await fetch(`/api/dates/${dateId}/scrapbook`, {
+                method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  action: 'complete',
-                  eventId: 'retro-photo',
-                  type: 'selfie',
-                  promptText: caption,
-                  mediaUrl: dataUrl,
-                  answerText: caption,
-                }),
+                body: JSON.stringify(page),
               });
-              await fetchBoardData(viewerId);
-              showToast('Đã thêm ảnh kỷ niệm hậu kỳ vào Kho kỷ niệm!');
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Chưa lưu được trang.');
+              setScrapbook((prev) => ({ ...prev, [dateId]: data.page }));
+              showToast('Đã dán trang này vào scrapbook.');
             }}
           />
         )}
@@ -444,14 +463,16 @@ export default function CoupleDateBoardApp() {
               await fetchBoardData(viewerId);
               showToast('Đã cất lời nhắn này vào kỷ niệm.');
             }}
-            onUpdateCatchphrase={async (pid, phrase) => {
-              await fetch('/api/auth/pin', {
+            onSaveProfile={async (pid, patch) => {
+              const res = await fetch('/api/profile', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ partnerId: pid, catchphrase: phrase }),
+                body: JSON.stringify({ partnerId: pid, ...patch }),
               });
-              await fetchBoardData(viewerId);
-              showToast('Đã cập nhật câu nói cửa miệng!');
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Chưa lưu được hồ sơ.');
+              setPartners((prev) => ({ ...prev, [pid]: { ...prev[pid], ...data.profile } }));
+              showToast(pid === viewerId ? 'Đã lưu hồ sơ.' : `Đã thêm biệt danh cho ${data.profile.displayName}.`);
             }}
           />
         )}
@@ -459,6 +480,7 @@ export default function CoupleDateBoardApp() {
         {activeTab === 'tab5' && (
           <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom} />
         )}
+        </div>
       </main>
 
       {showCreateModal && (

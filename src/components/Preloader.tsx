@@ -1,43 +1,42 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
 import { CoupleArt } from '@/components/CoupleArt';
+import { catmullRomToSvgPath, ribbonPoints } from '@/lib/ribbon-math';
 import { MascotPack } from '@/types/domain';
 
 interface PreloaderProps {
-  /** Kept for API compatibility; the intro now stars Minthư & Jue instead of mascot emoji. */
+  /** Kept for API compatibility; the intro stars the couple instead of mascot emoji. */
   mascotPack?: MascotPack;
   ribbonText: string;
   onComplete: () => void;
 }
 
-const LEAVE_AT_MS = 2100;
-const DONE_AT_MS = 2650;
-
 /**
- * Intro: the sign drops in on its strings, the ribbon draws itself across, the couple flies in,
- * then everything lifts away to reveal the board. Plays once per browser session.
+ * Intro, one GSAP timeline: the sign drops in on its strings with a swing, the ribbon draws itself
+ * edge to edge, the couple flies in, then everything lifts away. Plays once per browser session.
  */
 export function Preloader({ ribbonText, onComplete }: PreloaderProps) {
-  const [phase, setPhase] = useState<'play' | 'leave' | 'done'>('play');
+  const [done, setDone] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  function remember() {
+  function finish() {
     try {
       sessionStorage.setItem('cdb-preloader-seen', '1');
     } catch {
       // Private mode: the intro may simply play again next visit.
     }
-  }
-
-  function finishNow() {
-    remember();
-    setPhase('done');
+    tlRef.current?.kill();
+    setDone(true);
     onCompleteRef.current();
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let seen = false;
     try {
       seen = sessionStorage.getItem('cdb-preloader-seen') === '1';
@@ -45,31 +44,62 @@ export function Preloader({ ribbonText, onComplete }: PreloaderProps) {
       seen = false;
     }
     if (seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setPhase('done');
-      onCompleteRef.current();
+      finish();
       return;
     }
-    const t1 = setTimeout(() => setPhase('leave'), LEAVE_AT_MS);
-    const t2 = setTimeout(() => {
-      remember();
-      setPhase('done');
-      onCompleteRef.current();
-    }, DONE_AT_MS);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    const root = rootRef.current;
+    const svg = svgRef.current;
+    if (!root || !svg) return;
+
+    // Lay the ribbon out in real pixels for this screen, so its text is never stretched.
+    const W = svg.clientWidth;
+    const H = svg.clientHeight;
+    const d = catmullRomToSvgPath(ribbonPoints(W, H, { centerY: H * 0.58 }));
+    const paths = svg.querySelectorAll<SVGPathElement>('path');
+    paths.forEach((p) => p.setAttribute('d', d));
+    const len = paths[0]?.getTotalLength() || W * 1.4;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ onComplete: finish });
+      tlRef.current = tl;
+      gsap.set(paths, { strokeDasharray: len, strokeDashoffset: len });
+      tl.from('.intro-hang', {
+        y: () => -window.innerHeight * 0.9,
+        rotation: -10,
+        duration: 0.9,
+        ease: 'back.out(1.6)',
+      })
+        .to('.intro-hang', { rotation: 3, duration: 0.18, ease: 'sine.out' }, '-=0.2')
+        .to('.intro-hang', { rotation: 0, duration: 0.6, ease: 'elastic.out(1, 0.35)' })
+        .to(paths, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.inOut' }, 0.35)
+        .from('.intro-ribbon .ribbon-text', { autoAlpha: 0, duration: 0.35 }, 1.05)
+        .from(
+          '.intro-couple',
+          { x: () => -window.innerWidth * 0.6, y: 160, rotation: -25, scale: 0.7, autoAlpha: 0, duration: 0.85, ease: 'back.out(1.4)' },
+          0.6
+        )
+        .from('.intro-skip', { scale: 0.6, autoAlpha: 0, duration: 0.4, ease: 'back.out(2)' }, 0.8)
+        .to({}, { duration: 0.55 })
+        .addLabel('leave')
+        .to('.intro-hang', { y: () => -window.innerHeight * 0.8, rotation: -4, duration: 0.5, ease: 'power3.in' }, 'leave')
+        .to('.intro-couple', { x: () => window.innerWidth * 0.4, y: -320, rotation: 18, scale: 0.8, autoAlpha: 0, duration: 0.5, ease: 'power3.in' }, 'leave')
+        .to(root, { autoAlpha: 0, duration: 0.4, ease: 'power1.in' }, 'leave+=0.15');
+    }, root);
+
+    return () => ctx.revert();
+    // finish is stable for the lifetime of the intro.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (phase === 'done') return null;
+  if (done) return null;
 
-  const line = Array.from({ length: 4 }, () => ribbonText.trim()).join('   ✦   ');
+  const line = Array.from({ length: 6 }, () => ribbonText.trim()).join('   ✦   ');
 
   return (
-    <div className={`intro ${phase === 'leave' ? 'is-leaving' : ''}`} role="status" aria-label="Đang mở bảng hẹn">
-      <svg className="intro-ribbon" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
-        <path id="intro-ribbon-path" d="M-60,330 C260,250 420,360 640,220 S1000,120 1260,90" className="intro-ribbon-outline" />
-        <path d="M-60,330 C260,250 420,360 640,220 S1000,120 1260,90" className="intro-ribbon-body" />
+    <div ref={rootRef} className="intro" role="status" aria-label="Đang mở bảng hẹn">
+      <svg ref={svgRef} className="intro-ribbon" aria-hidden="true">
+        <path id="intro-ribbon-path" className="intro-ribbon-outline" />
+        <path className="intro-ribbon-body" />
         <text className="ribbon-text" dy="8">
           <textPath href="#intro-ribbon-path" startOffset="0">
             {line}
@@ -89,7 +119,7 @@ export function Preloader({ ribbonText, onComplete }: PreloaderProps) {
 
       <CoupleArt art="hug" decorative className="intro-couple" />
 
-      <button type="button" onClick={finishNow} className="tactile-btn ghost intro-skip">
+      <button type="button" onClick={finish} className="tactile-btn ghost intro-skip">
         Bỏ qua
       </button>
     </div>
