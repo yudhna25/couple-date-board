@@ -2,20 +2,29 @@
 
 import React, { useState } from 'react';
 import { PartnerId, PartnerProfile } from '@/types/domain';
+import { Sheet } from '@/components/Sheet';
+import { CoupleArt } from '@/components/CoupleArt';
 
 interface AuthPinGateProps {
   partners: Record<PartnerId, PartnerProfile>;
   onAuthenticated: (partnerId: PartnerId) => void;
+  /** Present when someone is already signed in and is only switching; omitted on first entry. */
+  onCancel?: () => void;
+  initialPartner?: PartnerId;
 }
 
-export function AuthPinGate({ partners, onAuthenticated }: AuthPinGateProps) {
-  const [selectedPartner, setSelectedPartner] = useState<PartnerId>('partner_a');
+export function AuthPinGate({ partners, onAuthenticated, onCancel, initialPartner }: AuthPinGateProps) {
+  const [selectedPartner, setSelectedPartner] = useState<PartnerId>(initialPartner || 'partner_a');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (pin.length !== 4) {
+      setError('Mã PIN gồm đúng 4 chữ số.');
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -26,129 +35,88 @@ export function AuthPinGate({ partners, onAuthenticated }: AuthPinGateProps) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Mã PIN không đúng');
+        setError(data.error || 'Mã PIN chưa đúng. Thử lại nhé.');
+        setPin('');
         setLoading(false);
         return;
       }
-      if (typeof window !== 'undefined') {
+      try {
         localStorage.setItem('cdb-partner-id', selectedPartner);
+      } catch {
+        // Storage can be blocked in private mode; the session still works for this visit.
       }
       onAuthenticated(selectedPartner);
     } catch {
-      setError('Không thể kết nối máy chủ');
+      setError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true">
-      <div className="sheet-modal" style={{ maxWidth: 480, textAlign: 'center' }}>
-        <div
-          style={{
-            display: 'inline-block',
-            padding: '4px 14px',
-            borderRadius: 999,
-            background: 'var(--sun)',
-            border: '2px solid #221429',
-            fontWeight: 800,
-            fontSize: '0.8rem',
-            marginBottom: 12,
-          }}
-        >
-          ✦ COUPLE DATE BOARD ✦
-        </div>
-        <h1 className="display-title" style={{ fontSize: '2rem', marginBottom: 8 }}>
-          Hôm nay ai đang mở bảng hẹn hò thế?
-        </h1>
-        <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: 20 }}>
-          Chọn thẻ đại diện của bạn và nhập mã PIN 4 số riêng tư (mặc định demo: <code>1234</code>)
-        </p>
+    <Sheet
+      title={onCancel ? 'Đổi người đang dùng bảng' : 'Ai đang mở bảng hẹn hò?'}
+      onClose={onCancel}
+      maxWidth={460}
+      className="pin-gate"
+    >
+      {!onCancel && <CoupleArt art="hug" decorative className="gate-art" />}
+      <p className="sheet-lead">Chọn bạn là ai, rồi nhập mã PIN riêng của mình.</p>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 12,
-            marginBottom: 20,
-          }}
-        >
-          {(['partner_a', 'partner_b'] as PartnerId[]).map((pid) => {
-            const p = partners[pid];
-            const active = selectedPartner === pid;
-            return (
-              <button
-                key={pid}
-                type="button"
-                onClick={() => {
-                  setSelectedPartner(pid);
-                  setError(null);
-                }}
-                className="tactile-card"
-                style={{
-                  cursor: 'pointer',
-                  padding: 16,
-                  background: active ? 'var(--sun)' : 'var(--card)',
-                  color: active ? '#221429' : 'var(--ink)',
-                  transform: active ? 'translateY(-3px)' : 'none',
-                  textAlign: 'center',
-                }}
-              >
-                <div style={{ fontSize: '2.2rem', marginBottom: 6 }}>
-                  {pid === 'partner_a' ? '🦁' : '🐱'}
-                </div>
-                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{p.displayName}</div>
-                <div style={{ fontSize: '0.78rem', opacity: 0.78, marginTop: 2 }}>{p.email}</div>
-              </button>
-            );
-          })}
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="Nhập PIN 4 số (1234)"
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            className="tabular-nums"
-            style={{
-              width: '100%',
-              padding: '14px 18px',
-              fontSize: '1.35rem',
-              letterSpacing: '0.4em',
-              textAlign: 'center',
-              borderRadius: 16,
-              border: '2.5px solid var(--border)',
-              background: 'var(--bg)',
-              color: 'var(--ink)',
-              fontWeight: 800,
-              marginBottom: 14,
-            }}
-          />
-          {error && (
-            <div
-              style={{
-                color: 'var(--hot)',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                marginBottom: 12,
+      <div className="partner-pick" role="radiogroup" aria-label="Bạn là ai">
+        {(['partner_a', 'partner_b'] as PartnerId[]).map((pid) => {
+          const p = partners[pid];
+          const active = selectedPartner === pid;
+          return (
+            <button
+              key={pid}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                setSelectedPartner(pid);
+                setError(null);
               }}
+              className={`partner-chip ${active ? 'is-active' : ''} ${pid === 'partner_b' ? 'is-b' : ''}`}
             >
-              ⚠️ {error}
-            </div>
-          )}
-          <button
-            type="submit"
-            className="tactile-btn hot"
-            disabled={pin.length !== 4 || loading}
-            style={{ width: '100%', padding: '14px 20px', fontSize: '1.05rem' }}
-          >
-            {loading ? 'Đang mở khóa...' : `Vào bảng với tư cách ${partners[selectedPartner].displayName} →`}
-          </button>
-        </form>
+              <span className="partner-mono" aria-hidden="true">
+                {p.displayName.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+              <span className="partner-name">{p.displayName}</span>
+            </button>
+          );
+        })}
       </div>
-    </div>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <label htmlFor="pin-input" className="field-label">
+          Mã PIN 4 số
+        </label>
+        <input
+          id="pin-input"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          value={pin}
+          data-autofocus
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'pin-error' : undefined}
+          onChange={(e) => {
+            setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+            if (error) setError(null);
+          }}
+          className="pin-input tabular-nums"
+        />
+        {error && (
+          <p id="pin-error" role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="tactile-btn ink pin-submit" disabled={loading}>
+          {loading ? 'Đang mở bảng…' : `Vào bảng với tư cách ${partners[selectedPartner].displayName}`}
+        </button>
+      </form>
+    </Sheet>
   );
 }

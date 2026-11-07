@@ -27,7 +27,7 @@ export const STAGE_VIBE_LABELS: Record<
   move: { label: 'Di chuyển', color: '#3B82F6', icon: '🛵' },
   main: { label: 'Hoạt động chính', color: '#FFD366', icon: '⭐' },
   chill: { label: 'Chill / Tâm sự', color: '#10B981', icon: '☕' },
-  surprise: { label: 'Bất ngờ', color: '#7F5BFD', icon: '🎁' },
+  surprise: { label: 'Bất ngờ', color: '#A78BFA', icon: '🎁' },
 };
 
 export const DEFAULT_LOW_SCORE_THRESHOLD = 6.0;
@@ -123,6 +123,8 @@ export interface DateRating {
   score: number;
   comment: string;
   lowScoreReason: string | null;
+  /** Set once the couple has talked it through; the note then leaves the reminders list. */
+  resolvedAt?: string | null;
   createdAt: string;
 }
 

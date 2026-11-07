@@ -1,23 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionViewer, unauthorized } from '@/lib/session';
 import { getMemoryStore } from '@/lib/supabase';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { CreateDateInput, DatePlan, PartnerId } from '@/types/domain';
 
-function resolveViewerId(req: NextRequest): PartnerId {
-  const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const fromCookie = verifySessionToken(cookieToken);
-  if (fromCookie) return fromCookie;
-  const headerViewer = req.headers.get('x-partner-id');
-  if (headerViewer === 'partner_b') return 'partner_b';
-  return 'partner_a';
-}
-
 export async function GET(req: NextRequest) {
-  const viewerId = resolveViewerId(req);
-  const nowParam = req.nextUrl.searchParams.get('now');
-  const nowMs = nowParam ? Number(nowParam) : Date.now();
+  const viewerId = getSessionViewer(req);
+  if (!viewerId) return unauthorized();
+  // Server time only: a client-supplied clock would let anyone open a secret date early.
+  const nowMs = Date.now();
   const store = getMemoryStore();
 
   const sanitizedDates = store.dates.map((d) =>
@@ -33,7 +25,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const viewerId = resolveViewerId(req);
+  const viewerId = getSessionViewer(req);
+  if (!viewerId) return unauthorized();
   const body = (await req.json()) as CreateDateInput;
 
   const validation = validateDatePayload(body);

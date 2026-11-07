@@ -1,5 +1,7 @@
 'use client';
 
+import { Sheet } from '@/components/Sheet';
+import { CoupleArt } from '@/components/CoupleArt';
 import React, { useState } from 'react';
 import { summarizeDateRatings } from '@/lib/ratings';
 import { formatStageDuration, formatVnDateTime } from '@/lib/time';
@@ -59,10 +61,10 @@ export function MemoriesArchive({
     <section aria-label="Kho kỷ niệm">
       <div style={{ marginBottom: 18 }}>
         <h2 className="display-title" style={{ fontSize: '2rem' }}>
-          📸 Kho Kỷ Niệm (Memories Archive)
+          Kho kỷ niệm
         </h2>
         <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Nơi đóng gói toàn bộ hành trình, ảnh selfie, câu trả lời thử thách, điểm trung bình cộng <code>(A + B) / 2</code> và hộp góp ý công khai khi điểm thấp.
+          Mỗi buổi hẹn đã chấm điểm xong: hành trình, ảnh, câu trả lời thử thách và điểm trung bình của hai bạn.
         </p>
       </div>
 
@@ -128,15 +130,14 @@ export function MemoriesArchive({
                       style={{
                         height: 110,
                         borderRadius: 10,
-                        background: 'linear-gradient(135deg, #FFD366 0%, #FC322A 100%)',
+                        background: 'var(--sun)',
+                        overflow: 'hidden',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontSize: '2.4rem',
                       }}
-                    >
-                      💑📸
-                    </div>
+                    ><CoupleArt art="selfie" decorative className="memory-cover-art" /></div>
                   )}
                   <div className="display-title" style={{ fontSize: '1.35rem', marginTop: 8 }}>
                     {date.title}
@@ -179,14 +180,13 @@ export function MemoriesArchive({
 
                 {/* Public Low-Score Feedback Box (.lbnote) */}
                 {summary.publicLowScoreReasons.length > 0 && (
-                  <div className="lbnote" data-testid="low-score-feedback-box">
-                    <div style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--hot)', marginBottom: 4 }}>
-                      📌 GÓP Ý CÔNG KHAI ĐỂ LẦN SAU TỐT HƠN:
-                    </div>
-                    {summary.publicLowScoreReasons.map((item, idx) => (
-                      <div key={idx} style={{ fontSize: '0.86rem', fontWeight: 700, marginTop: 4 }}>
-                        • <strong>{partners[item.partnerId].displayName} ({item.score.toFixed(1)}đ):</strong> “{item.reason}”
-                      </div>
+                  <div className="letter compact" data-testid="low-score-feedback-box">
+                    <div className="letter-from">Lời nhắn cho lần sau</div>
+                    {summary.publicLowScoreReasons.map((item) => (
+                      <p key={item.ratingId} className="letter-body">
+                        <strong>{partners[item.partnerId].displayName}:</strong> “{item.reason}”
+                        {item.resolved && <span className="letter-stamp">đã nói chuyện</span>}
+                      </p>
                     ))}
                   </div>
                 )}
@@ -199,14 +199,14 @@ export function MemoriesArchive({
                   className="tactile-btn ghost"
                   style={{ flex: 1 }}
                 >
-                  📖 Xem nhật ký ({dLogs.length})
+                  Xem nhật ký ({dLogs.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => onRateDateClick(date)}
                   className="tactile-btn"
                 >
-                  ⭐ Chấm điểm
+                  Chấm điểm
                 </button>
               </div>
             </div>
@@ -216,20 +216,7 @@ export function MemoriesArchive({
 
       {/* Memory Detail Sheet */}
       {selectedDate && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true">
-          <div className="sheet-modal">
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
-              <h3 className="display-title" style={{ fontSize: '1.8rem' }}>
-                📖 Nhật Ký Kỷ Niệm: {selectedDate.title}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedDate(null)}
-                className="tactile-btn ghost"
-              >
-                ✕ Đóng
-              </button>
-            </div>
+        <Sheet title={`Nhật ký: ${selectedDate.title}`} onClose={() => setSelectedDate(null)}>
 
             <h4 style={{ fontWeight: 800, marginBottom: 8 }}>1. Các chặng đã đi qua</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
@@ -268,7 +255,7 @@ export function MemoriesArchive({
                       Thử thách: {log.promptText}
                     </div>
                     {log.answerText && (
-                      <div style={{ fontWeight: 700, marginTop: 4 }}>💬 {log.answerText}</div>
+                      <div style={{ fontWeight: 700, marginTop: 4 }}>{log.answerText}</div>
                     )}
                     {log.mediaUrl && (
                       <img
@@ -305,8 +292,9 @@ export function MemoriesArchive({
                     </strong>{' '}
                     {r.comment || 'Không có lời nhắn thêm.'}
                     {r.lowScoreReason && (
-                      <div style={{ color: 'var(--hot)', fontWeight: 800, marginTop: 4 }}>
-                        📌 Góp ý điểm thấp: “{r.lowScoreReason}”
+                      <div className="letter compact" style={{ marginTop: 8 }}>
+                        <div className="letter-from">Mong lần sau</div>
+                        <p className="letter-body">“{r.lowScoreReason}”</p>
                       </div>
                     )}
                   </div>
@@ -322,7 +310,7 @@ export function MemoriesArchive({
               }}
             >
               <div style={{ fontWeight: 800, marginBottom: 6 }}>
-                ➕ Bổ sung thêm ảnh kỷ niệm hậu kỳ
+                Thêm ảnh kỷ niệm
               </div>
               <input
                 type="text"
@@ -343,8 +331,7 @@ export function MemoriesArchive({
                 onChange={(e) => handleRetroFile(selectedDate.id, e)}
               />
             </div>
-          </div>
-        </div>
+        </Sheet>
       )}
     </section>
   );

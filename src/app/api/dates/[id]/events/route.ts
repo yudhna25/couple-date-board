@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMemoryStore } from '@/lib/supabase';
+import { getSessionViewer, unauthorized } from '@/lib/session';
+import { resolveDateState } from '@/lib/time';
 import { pickRandomEvent } from '@/lib/random-events';
 import { DateEventLog, IntimacyLevel } from '@/types/domain';
 
@@ -7,6 +9,8 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const viewerId = getSessionViewer(req);
+  if (!viewerId) return unauthorized();
   const { id } = await context.params;
   const body = await req.json();
   const action = body.action as 'draw' | 'complete';
@@ -18,6 +22,14 @@ export async function POST(
   }
 
   if (action === 'draw') {
+    // Challenge cards belong to the date itself: not before it starts, and never while it is still secret.
+    const state = resolveDateState(date, viewerId, Date.now());
+    if (state.isSecretLocked || (state.phase !== 'during' && state.phase !== 'gap')) {
+      return NextResponse.json(
+        { error: 'Thẻ thử thách chỉ mở trong lúc buổi hẹn đang diễn ra.' },
+        { status: 409 }
+      );
+    }
     const level: IntimacyLevel = date.vibe || 'serious';
     const alreadyDrawnIds = store.eventLogs
       .filter((l) => l.dateId === id)

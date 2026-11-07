@@ -17,6 +17,9 @@ interface OurCornerViewProps {
   relationshipStartIso: string;
   nowMs: number;
   threshold: number;
+  viewerId: PartnerId;
+  onChangeThreshold: (value: number) => Promise<void>;
+  onResolveNote: (dateId: string, ratingId: string) => Promise<void>;
   onUpdateCatchphrase: (partnerId: PartnerId, newCatchphrase: string) => Promise<void>;
 }
 
@@ -27,6 +30,9 @@ export function OurCornerView({
   relationshipStartIso,
   nowMs,
   threshold,
+  viewerId,
+  onChangeThreshold,
+  onResolveNote,
   onUpdateCatchphrase,
 }: OurCornerViewProps) {
   const [boingPartner, setBoingPartner] = useState<PartnerId | null>(null);
@@ -53,10 +59,10 @@ export function OurCornerView({
     <section aria-label="Góc đôi mình">
       <div style={{ marginBottom: 18 }}>
         <h2 className="display-title" style={{ fontSize: '2rem' }}>
-          💑 Góc Đôi Mình (Our Corner & Buddies)
+          Góc đôi mình
         </h2>
         <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Bấm vào thẻ nhân vật của mỗi người để xem hiệu ứng nảy <code>bdBoing</code> kèm bong bóng thoại cửa miệng!
+          Chạm vào thẻ của mỗi người để nghe câu cửa miệng.
         </p>
       </div>
 
@@ -95,7 +101,7 @@ export function OurCornerView({
                   transition: 'transform 0.25s ease',
                 }}
               >
-                {pid === 'partner_a' ? '🦁' : '🐱'}
+                <span className={`partner-mono ${pid === 'partner_b' ? 'is-b' : ''}`} aria-hidden="true">{p.displayName.trim().charAt(0).toUpperCase()}</span>
               </div>
 
               <h3 className="display-title" style={{ fontSize: '1.6rem' }}>
@@ -138,7 +144,7 @@ export function OurCornerView({
                       Lưu
                     </button>
                   </div>
-                ) : (
+                ) : pid === viewerId ? (
                   <button
                     type="button"
                     className="tactile-btn ghost"
@@ -148,9 +154,9 @@ export function OurCornerView({
                       setDraftPhrase(p.catchphrase);
                     }}
                   >
-                    ✏️ Đổi câu nói cửa miệng
+                    Đổi câu cửa miệng
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           );
@@ -205,21 +211,49 @@ export function OurCornerView({
 
       {/* Recent Low-Score Notes Reminder */}
       <div className="tactile-card">
-        <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 8 }}>
-          📌 Danh sách “Góp ý cần nhớ” từ các buổi hẹn trước
+        <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 4 }}>
+          Lời nhắn cho lần sau
         </h3>
+        <p className="field-hint" style={{ marginBottom: 12 }}>
+          Những điều hai bạn muốn làm tốt hơn. Nói chuyện xong thì cất đi nhé.
+        </p>
+        <div className="threshold-rule">
+          <label htmlFor="threshold-select" className="field-label sm">
+            Viết lời nhắn khi chấm dưới
+          </label>
+          <select
+            id="threshold-select"
+            className="text-input threshold-select"
+            value={threshold}
+            onChange={(e) => onChangeThreshold(Number(e.target.value))}
+          >
+            {[4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8].map((v) => (
+              <option key={v} value={v}>
+                {v.toFixed(1)} điểm
+              </option>
+            ))}
+          </select>
+        </div>
         {stats.recentLowScoreNotes.length === 0 ? (
-          <p style={{ color: 'var(--muted)' }}>
-            Tuyệt vời! Chưa có buổi hẹn nào bị chấm dưới ngưỡng điểm thấp.
+          <p style={{ color: 'var(--muted)', fontWeight: 600 }}>
+            Không còn lời nhắn nào đang chờ. Hai bạn đang làm rất tốt.
           </p>
         ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            {stats.recentLowScoreNotes.map((note, idx) => (
-              <div key={idx} className="lbnote" style={{ marginTop: 0 }}>
-                <strong>
-                  [{note.dateTitle}] {partners[note.partnerId].displayName} ({note.score.toFixed(1)}/10):
-                </strong>{' '}
-                “{note.reason}”
+          <div style={{ display: 'grid', gap: 12 }}>
+            {stats.recentLowScoreNotes.map((note) => (
+              <div key={note.ratingId} className="letter">
+                <div className="letter-from">
+                  {note.partnerId === viewerId ? 'Bạn viết' : `${partners[note.partnerId].displayName} viết`} ·{' '}
+                  {note.dateTitle}
+                </div>
+                <p className="letter-body">“{note.reason}”</p>
+                <button
+                  type="button"
+                  className="tactile-btn ghost letter-done"
+                  onClick={() => onResolveNote(note.dateId, note.ratingId)}
+                >
+                  Đã nói chuyện rồi
+                </button>
               </div>
             ))}
           </div>

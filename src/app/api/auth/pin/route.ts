@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 60 * 60 * 24 * 90,
   });
@@ -57,11 +58,15 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  // Each partner edits only their own catchphrase.
+  const partnerId = verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value);
+  if (!partnerId) {
+    return NextResponse.json({ error: 'Phiên đã hết hạn. Nhập lại mã PIN để tiếp tục nhé.' }, { status: 401 });
+  }
   const body = await req.json();
-  const partnerId = body.partnerId as PartnerId;
-  const catchphrase = String(body.catchphrase || '').trim();
+  const catchphrase = String(body.catchphrase || '').trim().slice(0, 140);
 
-  if ((partnerId !== 'partner_a' && partnerId !== 'partner_b') || !catchphrase) {
+  if (!catchphrase) {
     return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
   }
 
@@ -70,4 +75,10 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({
     profile: { ...store.partners[partnerId], pinHash: undefined },
   });
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(SESSION_COOKIE_NAME, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+  return res;
 }

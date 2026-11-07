@@ -1,295 +1,206 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FONT_PAIRS, PALETTE_PRESETS } from '@/lib/theme';
-import {
-  ApplyScope,
-  FontPair,
-  MascotPack,
-  PalettePreset,
-  ThemeConfig,
-} from '@/types/domain';
+import { ApplyScope, FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
 
 interface ThemeStudioViewProps {
   theme: ThemeConfig;
   onSaveTheme: (nextTheme: ThemeConfig) => Promise<void>;
+  /** Paints a draft onto the page without saving it. */
+  onPreviewTheme: (draft: ThemeConfig) => void;
 }
 
-export function ThemeStudioView({ theme, onSaveTheme }: ThemeStudioViewProps) {
+const CUSTOM_FIELDS: Array<{ key: '--bg' | '--card' | '--sun' | '--hot' | '--violet'; label: string }> = [
+  { key: '--bg', label: 'Nền' },
+  { key: '--card', label: 'Thẻ' },
+  { key: '--sun', label: 'Bảng hiệu' },
+  { key: '--hot', label: 'Ruy-băng' },
+  { key: '--violet', label: 'Điểm nhấn' },
+];
+
+export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme }: ThemeStudioViewProps) {
   const [draft, setDraft] = useState<ThemeConfig>(theme);
   const [saving, setSaving] = useState(false);
+  const savedRef = useRef<ThemeConfig>(theme);
+  const previewRef = useRef(onPreviewTheme);
+  previewRef.current = onPreviewTheme;
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(savedRef.current);
+
+  // Preview every change live; leaving the tab without saving puts the saved look back.
+  useEffect(() => {
+    previewRef.current(draft);
+  }, [draft]);
+  useEffect(() => () => previewRef.current(savedRef.current), []);
 
   async function handleApply(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
       await onSaveTheme(draft);
+      savedRef.current = draft;
     } finally {
       setSaving(false);
     }
   }
 
+  const presetKeys = Object.keys(PALETTE_PRESETS) as Array<Exclude<PalettePreset, 'custom'>>;
+
   return (
-    <section aria-label="Tùy chỉnh giao diện">
-      <div style={{ marginBottom: 18 }}>
-        <h2 className="display-title" style={{ fontSize: '2rem' }}>
-          🎨 Tùy Chỉnh Giao Diện (Theme & Style Studio)
+    <section aria-labelledby="theme-heading">
+      <div className="page-head">
+        <h2 id="theme-heading" className="display-title page-title">
+          Giao diện
         </h2>
-        <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Tùy biến bảng màu, bộ linh vật (Mascot), dòng chữ chạy trên dải ruy-băng 3D, phông chữ và ngưỡng điểm thấp cho riêng máy bạn hoặc đồng bộ cho cả hai.
-        </p>
+        <p className="page-lead">Đổi màu, phông chữ và dòng chữ trên ruy-băng. Bạn thấy ngay khi chọn, bấm Lưu để giữ lại.</p>
       </div>
 
-      <form onSubmit={handleApply} style={{ display: 'grid', gap: 18 }}>
-        {/* 1. Palette Presets & Custom Colors */}
-        <div className="tactile-card">
-          <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 10 }}>
-            1. Style & Phối màu (Color Palette)
-          </h3>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: 10,
-              marginBottom: 12,
-            }}
-          >
-            {(Object.keys(PALETTE_PRESETS) as Array<Exclude<PalettePreset, 'custom'>>).map(
-              (presetKey) => {
-                const p = PALETTE_PRESETS[presetKey];
-                const active = draft.palettePreset === presetKey;
-                return (
-                  <button
-                    key={presetKey}
-                    type="button"
-                    onClick={() => setDraft({ ...draft, palettePreset: presetKey })}
-                    style={{
-                      padding: 12,
-                      borderRadius: 16,
-                      border: active ? '3px solid var(--hot)' : '2px solid var(--border)',
-                      background: p.vars['--bg'],
-                      color: p.vars['--ink'],
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      fontWeight: 800,
-                    }}
+      <form onSubmit={handleApply} className="theme-form">
+        <fieldset className="tactile-card">
+          <legend className="display-title card-title">Bảng màu</legend>
+          <div className="palette-grid">
+            {presetKeys.map((key) => {
+              const p = PALETTE_PRESETS[key];
+              const on = draft.palettePreset === key;
+              return (
+                <label key={key} className={`palette-card ${on ? 'is-on' : ''}`} style={{ background: p.vars['--bg'], color: p.vars['--ink'] }}>
+                  <input
+                    type="radio"
+                    name="palette"
+                    className="visually-hidden"
+                    checked={on}
+                    onChange={() => setDraft({ ...draft, palettePreset: key })}
+                  />
+                  <span
+                    className="palette-sign"
+                    aria-hidden="true"
+                    style={{ background: p.vars['--sun'], borderColor: p.vars['--border'] }}
                   >
-                    <div>{p.label}</div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                      {(['--sun', '--hot', '--violet'] as const).map((ck) => (
-                        <span
-                          key={ck}
-                          style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: '50%',
-                            background: p.vars[ck],
-                            border: '1.5px solid #221429',
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </button>
-                );
-              }
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  palettePreset: 'custom',
-                  customVars: draft.customVars || {
-                    '--bg': '#FFF0F5',
-                    '--card': '#FFFFFF',
-                    '--sun': '#FFD366',
-                    '--hot': '#FC322A',
-                    '--violet': '#7F5BFD',
-                  },
-                })
-              }
-              style={{
-                padding: 12,
-                borderRadius: 16,
-                border:
-                  draft.palettePreset === 'custom'
-                    ? '3px solid var(--hot)'
-                    : '2px dashed var(--border)',
-                background: 'var(--bg)',
-                color: 'var(--ink)',
-                cursor: 'pointer',
-                fontWeight: 800,
-              }}
-            >
-              🎨 Tự chọn màu Custom
-            </button>
+                    <span className="palette-ribbon" style={{ background: p.vars['--hot'] }} />
+                    <span className="palette-dot" style={{ background: p.vars['--violet'] }} />
+                  </span>
+                  <span className="palette-name">{p.label}</span>
+                </label>
+              );
+            })}
+            <label className={`palette-card is-custom ${draft.palettePreset === 'custom' ? 'is-on' : ''}`}>
+              <input
+                type="radio"
+                name="palette"
+                className="visually-hidden"
+                checked={draft.palettePreset === 'custom'}
+                onChange={() =>
+                  setDraft({
+                    ...draft,
+                    palettePreset: 'custom',
+                    customVars: draft.customVars || {
+                      '--bg': '#FFF0F5',
+                      '--card': '#FFFFFF',
+                      '--sun': '#FFD366',
+                      '--hot': '#FC322A',
+                      '--violet': '#7F5BFD',
+                    },
+                  })
+                }
+              />
+              <span className="palette-sign custom" aria-hidden="true" />
+              <span className="palette-name">Tự pha màu</span>
+            </label>
           </div>
 
           {draft.palettePreset === 'custom' && (
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10 }}>
-              {(['--bg', '--card', '--sun', '--hot', '--violet'] as const).map((varName) => (
-                <label key={varName} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                  <span>{varName}:</span>
+            <div className="custom-colors">
+              {CUSTOM_FIELDS.map((f) => (
+                <label key={f.key} className="color-field">
                   <input
                     type="color"
-                    value={draft.customVars?.[varName] || '#FFD366'}
+                    value={draft.customVars?.[f.key] || '#FFD366'}
                     onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        customVars: {
-                          ...draft.customVars,
-                          [varName]: e.target.value,
-                        },
-                      })
+                      setDraft({ ...draft, customVars: { ...draft.customVars, [f.key]: e.target.value } })
                     }
                   />
+                  <span>{f.label}</span>
                 </label>
               ))}
             </div>
           )}
-        </div>
+        </fieldset>
 
-        {/* 2. Concept Art & 3D Ribbon Text */}
-        <div className="tactile-card">
-          <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 10 }}>
-            2. Concept Art Linh Vật & Chữ Dải Ruy-Băng 3D
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
-            {(
-              [
-                { key: 'elements', label: '🌿🔥💧⚡ Bộ 1 — Tứ Đại Nguyên Tố' },
-                { key: 'pets', label: '🐱🐶🐻🐰 Bộ 2 — Cặp Đôi Thú Cưng' },
-                { key: 'tarot', label: '☀️🌙⭐☁️ Bộ 3 — Tarot / Vũ Trụ' },
-              ] as Array<{ key: MascotPack; label: string }>
-            ).map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => setDraft({ ...draft, mascotPack: m.key })}
-                className="tactile-btn"
-                style={{
-                  background: draft.mascotPack === m.key ? 'var(--sun)' : 'var(--bg)',
-                  color: 'var(--ink)',
-                }}
-              >
-                {m.label}
-              </button>
-            ))}
+        <fieldset className="tactile-card">
+          <legend className="display-title card-title">Phông chữ</legend>
+          <div className="font-grid">
+            {(Object.keys(FONT_PAIRS) as FontPair[]).map((fk) => {
+              const f = FONT_PAIRS[fk];
+              const on = draft.fontPair === fk;
+              return (
+                <label key={fk} className={`font-card ${on ? 'is-on' : ''}`}>
+                  <input
+                    type="radio"
+                    name="font"
+                    className="visually-hidden"
+                    checked={on}
+                    onChange={() => setDraft({ ...draft, fontPair: fk })}
+                  />
+                  <span className="font-sample" style={{ fontFamily: f.display }}>
+                    Hẹn hò nhé
+                  </span>
+                  <span className="font-name" style={{ fontFamily: f.sans }}>
+                    {f.label}
+                  </span>
+                </label>
+              );
+            })}
           </div>
+        </fieldset>
 
-          <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-            Dòng chữ chạy trên dải ruy-băng 3D:
+        <div className="tactile-card">
+          <label htmlFor="theme-ribbon" className="display-title card-title">
+            Chữ trên ruy-băng
           </label>
           <input
+            id="theme-ribbon"
             type="text"
+            className="text-input"
+            maxLength={48}
             value={draft.ribbonText}
             onChange={(e) => setDraft({ ...draft, ribbonText: e.target.value })}
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              borderRadius: 14,
-              border: '2px solid var(--border)',
-              background: 'var(--bg)',
-              color: 'var(--ink)',
-              fontWeight: 800,
-            }}
           />
         </div>
 
-        {/* 3. Typography & Scope & Low-Score Threshold */}
-        <div className="tactile-card">
-          <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 10 }}>
-            3. Phông chữ, Phạm vi áp dụng & Ngưỡng điểm thấp
-          </h3>
-
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div>
-              <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                Cặp phông chữ Tiêu đề (Display) & Nội dung (Sans):
-              </label>
-              <select
-                value={draft.fontPair}
-                onChange={(e) => setDraft({ ...draft, fontPair: e.target.value as FontPair })}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 14,
-                  border: '2px solid var(--border)',
-                  background: 'var(--bg)',
-                  color: 'var(--ink)',
-                  fontWeight: 700,
-                }}
-              >
-                {(Object.keys(FONT_PAIRS) as FontPair[]).map((fk) => (
-                  <option key={fk} value={fk}>
-                    {FONT_PAIRS[fk].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                  Phạm vi áp dụng giao diện:
-                </label>
-                <select
-                  value={draft.applyScope}
-                  onChange={(e) =>
-                    setDraft({ ...draft, applyScope: e.target.value as ApplyScope })
-                  }
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 14,
-                    border: '2px solid var(--border)',
-                    background: 'var(--bg)',
-                    color: 'var(--ink)',
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="self">📱 Chỉ áp dụng cho máy của mình</option>
-                  <option value="both">💑 Đổi giao diện cho cả hai</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                  Ngưỡng điểm thấp bắt buộc nhập lý do ({draft.lowScoreThreshold.toFixed(1)}/10):
-                </label>
+        <fieldset className="tactile-card">
+          <legend className="display-title card-title">Áp dụng cho</legend>
+          <div className="chip-group">
+            {(
+              [
+                { v: 'self', l: 'Chỉ máy của mình' },
+                { v: 'both', l: 'Cả hai đứa' },
+              ] as Array<{ v: ApplyScope; l: string }>
+            ).map((o) => (
+              <label key={o.v} className={`chip ${draft.applyScope === o.v ? 'is-on' : ''}`}>
                 <input
-                  type="number"
-                  min={1}
-                  max={9.5}
-                  step={0.5}
-                  value={draft.lowScoreThreshold}
-                  onChange={(e) =>
-                    setDraft({ ...draft, lowScoreThreshold: Number(e.target.value) })
-                  }
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 14,
-                    border: '2px solid var(--border)',
-                    background: 'var(--bg)',
-                    color: 'var(--ink)',
-                    fontWeight: 800,
-                  }}
+                  type="radio"
+                  name="scope"
+                  className="visually-hidden"
+                  checked={draft.applyScope === o.v}
+                  onChange={() => setDraft({ ...draft, applyScope: o.v })}
                 />
-              </div>
-            </div>
+                {o.l}
+              </label>
+            ))}
           </div>
-        </div>
+        </fieldset>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="tactile-btn hot"
-          style={{ padding: 14, fontSize: '1.05rem' }}
-        >
-          {saving ? 'Đang áp dụng...' : '✨ Áp dụng & Lưu cấu hình Giao diện'}
-        </button>
+        <div className="theme-actions">
+          {dirty && (
+            <button type="button" className="tactile-btn ghost" onClick={() => setDraft(savedRef.current)}>
+              Hoàn tác
+            </button>
+          )}
+          <button type="submit" disabled={saving || !dirty} className="tactile-btn hot">
+            {saving ? 'Đang lưu…' : dirty ? 'Lưu giao diện' : 'Đã lưu'}
+          </button>
+        </div>
       </form>
     </section>
   );

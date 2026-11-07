@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMemoryStore } from '@/lib/supabase';
+import { getSessionViewer, unauthorized } from '@/lib/session';
 import { ThemeConfig } from '@/types/domain';
 
 export async function GET() {
@@ -8,6 +9,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  if (!getSessionViewer(req)) return unauthorized();
   const body = (await req.json()) as Partial<ThemeConfig>;
   const store = getMemoryStore();
 

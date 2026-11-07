@@ -31,8 +31,22 @@ describe('Post-Date Ratings & Mandatory Low-Score Feedback Rule', () => {
     expect(both.isComplete).toBe(true);
     expect(both.averageScore).toBe(7.0);
     expect(both.publicLowScoreReasons).toEqual([
-      { partnerId: 'partner_b', score: 5.5, reason: 'Di chuyển xa dưới trời mưa' }
+      { ratingId: 'r2', partnerId: 'partner_b', score: 5.5, reason: 'Di chuyển xa dưới trời mưa', resolved: false }
     ]);
+  });
+
+  it('drops a low-score note from the reminders once the couple marks it as talked through', () => {
+    const dates = [
+      { id: 'd1', creatorId: 'partner_a' as const, title: 'Date 1', visibility: 'public' as const, revealAt: null, vibe: 'chill' as const, status: 'archived' as const, createdAt: '', stages: [] },
+    ];
+    const open = [
+      { id: 'r1', dateId: 'd1', partnerId: 'partner_a' as const, score: 8, comment: '', lowScoreReason: null, createdAt: '' },
+      { id: 'r2', dateId: 'd1', partnerId: 'partner_b' as const, score: 5, comment: '', lowScoreReason: 'Đến muộn', createdAt: '' },
+    ];
+    expect(computeCoupleStats(dates, open, '2024-02-14T00:00:00+07:00').recentLowScoreNotes).toHaveLength(1);
+    const talked = open.map((r) => (r.id === 'r2' ? { ...r, resolvedAt: '2026-11-07T10:00:00Z' } : r));
+    expect(computeCoupleStats(dates, talked, '2024-02-14T00:00:00+07:00').recentLowScoreNotes).toHaveLength(0);
+    expect(summarizeDateRatings(talked).publicLowScoreReasons[0].resolved).toBe(true);
   });
 
   it('aggregates Our Corner love statistics and favorite intimacy vibe', () => {

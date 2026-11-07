@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { Sheet } from '@/components/Sheet';
 import {
   CreateDateInput,
-  CreateDateStageInput,
   DatePlan,
   DateVisibility,
   INTIMACY_LABELS,
@@ -19,450 +19,569 @@ interface CreateDateModalProps {
   onSave: (payload: CreateDateInput, editingId?: string) => Promise<void>;
 }
 
-export function CreateDateModal({
-  initialDate,
-  onClose,
-  onSave,
-}: CreateDateModalProps) {
+interface StageDraft {
+  key: string;
+  startAt: string;
+  endAt: string;
+  title: string;
+  vibe: StageVibe;
+  locationName: string;
+  mapUrl: string;
+  dresscode: string;
+  description: string;
+  todos: string[];
+  todoDraft: string;
+}
+
+type FieldErrors = Record<string, string>;
+
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+
+/** 'YYYY-MM-DDTHH:mm' in Vietnam time for a UTC instant. */
+function toVnLocal(ms: number): string {
+  return new Date(ms + VN_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+function vnLocalToMs(local: string): number {
+  return Date.parse(`${local}:00+07:00`);
+}
+
+/** Next Saturday 18:00 Vietnam time: a sensible first guess that is never fake content. */
+function nextSaturdayEvening(): number {
+  const nowVn = new Date(Date.now() + VN_OFFSET_MS);
+  const day = nowVn.getUTCDay();
+  const add = ((6 - day + 7) % 7) || 7;
+  const target = Date.UTC(nowVn.getUTCFullYear(), nowVn.getUTCMonth(), nowVn.getUTCDate() + add, 18, 0);
+  return target - VN_OFFSET_MS;
+}
+
+let stageSeq = 0;
+function blankStage(startMs: number, minutes = 120): StageDraft {
+  stageSeq += 1;
+  return {
+    key: `s${stageSeq}`,
+    startAt: toVnLocal(startMs),
+    endAt: toVnLocal(startMs + minutes * 60000),
+    title: '',
+    vibe: 'main',
+    locationName: '',
+    mapUrl: '',
+    dresscode: '',
+    description: '',
+    todos: [],
+    todoDraft: '',
+  };
+}
+
+function isoToVnLocal(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '' : toVnLocal(ms);
+}
+
+const VISIBILITY_CHOICES: Array<{ value: DateVisibility; title: string; note: string }> = [
+  { value: 'public', title: 'Công khai', note: 'Người ấy thấy kế hoạch ngay và cùng đếm ngược.' },
+  { value: 'secret', title: 'Bí mật', note: 'Người ấy chỉ thấy đồng hồ đếm ngược tới giờ mở khóa.' },
+];
+
+export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModalProps) {
+  const uid = useId();
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [title, setTitle] = useState(initialDate?.title || '');
-  const [visibility, setVisibility] = useState<DateVisibility>(
-    initialDate?.visibility || 'public'
-  );
-  const [revealAt, setRevealAt] = useState(
-    initialDate?.revealAt ? initialDate.revealAt.slice(0, 16) : '2026-11-15T12:00'
-  );
+  const [visibility, setVisibility] = useState<DateVisibility>(initialDate?.visibility || 'public');
   const [vibe, setVibe] = useState<IntimacyLevel>(initialDate?.vibe || 'serious');
-  const [stages, setStages] = useState<
-    Array<CreateDateStageInput & { todoInput?: string }>
-  >(
+  const [stages, setStages] = useState<StageDraft[]>(() =>
     initialDate && initialDate.stages.length > 0
-      ? initialDate.stages.map((s) => ({
-          startAt: s.startAt.slice(0, 16),
-          endAt: s.endAt.slice(0, 16),
-          title: s.title,
-          vibe: s.vibe,
-          locationName: s.locationName,
-          mapUrl: s.mapUrl || '',
-          dresscode: s.dresscode || '',
-          description: s.description || '',
-          todos: s.todos || [],
-          todoInput: (s.todos || []).map((t) => t.text).join(', '),
-        }))
-      : [
-          {
-            startAt: '2026-11-15T18:00',
-            endAt: '2026-11-15T20:00',
-            title: 'Ăn tối ấm cúng',
-            vibe: 'food',
-            locationName: 'Nhà hàng Quận 1',
-            mapUrl: '',
-            dresscode: 'Smart Casual',
-            description: '',
-            todos: [],
-            todoInput: 'Đặt bàn trước, Mang máy ảnh',
-          },
-        ]
+      ? initialDate.stages.map((s) => {
+          stageSeq += 1;
+          return {
+            key: `s${stageSeq}`,
+            startAt: isoToVnLocal(s.startAt),
+            endAt: isoToVnLocal(s.endAt),
+            title: s.title,
+            vibe: s.vibe,
+            locationName: s.locationName,
+            mapUrl: s.mapUrl || '',
+            dresscode: s.dresscode || '',
+            description: s.description || '',
+            todos: (s.todos || []).map((t) => t.text),
+            todoDraft: '',
+          };
+        })
+      : [blankStage(nextSaturdayEvening())]
   );
-  const [errors, setErrors] = useState<string[]>([]);
+  const [revealAt, setRevealAt] = useState(() =>
+    initialDate?.revealAt ? isoToVnLocal(initialDate.revealAt) : ''
+  );
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  function toIsoWithVnOffset(localVal: string): string {
-    if (!localVal) return '';
-    if (localVal.includes('+') || localVal.endsWith('Z')) return localVal;
-    return `${localVal}:00+07:00`;
+  const fid = (name: string) => `${uid}-${name}`;
+
+  function patchStage(idx: number, patch: Partial<StageDraft>) {
+    setStages((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
   }
 
-  function handleAddStage() {
-    setStages((prev) => [
-      ...prev,
-      {
-        startAt: '2026-11-15T20:15',
-        endAt: '2026-11-15T22:00',
-        title: 'Dạo phố & Cocktail',
-        vibe: 'chill',
-        locationName: 'Rooftop Lounge',
-        mapUrl: '',
-        dresscode: '',
-        description: '',
-        todos: [],
-        todoInput: '',
-      },
-    ]);
+  function addStage() {
+    setStages((prev) => {
+      const last = prev[prev.length - 1];
+      const lastEnd = last ? vnLocalToMs(last.endAt) : NaN;
+      const start = Number.isNaN(lastEnd) ? nextSaturdayEvening() : lastEnd + 15 * 60000;
+      return [...prev, blankStage(start, 90)];
+    });
   }
 
-  function handleRemoveStage(idx: number) {
-    if (stages.length <= 1) return;
-    setStages((prev) => prev.filter((_, i) => i !== idx));
+  function moveStage(idx: number, dir: -1 | 1) {
+    setStages((prev) => {
+      const next = [...prev];
+      const j = idx + dir;
+      if (j < 0 || j >= next.length) return prev;
+      [next[idx], next[j]] = [next[j], next[idx]];
+      return next;
+    });
+  }
+
+  function addTodo(idx: number) {
+    const text = stages[idx].todoDraft.trim();
+    if (!text) return;
+    patchStage(idx, { todos: [...stages[idx].todos, text], todoDraft: '' });
+  }
+
+  function chooseVisibility(v: DateVisibility) {
+    setVisibility(v);
+    if (v === 'secret' && !revealAt && stages[0]) {
+      // Default unlock: the morning of the date, so the surprise lands with a few hours of anticipation.
+      const startMs = vnLocalToMs(stages[0].startAt);
+      if (!Number.isNaN(startMs)) {
+        const morning = new Date(startMs + VN_OFFSET_MS);
+        morning.setUTCHours(8, 0, 0, 0);
+        const ms = Math.min(morning.getTime() - VN_OFFSET_MS, startMs - 3600000);
+        setRevealAt(toVnLocal(ms));
+      }
+    }
+  }
+
+  function collectFieldErrors(): FieldErrors {
+    const errs: FieldErrors = {};
+    if (!title.trim()) errs.title = 'Đặt cho buổi hẹn một cái tên nhé.';
+    if (visibility === 'secret') {
+      const r = vnLocalToMs(revealAt);
+      const first = stages[0] ? vnLocalToMs(stages[0].startAt) : NaN;
+      if (Number.isNaN(r)) errs.revealAt = 'Chọn giờ mở khóa cho lịch bí mật.';
+      else if (!Number.isNaN(first) && r > first) errs.revealAt = 'Giờ mở khóa phải trước khi chặng đầu bắt đầu.';
+    }
+    stages.forEach((s, i) => {
+      if (!s.title.trim()) errs[`s${i}-title`] = 'Chặng này làm gì?';
+      if (!s.locationName.trim()) errs[`s${i}-loc`] = 'Hai bạn sẽ ở đâu?';
+      const a = vnLocalToMs(s.startAt);
+      const b = vnLocalToMs(s.endAt);
+      if (Number.isNaN(a) || Number.isNaN(b)) errs[`s${i}-time`] = 'Chọn giờ bắt đầu và kết thúc.';
+      else if (b <= a) errs[`s${i}-time`] = 'Giờ kết thúc phải sau giờ bắt đầu.';
+    });
+    return errs;
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const errs = collectFieldErrors();
     const payload: CreateDateInput = {
-      title,
+      title: title.trim(),
       visibility,
-      revealAt: visibility === 'secret' ? toIsoWithVnOffset(revealAt) : null,
+      revealAt: visibility === 'secret' ? `${revealAt}:00+07:00` : null,
       vibe,
       stages: stages.map((s, idx) => ({
-        startAt: toIsoWithVnOffset(s.startAt),
-        endAt: toIsoWithVnOffset(s.endAt),
-        title: s.title,
+        startAt: `${s.startAt}:00+07:00`,
+        endAt: `${s.endAt}:00+07:00`,
+        title: s.title.trim(),
         vibe: s.vibe,
-        locationName: s.locationName,
-        mapUrl: s.mapUrl,
-        dresscode: s.dresscode,
-        description: s.description,
-        todos: (s.todoInput || '')
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-          .map((text, tIdx) => ({
-            id: `todo-${idx}-${tIdx}`,
-            text,
-            doneByA: false,
-            doneByB: false,
-          })),
+        locationName: s.locationName.trim(),
+        mapUrl: s.mapUrl.trim(),
+        dresscode: s.dresscode.trim(),
+        description: s.description.trim(),
+        todos: [...s.todos, ...(s.todoDraft.trim() ? [s.todoDraft.trim()] : [])].map((text, tIdx) => ({
+          id: `todo-${idx}-${tIdx}`,
+          text,
+          doneByA: false,
+          doneByB: false,
+        })),
       })),
     };
+    // Cross-stage rules (overlaps, ordering) come from the shared validator the server also runs.
+    const shared = Object.keys(errs).length === 0 ? validateDatePayload(payload) : { valid: true, errors: [] };
 
-    const check = validateDatePayload(payload);
-    if (!check.valid) {
-      setErrors(check.errors);
+    setFieldErrors(errs);
+    setFormErrors(shared.valid ? [] : shared.errors);
+    if (Object.keys(errs).length > 0 || !shared.valid) {
+      setTimeout(() => {
+        const firstBad =
+          formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ||
+          formRef.current?.querySelector<HTMLElement>('.form-alert');
+        firstBad?.focus();
+        firstBad?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 0);
       return;
     }
 
-    setErrors([]);
     setSubmitting(true);
     try {
       await onSave(payload, initialDate?.id);
       onClose();
     } catch (err) {
-      setErrors([(err as Error).message || 'Lỗi khi lưu lịch hẹn']);
+      setFormErrors([(err as Error).message || 'Chưa lưu được lịch hẹn. Thử lại sau ít phút nhé.']);
     } finally {
       setSubmitting(false);
     }
   }
 
-  return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true">
-      <div className="sheet-modal">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 16,
-          }}
-        >
-          <h2 className="display-title" style={{ fontSize: '1.8rem' }}>
-            {initialDate ? '✏️ Chỉnh sửa lịch hẹn' : '✨ Tạo Lịch Hẹn Mới'}
-          </h2>
-          <button type="button" onClick={onClose} className="tactile-btn ghost">
-            ✕ Đóng
-          </button>
-        </div>
+  const err = (key: string) =>
+    fieldErrors[key] ? (
+      <p id={fid(`${key}-err`)} className="field-error">
+        {fieldErrors[key]}
+      </p>
+    ) : null;
+  const invalid = (key: string) =>
+    fieldErrors[key] ? { 'aria-invalid': true as const, 'aria-describedby': fid(`${key}-err`) } : {};
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-              1. Tên buổi hẹn
+  return (
+    <Sheet title={initialDate ? 'Sửa lịch hẹn' : 'Tạo lịch hẹn mới'} onClose={onClose}>
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="date-form">
+        {formErrors.length > 0 && (
+          <div className="form-alert" role="alert" tabIndex={-1}>
+            {formErrors.map((m) => (
+              <p key={m}>{m}</p>
+            ))}
+          </div>
+        )}
+
+        <fieldset className="field">
+          <legend className="field-label">Kiểu lịch</legend>
+          <div className="choice-cards">
+            {VISIBILITY_CHOICES.map((c) => (
+              <label key={c.value} className={`choice-card is-${c.value} ${visibility === c.value ? 'is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name={fid('visibility')}
+                  value={c.value}
+                  checked={visibility === c.value}
+                  onChange={() => chooseVisibility(c.value)}
+                  className="visually-hidden"
+                />
+                <span className="mini-sign" aria-hidden="true">
+                  <span className="mini-eye" />
+                  <span className="mini-eye r" />
+                  {c.value === 'secret' ? (
+                    <svg viewBox="0 0 24 24" width="22" height="22">
+                      <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" />
+                      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+                    </svg>
+                  ) : (
+                    <span className="mini-digits">06:11</span>
+                  )}
+                </span>
+                <span className="choice-title">{c.title}</span>
+                <span className="choice-note">{c.note}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {visibility === 'secret' && (
+          <div className="field reveal-field">
+            <label className="field-label" htmlFor={fid('revealAt')}>
+              Mở khóa lúc
             </label>
             <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Chuyến vi vu cuối tuần, Date kỷ niệm tháng 11..."
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: 14,
-                border: '2px solid var(--border)',
-                background: 'var(--bg)',
-                color: 'var(--ink)',
-                fontWeight: 700,
-              }}
+              id={fid('revealAt')}
+              type="datetime-local"
+              className="text-input"
+              value={revealAt}
+              onChange={(e) => setRevealAt(e.target.value)}
+              {...invalid('revealAt')}
             />
+            {err('revealAt') || <p className="field-hint">Giờ Việt Nam. Trước giờ này, người ấy không thấy địa điểm hay các chặng.</p>}
+          </div>
+        )}
+
+        <div className="field">
+          <label className="field-label" htmlFor={fid('title')}>
+            Tên buổi hẹn
+          </label>
+          <input
+            id={fid('title')}
+            type="text"
+            className="text-input"
+            value={title}
+            maxLength={80}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Ví dụ: Kỷ niệm 2 năm, Chuyến Đà Lạt cuối tuần"
+            {...invalid('title')}
+          />
+          {err('title')}
+        </div>
+
+        <fieldset className="field">
+          <legend className="field-label">Không khí buổi hẹn</legend>
+          <p className="field-hint">Thẻ thử thách ngẫu nhiên trong lúc hẹn sẽ hợp với không khí này.</p>
+          <div className="chip-group">
+            {(Object.keys(INTIMACY_LABELS) as IntimacyLevel[]).map((k) => (
+              <label key={k} className={`chip ${vibe === k ? 'is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name={fid('vibe')}
+                  value={k}
+                  checked={vibe === k}
+                  onChange={() => setVibe(k)}
+                  className="visually-hidden"
+                />
+                {INTIMACY_LABELS[k]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="field">
+          <div className="stages-head">
+            <h3 className="field-label">Lịch trình</h3>
+            <span className="field-hint">{stages.length} chặng</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>
-              <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                2. Chế độ hiển thị
-              </label>
-              <select
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as DateVisibility)}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 14,
-                  border: '2px solid var(--border)',
-                  background: 'var(--bg)',
-                  color: 'var(--ink)',
-                  fontWeight: 700,
-                }}
-              >
-                <option value="public">☀️ Công khai (Public)</option>
-                <option value="secret">🔒 Bí mật (Secret - Khóa tới giờ G)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                3. Mức độ thân thiết (Vibe)
-              </label>
-              <select
-                value={vibe}
-                onChange={(e) => setVibe(e.target.value as IntimacyLevel)}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 14,
-                  border: '2px solid var(--border)',
-                  background: 'var(--bg)',
-                  color: 'var(--ink)',
-                  fontWeight: 700,
-                }}
-              >
-                {(Object.keys(INTIMACY_LABELS) as IntimacyLevel[]).map((k) => (
-                  <option key={k} value={k}>
-                    {INTIMACY_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {visibility === 'secret' && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 16,
-                background: 'rgba(127, 91, 253, 0.12)',
-                border: '2px dashed var(--violet)',
-              }}
-            >
-              <label style={{ fontWeight: 800, display: 'block', marginBottom: 4 }}>
-                🔑 Thời điểm mở khóa bí mật (phải trước hoặc bằng chặng 1)
-              </label>
-              <input
-                type="datetime-local"
-                value={revealAt}
-                onChange={(e) => setRevealAt(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: 12,
-                  border: '2px solid var(--border)',
-                  background: 'var(--card)',
-                  color: 'var(--ink)',
-                  fontWeight: 700,
-                }}
-              />
-            </div>
-          )}
-
-          <div>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 8,
-              }}
-            >
-              <span style={{ fontWeight: 800 }}>4. Danh sách các chặng Timeline</span>
-              <button type="button" onClick={handleAddStage} className="tactile-btn ghost">
-                ＋ Thêm chặng
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {stages.map((st, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: 14,
-                    borderRadius: 18,
-                    border: '2px solid var(--border)',
-                    background: 'var(--bg)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <strong>Chặng #{idx + 1}</strong>
+          <ol className="stage-list">
+            {stages.map((st, idx) => (
+              <li key={st.key} className="stage-card">
+                <div className="stage-card-head">
+                  <span className="stage-num" aria-hidden="true">
+                    {idx + 1}
+                  </span>
+                  <span className="stage-card-title">{st.title.trim() || `Chặng ${idx + 1}`}</span>
+                  <div className="stage-tools">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => moveStage(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label={`Đưa chặng ${idx + 1} lên trước`}
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => moveStage(idx, 1)}
+                      disabled={idx === stages.length - 1}
+                      aria-label={`Đưa chặng ${idx + 1} xuống sau`}
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path d="M6 10l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
                     {stages.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => handleRemoveStage(idx)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--hot)',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
+                        className="icon-btn danger-text"
+                        onClick={() => setStages((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label={`Bỏ chặng ${idx + 1}`}
                       >
-                        Xóa chặng
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                        </svg>
                       </button>
                     )}
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <input
-                      type="datetime-local"
-                      value={st.startAt}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStages((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, startAt: val } : item))
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                    <input
-                      type="datetime-local"
-                      value={st.endAt}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStages((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, endAt: val } : item))
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Tiêu đề chặng (VD: Ăn tối nến)"
-                      value={st.title}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStages((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, title: val } : item))
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                    <select
-                      value={st.vibe}
-                      onChange={(e) => {
-                        const val = e.target.value as StageVibe;
-                        setStages((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, vibe: val } : item))
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    >
-                      {(Object.keys(STAGE_VIBE_LABELS) as StageVibe[]).map((v) => (
-                        <option key={v} value={v}>
-                          {STAGE_VIBE_LABELS[v].icon} {STAGE_VIBE_LABELS[v].label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Địa điểm"
-                      value={st.locationName}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStages((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, locationName: val } : item
-                          )
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Dresscode (VD: Trắng/Be)"
-                      value={st.dresscode || ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setStages((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, dresscode: val } : item
-                          )
-                        );
-                      }}
-                      style={{
-                        padding: 8,
-                        borderRadius: 10,
-                        border: '1.5px solid var(--border)',
-                      }}
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    placeholder="Việc cần làm (cách nhau bằng dấu phẩy)"
-                    value={st.todoInput || ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setStages((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, todoInput: val } : item))
-                      );
-                    }}
-                    style={{
-                      padding: 8,
-                      borderRadius: 10,
-                      border: '1.5px solid var(--border)',
-                    }}
-                  />
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {errors.length > 0 && (
-            <div className="lbnote" style={{ color: 'var(--hot)', fontWeight: 700 }}>
-              {errors.map((err, i) => (
-                <div key={i}>• {err}</div>
-              ))}
-            </div>
-          )}
+                <div className="field-row">
+                  <div className="field">
+                    <label className="field-label sm" htmlFor={fid(`s${idx}-start`)}>
+                      Bắt đầu
+                    </label>
+                    <input
+                      id={fid(`s${idx}-start`)}
+                      type="datetime-local"
+                      className="text-input"
+                      value={st.startAt}
+                      onChange={(e) => patchStage(idx, { startAt: e.target.value })}
+                      {...invalid(`s${idx}-time`)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field-label sm" htmlFor={fid(`s${idx}-end`)}>
+                      Kết thúc
+                    </label>
+                    <input
+                      id={fid(`s${idx}-end`)}
+                      type="datetime-local"
+                      className="text-input"
+                      value={st.endAt}
+                      onChange={(e) => patchStage(idx, { endAt: e.target.value })}
+                      {...invalid(`s${idx}-time`)}
+                    />
+                  </div>
+                </div>
+                {err(`s${idx}-time`)}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="tactile-btn hot"
-            style={{ width: '100%', padding: '14px', fontSize: '1.05rem' }}
-          >
-            {submitting
-              ? 'Đang lưu & gửi thông báo email...'
-              : initialDate
-              ? '💾 Lưu thay đổi lịch hẹn'
-              : '🚀 Khởi tạo lịch hẹn & Gửi thông báo'}
+                <div className="field">
+                  <label className="field-label sm" htmlFor={fid(`s${idx}-title`)}>
+                    Làm gì
+                  </label>
+                  <input
+                    id={fid(`s${idx}-title`)}
+                    type="text"
+                    className="text-input"
+                    value={st.title}
+                    placeholder="Ví dụ: Ăn tối, Xem phim, Dạo hồ"
+                    onChange={(e) => patchStage(idx, { title: e.target.value })}
+                    {...invalid(`s${idx}-title`)}
+                  />
+                  {err(`s${idx}-title`)}
+                </div>
+
+                <fieldset className="field">
+                  <legend className="field-label sm">Loại chặng</legend>
+                  <div className="chip-group small">
+                    {(Object.keys(STAGE_VIBE_LABELS) as StageVibe[]).map((v) => (
+                      <label key={v} className={`chip ${st.vibe === v ? 'is-on' : ''}`}>
+                        <input
+                          type="radio"
+                          name={fid(`s${idx}-vibe`)}
+                          value={v}
+                          checked={st.vibe === v}
+                          onChange={() => patchStage(idx, { vibe: v })}
+                          className="visually-hidden"
+                        />
+                        <span className="chip-dot" style={{ background: STAGE_VIBE_LABELS[v].color }} aria-hidden="true" />
+                        {STAGE_VIBE_LABELS[v].label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div className="field">
+                  <label className="field-label sm" htmlFor={fid(`s${idx}-loc`)}>
+                    Ở đâu
+                  </label>
+                  <input
+                    id={fid(`s${idx}-loc`)}
+                    type="text"
+                    className="text-input"
+                    value={st.locationName}
+                    placeholder="Tên quán hoặc địa chỉ"
+                    onChange={(e) => patchStage(idx, { locationName: e.target.value })}
+                    {...invalid(`s${idx}-loc`)}
+                  />
+                  {err(`s${idx}-loc`)}
+                </div>
+
+                <div className="field">
+                  <span className="field-label sm" id={fid(`s${idx}-todo-label`)}>
+                    Việc cần chuẩn bị
+                  </span>
+                  {st.todos.length > 0 && (
+                    <ul className="todo-edit-list" aria-labelledby={fid(`s${idx}-todo-label`)}>
+                      {st.todos.map((t, ti) => (
+                        <li key={`${t}-${ti}`}>
+                          <span>{t}</span>
+                          <button
+                            type="button"
+                            className="icon-btn small"
+                            aria-label={`Bỏ việc: ${t}`}
+                            onClick={() => patchStage(idx, { todos: st.todos.filter((_, k) => k !== ti) })}
+                          >
+                            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                            </svg>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="todo-add">
+                    <input
+                      type="text"
+                      className="text-input"
+                      value={st.todoDraft}
+                      placeholder="Ví dụ: Đặt bàn trước"
+                      aria-labelledby={fid(`s${idx}-todo-label`)}
+                      onChange={(e) => patchStage(idx, { todoDraft: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addTodo(idx);
+                        }
+                      }}
+                    />
+                    <button type="button" className="tactile-btn ghost" onClick={() => addTodo(idx)}>
+                      Thêm
+                    </button>
+                  </div>
+                </div>
+
+                <details className="stage-more" open={Boolean(st.mapUrl || st.dresscode || st.description)}>
+                  <summary>Thêm chi tiết: bản đồ, dresscode, ghi chú</summary>
+                  <div className="field">
+                    <label className="field-label sm" htmlFor={fid(`s${idx}-map`)}>
+                      Link bản đồ
+                    </label>
+                    <input
+                      id={fid(`s${idx}-map`)}
+                      type="url"
+                      inputMode="url"
+                      className="text-input"
+                      value={st.mapUrl}
+                      placeholder="https://maps.app.goo.gl/…"
+                      onChange={(e) => patchStage(idx, { mapUrl: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field-label sm" htmlFor={fid(`s${idx}-dress`)}>
+                      Dresscode
+                    </label>
+                    <input
+                      id={fid(`s${idx}-dress`)}
+                      type="text"
+                      className="text-input"
+                      value={st.dresscode}
+                      placeholder="Ví dụ: Tông trắng be"
+                      onChange={(e) => patchStage(idx, { dresscode: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field-label sm" htmlFor={fid(`s${idx}-desc`)}>
+                      Ghi chú
+                    </label>
+                    <textarea
+                      id={fid(`s${idx}-desc`)}
+                      className="text-input"
+                      rows={2}
+                      value={st.description}
+                      onChange={(e) => patchStage(idx, { description: e.target.value })}
+                    />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ol>
+
+          <button type="button" onClick={addStage} className="tactile-btn ghost add-stage">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            Thêm chặng tiếp theo
           </button>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div className="form-submit">
+          <button type="submit" disabled={submitting} className="tactile-btn hot">
+            {submitting ? 'Đang treo bảng…' : initialDate ? 'Lưu thay đổi' : 'Treo lịch hẹn lên bảng'}
+          </button>
+          <p className="field-hint">
+            {visibility === 'secret'
+              ? 'Trên bảng của người ấy chỉ hiện đồng hồ đếm ngược tới giờ mở khóa.'
+              : 'Người ấy sẽ thấy lịch trình trên bảng ngay sau khi lưu.'}
+          </p>
+        </div>
+      </form>
+    </Sheet>
   );
 }

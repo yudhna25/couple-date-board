@@ -75,3 +75,14 @@ describe('Tactile Sign Physics & Low-End Device Guarantee', () => {
     expect(buf[buf.length - 3]).toBeCloseTo(150);
   });
 });
+
+describe('catmullRomToSvgPath', () => {
+  it('passes through every control point as a bezier endpoint', async () => {
+    const { catmullRomToSvgPath } = await import('@/lib/ribbon-math');
+    const d = catmullRomToSvgPath([[0, 0], [50, 20], [100, 0]]);
+    expect(d.startsWith('M0.0,0.0')).toBe(true);
+    expect(d).toContain(' 50.0,20.0');
+    expect(d.endsWith(' 100.0,0.0')).toBe(true);
+    expect(d.match(/C/g)?.length).toBe(2);
+  });
+});

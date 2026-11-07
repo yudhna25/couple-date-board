@@ -108,17 +108,17 @@ export function RandomEventBanner({
               display: 'inline-block',
               padding: '3px 10px',
               borderRadius: 999,
-              background: 'var(--violet)',
-              color: '#fff',
+              background: 'var(--ink)',
+              color: 'var(--bg)',
               fontSize: '0.75rem',
               fontWeight: 800,
               marginBottom: 4,
             }}
           >
-            ✨ SỰ KIỆN NGẪU NHIÊN TRONG LÚC HẸN ({date.vibe ? INTIMACY_LABELS[date.vibe] : 'Couple'})
+            Thẻ thử thách · {date.vibe ? INTIMACY_LABELS[date.vibe] : 'Đôi mình'}
           </span>
           <h3 className="display-title" style={{ fontSize: '1.45rem' }}>
-            Khuấy động không khí & Lưu khoảnh khắc ({logsForDate.length} kỷ niệm đã lưu)
+            Rút một thẻ cho vui ({logsForDate.length} đã lưu)
           </h3>
         </div>
 
@@ -128,7 +128,7 @@ export function RandomEventBanner({
           disabled={loading}
           className="tactile-btn"
         >
-          🎲 Rút thẻ tương tác ngẫu nhiên
+          Rút thẻ
         </button>
       </div>
 
@@ -144,10 +144,10 @@ export function RandomEventBanner({
         >
           <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--violet)', marginBottom: 4 }}>
             {activeCard.type === 'selfie'
-              ? '📸 THỬ THÁCH CÙNG SELFIE'
+              ? 'Thử thách selfie'
               : activeCard.type === 'question'
-              ? '💬 CÂU HỎI KẾT NỐI ĐÔI MÌNH'
-              : '🔥 THỬ THÁCH TƯƠNG TÁC NHỎ'}
+              ? 'Câu hỏi kết nối'
+              : 'Thử thách nhỏ'}
           </div>
           <p style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: 12 }}>
             “{activeCard.promptText}”
@@ -213,7 +213,7 @@ export function RandomEventBanner({
             disabled={loading || (activeCard.type === 'question' && !answerText.trim())}
             className="tactile-btn hot"
           >
-            ✅ Đã hoàn thành thử thách! (+1 Kỷ niệm)
+            Xong, đã lưu vào kỷ niệm
           </button>
         </div>
       )}

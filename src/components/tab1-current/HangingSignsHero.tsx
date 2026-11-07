@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   applyWindPush,
   computePerfProfile,
@@ -10,21 +9,15 @@ import {
   SpringSignState,
   stepSignPhysics,
 } from '@/lib/physics';
-import {
-  fillRibbonSplineBuffer,
-  RIBBON_FRAGMENT_SHADER,
-  RIBBON_VERTEX_SHADER,
-} from '@/lib/ribbon-math';
+import { catmullRomToSvgPath } from '@/lib/ribbon-math';
 import {
   formatCountdownParts,
   formatVnDateTime,
+  ResolvedDateState,
   resolveDateState,
 } from '@/lib/time';
-import {
-  DatePlan,
-  INTIMACY_LABELS,
-  PartnerId,
-} from '@/types/domain';
+import { DatePlan, INTIMACY_LABELS, PartnerId } from '@/types/domain';
+import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 
 interface HangingSignsHeroProps {
   heroDates: DatePlan[];
@@ -34,7 +27,21 @@ interface HangingSignsHeroProps {
   ribbonText: string;
   nowMs: number;
   onRateDateClick?: (date: DatePlan) => void;
+  onCreateDateClick?: () => void;
 }
+
+const MAX_SIGNS = 3;
+const EYE_INSET_X = 36;
+const EYE_Y = 18;
+const RIBBON_REPEATS = 8;
+
+interface SignBox {
+  w: number;
+  h: number;
+  top: number;
+}
+
+const restState = (): SpringSignState => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, dragging: false });
 
 export function HangingSignsHero({
   heroDates,
@@ -44,36 +51,72 @@ export function HangingSignsHero({
   ribbonText,
   nowMs,
   onRateDateClick,
+  onCreateDateClick,
 }: HangingSignsHeroProps) {
+  const ribbonId = useId().replace(/:/g, '');
   const heroRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const signRef = useRef<HTMLDivElement | null>(null);
-  const leftLineRef = useRef<SVGLineElement | null>(null);
-  const rightLineRef = useRef<SVGLineElement | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const signRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const stringRefs = useRef<Array<[SVGPathElement | null, SVGPathElement | null]>>(
+    Array.from({ length: MAX_SIGNS }, () => [null, null])
+  );
+  const ribbonOutlineRef = useRef<SVGPathElement | null>(null);
+  const ribbonBodyRef = useRef<SVGPathElement | null>(null);
+  const ribbonTextRef = useRef<SVGTextPathElement | null>(null);
+  const artRefs = useRef<Array<HTMLImageElement | null>>([null, null]);
 
-  const springRef = useRef<SpringSignState>({
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    r: 0,
-    vr: 0,
-    dragging: false,
+  const springs = useRef<SpringSignState[]>(Array.from({ length: MAX_SIGNS }, restState));
+  const boxes = useRef<SignBox[]>(Array.from({ length: MAX_SIGNS }, () => ({ w: 0, h: 0, top: 0 })));
+  const drag = useRef({
+    index: -1,
+    originX: 0,
+    originY: 0,
+    lastX: 0,
+    lastY: 0,
+    lastT: 0,
+    velX: 0,
+    velY: 0,
+    travel: 0,
   });
-  const dragOriginRef = useRef<{ startX: number; startY: number }>({
-    startX: 0,
-    startY: 0,
-  });
-  const isHeroVisibleRef = useRef<boolean>(true);
-  const [, setTick] = useState(0);
+  const ensureLoopRef = useRef<() => void>(() => {});
+  const reducedMotionRef = useRef(false);
 
-  const activeDate =
-    heroDates.find((d) => d.id === selectedDateId) || heroDates[0] || null;
+  const selectedIndex = Math.max(
+    0,
+    heroDates.findIndex((d) => d.id === selectedDateId)
+  );
+  const selectedIndexRef = useRef(selectedIndex);
+  selectedIndexRef.current = selectedIndex;
 
+  // Watch secret dates flip from locked to open while the board is on screen.
+  const lockedRef = useRef<Record<string, boolean>>({});
+  const [justUnlocked, setJustUnlocked] = useState<string | null>(null);
+  const lockSignature = heroDates
+    .map((d) => `${d.id}:${resolveDateState(d, viewerId, nowMs).isSecretLocked ? 1 : 0}`)
+    .join('|');
+  useEffect(() => {
+    let opened: string | null = null;
+    for (const d of heroDates) {
+      const locked = resolveDateState(d, viewerId, nowMs).isSecretLocked;
+      if (lockedRef.current[d.id] === true && !locked) opened = d.id;
+      lockedRef.current[d.id] = locked;
+    }
+    if (!opened) return;
+    setJustUnlocked(opened);
+    const i = heroDates.findIndex((d) => d.id === opened);
+    if (i >= 0 && !reducedMotionRef.current) {
+      springs.current[i] = { ...springs.current[i], vy: -420, vr: 90 };
+      ensureLoopRef.current();
+    }
+    const t = setTimeout(() => setJustUnlocked(null), 1200);
+    return () => clearTimeout(t);
+    // lockSignature captures every lock change; heroDates/nowMs are read fresh inside.
+  }, [lockSignature]);
+
+  // One rAF loop drives every sign, its strings, and the ribbon.
   useEffect(() => {
     const heroEl = heroRef.current;
-    const canvasEl = canvasRef.current;
-    if (!heroEl || !canvasEl) return;
+    if (!heroEl) return;
 
     const perf = computePerfProfile({
       viewportWidth: window.innerWidth,
@@ -81,117 +124,129 @@ export function HangingSignsHero({
       devicePixelRatio: window.devicePixelRatio || 1,
     });
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    reducedMotionRef.current = reducedMotion;
 
-    let renderer: THREE.WebGLRenderer | null = null;
-    let scene: THREE.Scene | null = null;
-    let camera: THREE.OrthographicCamera | null = null;
-    let material: THREE.ShaderMaterial | null = null;
-    let geometry: THREE.PlaneGeometry | null = null;
-    const splineBuf = new Float32Array((perf.ribbonSegments + 1) * 3);
+    let heroW = heroEl.clientWidth;
+    let heroH = heroEl.clientHeight;
+    let ribbonUnit = 0;
+    let isVisible = true;
 
-    try {
-      renderer = new THREE.WebGLRenderer({
-        canvas: canvasEl,
-        alpha: true,
-        antialias: perf.antialias,
-        powerPreference: 'low-power',
+    const measure = () => {
+      heroW = heroEl.clientWidth;
+      heroH = heroEl.clientHeight;
+      signRefs.current.forEach((el, i) => {
+        if (!el) return;
+        boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
       });
-      renderer.setPixelRatio(perf.maxDpr);
-      renderer.setSize(heroEl.clientWidth || 600, heroEl.clientHeight || 380, false);
+      const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
+      if (textEl && typeof textEl.getComputedTextLength === 'function') {
+        ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
+      }
+    };
 
-      scene = new THREE.Scene();
-      camera = new THREE.OrthographicCamera(-300, 300, 190, -190, 0.1, 1000);
-      camera.position.z = 100;
+    const drawSign = (i: number) => {
+      const el = signRefs.current[i];
+      if (!el) return;
+      const s = springs.current[i];
+      const rotY = Math.max(-16, Math.min(16, s.x * 0.12));
+      const rotX = Math.max(-10, Math.min(10, -s.y * 0.1));
+      el.style.transform = `perspective(1000px) translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) rotateZ(${s.r.toFixed(
+        2
+      )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
 
-      geometry = new THREE.PlaneGeometry(560, 46, perf.ribbonSegments, 1);
-      material = new THREE.ShaderMaterial({
-        vertexShader: RIBBON_VERTEX_SHADER,
-        fragmentShader: RIBBON_FRAGMENT_SHADER,
-        transparent: true,
-        uniforms: {
-          uTime: { value: 0 },
-          uColor: { value: new THREE.Color('#FC322A') },
-          uCut: { value: 0.0 },
-        },
+      const [left, right] = stringRefs.current[i] || [];
+      const box = boxes.current[i];
+      if (!left || !right || !box.w) return;
+      const cx = box.w / 2;
+      const cy = box.top + box.h / 2;
+      const rad = (s.r * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const eye = (ex: number) => {
+        const dx = ex - cx;
+        const dy = box.top + EYE_Y - cy;
+        return [cx + dx * cos - dy * sin + s.x, cy + dx * sin + dy * cos + s.y];
+      };
+      const draw = (path: SVGPathElement, ex: number) => {
+        const [x2, y2] = eye(ex);
+        // A slack string: the control point hangs below the midpoint when the sign is lifted.
+        const sag = Math.max(0, box.top - (y2 - 0)) * 0.35;
+        path.setAttribute('d', `M${ex},0 Q${((ex + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+      };
+      draw(left, EYE_INSET_X);
+      draw(right, box.w - EYE_INSET_X);
+    };
+
+    const drawRibbon = (now: number) => {
+      const outline = ribbonOutlineRef.current;
+      const body = ribbonBodyRef.current;
+      if (!outline || !body || !heroW) return;
+      const lead = springs.current[selectedIndexRef.current] || springs.current[0];
+      const t = reducedMotion ? 0 : now * 0.001;
+      const wave = (k: number) => (reducedMotion ? 0 : Math.sin(t * 1.3 + k * 1.7) * 9);
+      const pts: Array<[number, number]> = [
+        [-60, heroH * 0.86],
+        [heroW * 0.22, heroH * 0.7 + wave(0)],
+        [heroW * 0.5 + lead.x * 0.55, heroH * 0.56 + lead.y * 0.55 + wave(1)],
+        [heroW * 0.78, heroH * 0.4 + wave(2)],
+        [heroW + 60, heroH * 0.26],
+      ];
+      const d = catmullRomToSvgPath(pts);
+      outline.setAttribute('d', d);
+      body.setAttribute('d', d);
+      // Characters drift against the lead sign for parallax and bob gently on their own.
+      artRefs.current.forEach((img, k) => {
+        if (!img) return;
+        const bob = reducedMotion ? 0 : Math.sin(t * 1.1 + k * 2.1) * 6;
+        const dir = k === 0 ? -1 : 1;
+        img.style.transform = `translate3d(${(lead.x * 0.07 * dir).toFixed(1)}px, ${(bob - lead.y * 0.05).toFixed(
+          1
+        )}px, 0) rotate(${(lead.r * 0.25 * dir).toFixed(2)}deg)`;
       });
-      const mesh = new THREE.Mesh(geometry, material);
-      scene.add(mesh);
-    } catch {
-      // Fallback gracefully to SVG/CSS if WebGL2 context fails in headless/test browser
-      renderer = null;
-    }
+      if (ribbonTextRef.current && ribbonUnit > 0) {
+        const offset = reducedMotion ? 0 : -((now * 0.045) % ribbonUnit);
+        ribbonTextRef.current.setAttribute('startOffset', offset.toFixed(1));
+      }
+    };
 
     let rafId = 0;
     let lastTime = performance.now();
 
-    const updateDomPose = (s: SpringSignState) => {
-      if (signRef.current) {
-        const rotY = Math.max(-14, Math.min(14, s.x * 0.12));
-        const rotX = Math.max(-10, Math.min(10, -s.y * 0.1));
-        signRef.current.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(
-          1
-        )}px, 0) rotateZ(${s.r.toFixed(2)}deg) rotateY(${rotY.toFixed(
-          1
-        )}deg) rotateX(${rotX.toFixed(1)}deg)`;
-      }
-
-      if (leftLineRef.current && rightLineRef.current) {
-        leftLineRef.current.setAttribute('x2', String(180 + s.x * 0.85));
-        leftLineRef.current.setAttribute('y2', String(88 + s.y * 0.85));
-        rightLineRef.current.setAttribute('x2', String(420 + s.x * 0.85));
-        rightLineRef.current.setAttribute('y2', String(88 + s.y * 0.85));
-      }
-    };
+    const isBusy = () =>
+      springs.current.some(
+        (s) =>
+          s.dragging ||
+          Math.abs(s.x) > 0.05 ||
+          Math.abs(s.y) > 0.05 ||
+          Math.abs(s.vx) > 0.1 ||
+          Math.abs(s.vy) > 0.1 ||
+          Math.abs(s.vr) > 0.1
+      );
 
     const frame = (now: number) => {
       const deltaMs = now - lastTime;
-      const s = springRef.current;
-      const busy =
-        s.dragging ||
-        Math.abs(s.x) > 0.05 ||
-        Math.abs(s.y) > 0.05 ||
-        Math.abs(s.vx) > 0.1 ||
-        Math.abs(s.vy) > 0.1;
-
-      const loopDecision = evaluateLoopState({
-        isHeroVisible: isHeroVisibleRef.current,
+      const decision = evaluateLoopState({
+        isHeroVisible: isVisible,
         isDocumentHidden: document.hidden,
         reducedMotion,
         lite: perf.lite,
-        busy,
+        busy: isBusy(),
         deltaMs,
       });
-
-      if (!loopDecision.shouldKeepRaf) {
+      if (!decision.shouldKeepRaf) {
         rafId = 0;
         return;
       }
-
-      if (!loopDecision.shouldDrawFrame) {
-        rafId = requestAnimationFrame(frame);
-        return;
+      if (decision.shouldDrawFrame) {
+        const dt = Math.min(0.04, Math.max(0.008, deltaMs / 1000));
+        lastTime = now;
+        for (let i = 0; i < MAX_SIGNS; i++) {
+          if (!signRefs.current[i]) continue;
+          springs.current[i] = stepSignPhysics(springs.current[i], dt);
+          drawSign(i);
+        }
+        drawRibbon(now);
       }
-
-      lastTime = now;
-      const dtSec = Math.min(0.04, Math.max(0.008, deltaMs / 1000));
-      springRef.current = stepSignPhysics(springRef.current, dtSec);
-      updateDomPose(springRef.current);
-
-      if (renderer && scene && camera && material) {
-        fillRibbonSplineBuffer(
-          [
-            [-280, -10, 0],
-            [-90 + springRef.current.x * 0.5, 14 + springRef.current.y * 0.5, 0],
-            [90 + springRef.current.x * 0.5, -14 + springRef.current.y * 0.5, 0],
-            [280, 10, 0],
-          ],
-          splineBuf,
-          perf.ribbonSegments
-        );
-        material.uniforms.uTime.value = now * 0.001;
-        renderer.render(scene, camera);
-      }
-
       rafId = requestAnimationFrame(frame);
     };
 
@@ -201,407 +256,471 @@ export function HangingSignsHero({
         rafId = requestAnimationFrame(frame);
       }
     };
+    ensureLoopRef.current = ensureLoopRunning;
+
+    const ro = new ResizeObserver(() => {
+      measure();
+      for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
+      drawRibbon(performance.now());
+    });
+    ro.observe(heroEl);
+    signRefs.current.forEach((el) => el && ro.observe(el));
 
     const io = new IntersectionObserver(
       (entries) => {
-        isHeroVisibleRef.current = entries[0]?.isIntersecting ?? true;
-        if (isHeroVisibleRef.current) {
-          ensureLoopRunning();
-        }
+        isVisible = entries[0]?.isIntersecting ?? true;
+        if (isVisible) ensureLoopRunning();
       },
       { threshold: 0.05 }
     );
     io.observe(heroEl);
 
     const onVisibility = () => {
-      if (!document.hidden && isHeroVisibleRef.current) {
-        ensureLoopRunning();
-      }
+      if (!document.hidden && isVisible) ensureLoopRunning();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    // Draw initial frame
-    if (renderer && scene && camera) {
-      renderer.render(scene, camera);
-    }
+    measure();
+    for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
+    drawRibbon(performance.now());
     ensureLoopRunning();
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      ro.disconnect();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      geometry?.dispose();
-      material?.dispose();
-      renderer?.dispose();
     };
-  }, [selectedDateId]);
+    // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
+  }, [heroDates.length, ribbonText]);
 
-  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragOriginRef.current = {
-      startX: e.clientX - springRef.current.x,
-      startY: e.clientY - springRef.current.y,
-    };
-    springRef.current = {
-      ...springRef.current,
-      dragging: true,
-      vx: 0,
-      vy: 0,
-    };
+  // A newly chosen sign gets a little swing so selection feels physical.
+  useEffect(() => {
+    if (reducedMotionRef.current) return;
+    const s = springs.current[selectedIndex];
+    if (!s || s.dragging) return;
+    springs.current[selectedIndex] = { ...s, vy: s.vy - 220, vr: s.vr + 40 };
+    ensureLoopRef.current();
+  }, [selectedIndex]);
+
+  function kick(i: number, vx: number, vy: number) {
+    springs.current[i] = applyWindPush(springs.current[i], vx, vy);
+    ensureLoopRef.current();
   }
 
-  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!springRef.current.dragging) {
-      // Subtle wind push on hover
-      springRef.current = applyWindPush(
-        springRef.current,
-        e.movementX * 8,
-        e.movementY * 8
-      );
+  function handlePointerDown(i: number, e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    // Touch scrolls the carousel; fingers swing signs through scroll velocity instead of dragging.
+    if (e.pointerType === 'touch') return;
+    if ((e.target as HTMLElement).closest('button, a, input')) return;
+    e.preventDefault();
+    e.currentTarget.focus({ preventScroll: true });
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointer already released; dragging still works through bubbling moves.
+    }
+    const s = springs.current[i];
+    drag.current = {
+      index: i,
+      originX: e.clientX - s.x,
+      originY: e.clientY - s.y,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      lastT: performance.now(),
+      velX: 0,
+      velY: 0,
+      travel: 0,
+    };
+    springs.current[i] = { ...s, dragging: true };
+    ensureLoopRef.current();
+  }
+
+  function handlePointerMove(i: number, e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (d.index !== i) {
+      if (e.pointerType === 'mouse' && !reducedMotionRef.current) {
+        kick(i, e.movementX * 6, e.movementY * 6);
+      }
       return;
     }
-    const rawDx = e.clientX - dragOriginRef.current.startX;
-    const rawDy = e.clientY - dragOriginRef.current.startY;
-    const rx = rubber(rawDx, 110);
-    const ry = rubber(rawDy, 90);
-    springRef.current = {
-      ...springRef.current,
-      x: rx,
-      y: ry,
-      r: rx * 0.12,
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT) / 1000;
+    // Exponential moving average of pointer velocity, seeded into the spring on release.
+    d.velX = d.velX * 0.6 + ((e.clientX - d.lastX) / dt) * 0.4;
+    d.velY = d.velY * 0.6 + ((e.clientY - d.lastY) / dt) * 0.4;
+    d.travel += Math.abs(e.clientX - d.lastX) + Math.abs(e.clientY - d.lastY);
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+    d.lastT = now;
+
+    const x = rubber(e.clientX - d.originX, 150);
+    const y = rubber(e.clientY - d.originY, 110);
+    springs.current[i] = { ...springs.current[i], x, y, r: x * 0.1, dragging: true };
+  }
+
+  function handlePointerUp(i: number) {
+    const d = drag.current;
+    if (d.index !== i) return;
+    const s = springs.current[i];
+    const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+    springs.current[i] = {
+      ...s,
+      dragging: false,
+      vx: clamp(d.velX * 0.55, 1400),
+      vy: clamp(d.velY * 0.45, 1000),
+      vr: s.vr + clamp(d.velX * 0.05, 120),
     };
-    if (signRef.current) {
-      signRef.current.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(
-        1
-      )}px, 0) rotateZ(${(rx * 0.12).toFixed(2)}deg)`;
+    drag.current.index = -1;
+    if (d.travel < 6 && heroDates[i] && i !== selectedIndexRef.current) {
+      onSelectDateId(heroDates[i].id);
+    }
+    ensureLoopRef.current();
+  }
+
+  function handleSignClick(i: number, e: React.MouseEvent<HTMLDivElement>) {
+    // Mouse clicks are resolved in pointerup; this path serves touch taps and keyboard-synthesised clicks.
+    if ((e.nativeEvent as PointerEvent).pointerType === 'mouse') return;
+    if ((e.target as HTMLElement).closest('button, a, input')) return;
+    if (heroDates[i] && i !== selectedIndexRef.current) onSelectDateId(heroDates[i].id);
+    else kick(i, 300, -200);
+  }
+
+  function handleKeyDown(i: number, e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (i !== selectedIndexRef.current) onSelectDateId(heroDates[i].id);
+      else kick(i, 400, -260);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const dir = e.key === 'ArrowLeft' ? -1 : 1;
+      const next = i + dir;
+      if (next >= 0 && next < heroDates.length) {
+        onSelectDateId(heroDates[next].id);
+        const el = signRefs.current[next];
+        el?.focus();
+        el?.scrollIntoView({ behavior: reducedMotionRef.current ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+      } else {
+        kick(i, dir * 500, -120);
+      }
     }
   }
 
-  function handlePointerUp() {
-    springRef.current = {
-      ...springRef.current,
-      dragging: false,
-    };
-    setTick((t) => t + 1);
+  // Mobile carousel: swipe velocity swings every sign, and the centred sign becomes the selection.
+  const scrollState = useRef({ lastLeft: 0, lastT: 0, settle: 0 as unknown as ReturnType<typeof setTimeout> });
+  function handleRailScroll() {
+    const rail = railRef.current;
+    if (!rail) return;
+    const now = performance.now();
+    const st = scrollState.current;
+    const dt = Math.max(1, now - st.lastT) / 1000;
+    const v = (rail.scrollLeft - st.lastLeft) / dt;
+    st.lastLeft = rail.scrollLeft;
+    st.lastT = now;
+    if (!reducedMotionRef.current && Math.abs(v) < 6000) {
+      for (let i = 0; i < heroDates.length; i++) {
+        springs.current[i] = applyWindPush(springs.current[i], -v * 0.25, 0);
+      }
+      ensureLoopRef.current();
+    }
+    clearTimeout(st.settle);
+    st.settle = setTimeout(() => {
+      const center = rail.scrollLeft + rail.clientWidth / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      signRefs.current.forEach((el, i) => {
+        const slot = el?.parentElement;
+        if (!slot) return;
+        const dist = Math.abs(slot.offsetLeft + slot.offsetWidth / 2 - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      });
+      if (heroDates[best] && best !== selectedIndexRef.current) onSelectDateId(heroDates[best].id);
+    }, 120);
   }
 
-  if (!activeDate) {
+  const selectedDate = heroDates[selectedIndex];
+  const art = selectedDate ? pickHeroArt(selectedDate, resolveDateState(selectedDate, viewerId, nowMs)) : null;
+
+  const ribbonLine = Array.from({ length: RIBBON_REPEATS }, () => ribbonText.trim()).join('   ✦   ');
+
+  if (heroDates.length === 0) {
     return (
-      <div className="tactile-card" style={{ textAlign: 'center', padding: 36 }}>
-        <h2 className="display-title" style={{ fontSize: '1.8rem' }}>
-          Chưa có lịch hẹn nào đang chờ
-        </h2>
-        <p style={{ color: 'var(--muted)', marginTop: 8 }}>
-          Bấm nút <strong>“＋ Tạo Lịch Hẹn Mới”</strong> ở góc trên để treo tấm bảng hẹn hò đầu tiên nhé!
-        </p>
+      <div className="hero-stage hero-empty">
+        <span className="hero-art right">
+          <CoupleArt art="adventure" decorative />
+        </span>
+        <div className="hang-slot is-selected" style={{ paddingTop: 52 }}>
+          <span className="static-string l" aria-hidden="true" />
+          <span className="static-string r" aria-hidden="true" />
+          <div className="sign">
+            <div className="eye l" />
+            <div className="eye r" />
+            <h2 className="display-title sign-title">Bảng hẹn đang trống</h2>
+            <p className="sign-note">Treo tấm bảng đầu tiên cho buổi hẹn sắp tới của hai đứa.</p>
+            {onCreateDateClick && (
+              <div style={{ textAlign: 'center', marginTop: 14 }}>
+                <button type="button" className="tactile-btn" onClick={onCreateDateClick}>
+                  Tạo lịch hẹn
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
 
-  const resolved = resolveDateState(activeDate, viewerId, nowMs);
-  const cd = formatCountdownParts(resolved.countdownTargetMs, nowMs);
-
   return (
-    <div>
-      {/* Quick selector for up to 3 Hanging Signs */}
-      {heroDates.length > 1 && (
+    <section className="hero-block" aria-label="Các buổi hẹn sắp tới">
+      <div ref={heroRef} className="hero-stage">
+        <svg className="ribbon" aria-hidden="true">
+          <path ref={ribbonOutlineRef} className="ribbon-outline" />
+          <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className="ribbon-body" />
+          <text className="ribbon-text" dy="7">
+            <textPath ref={ribbonTextRef} href={`#ribbon-${ribbonId}`}>
+              {ribbonLine}
+            </textPath>
+          </text>
+        </svg>
+
+        {art && (
+          <>
+            <span key={`l-${art[0]}`} className="hero-art left">
+              <CoupleArt art={art[0]} decorative ref={(el) => { artRefs.current[0] = el; }} />
+            </span>
+            <span key={`r-${art[1]}`} className="hero-art right">
+              <CoupleArt art={art[1]} decorative ref={(el) => { artRefs.current[1] = el; }} />
+            </span>
+          </>
+        )}
+
         <div
-          role="tablist"
-          aria-label="Chọn bảng hiệu lịch hẹn"
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 10,
-            marginBottom: 8,
-            flexWrap: 'wrap',
-          }}
+          ref={railRef}
+          className={`sign-rail count-${heroDates.length}`}
+          onScroll={handleRailScroll}
         >
-          {heroDates.map((d, idx) => {
-            const isSelected = d.id === activeDate.id;
-            const dState = resolveDateState(d, viewerId, nowMs);
+          {heroDates.slice(0, MAX_SIGNS).map((date, i) => {
+            const isSelected = i === selectedIndex;
+            const resolved = resolveDateState(date, viewerId, nowMs);
             return (
-              <button
-                key={d.id}
-                role="tab"
-                aria-selected={isSelected}
-                type="button"
-                onClick={() => onSelectDateId(d.id)}
-                className="tactile-btn"
-                style={{
-                  background: isSelected ? 'var(--sun)' : 'var(--card)',
-                  color: isSelected ? '#221429' : 'var(--ink)',
-                  padding: '7px 14px',
-                  fontSize: '0.84rem',
-                }}
-              >
-                <span>🪧 Hẹn #{idx + 1}:</span>
-                <span>
-                  {dState.isSecretLocked ? 'Lịch Bí Mật 🔒' : d.title}
-                </span>
-              </button>
+              <div key={date.id} className={`hang-slot ${isSelected ? 'is-selected' : ''}`}>
+                <svg className="slot-strings" aria-hidden="true">
+                  <path ref={(el) => { stringRefs.current[i][0] = el; }} />
+                  <path ref={(el) => { stringRefs.current[i][1] = el; }} />
+                </svg>
+                <div
+                  ref={(el) => { signRefs.current[i] = el; }}
+                  className="signwrap"
+                  tabIndex={0}
+                  role="group"
+                  aria-roledescription="bảng hẹn"
+                  aria-current={isSelected ? 'true' : undefined}
+                  aria-label={`Bảng hẹn ${i + 1} trên ${heroDates.length}: ${
+                    resolved.isSecretLocked ? 'Lịch bí mật' : date.title
+                  }`}
+                  onPointerDown={(e) => handlePointerDown(i, e)}
+                  onPointerMove={(e) => handlePointerMove(i, e)}
+                  onPointerUp={() => handlePointerUp(i)}
+                  onPointerCancel={() => handlePointerUp(i)}
+                  onClick={(e) => handleSignClick(i, e)}
+                  onKeyDown={(e) => handleKeyDown(i, e)}
+                >
+                  <div
+                    className={`sign ${resolved.isSecretLocked ? 'secret-locked' : ''} ${
+                      justUnlocked === date.id ? 'just-unlocked' : ''
+                    }`}
+                  >
+                    <div className="eye l" />
+                    <div className="eye r" />
+                    <div className="face-compact">
+                      <CompactFace date={date} resolved={resolved} nowMs={nowMs} />
+                    </div>
+                    <div className="face-full">
+                      <FullFace
+                        date={date}
+                        resolved={resolved}
+                        nowMs={nowMs}
+                        onRateDateClick={onRateDateClick}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
-      )}
+      </div>
+      <p className="hero-hint">
+        {heroDates.length > 1 ? 'Chọn một tấm bảng để xem lịch trình · ' : ''}
+        Kéo thử, bảng sẽ đung đưa
+      </p>
+    </section>
+  );
+}
 
-      <div ref={heroRef} className="hero-stage">
-        {/* 3D WebGL Ribbon Canvas behind Hanging Sign */}
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            pointerEvents: 'none',
-            zIndex: 1,
-          }}
-        />
+/** The couple's mood follows the date on the front sign: [left, right]. */
+function pickHeroArt(date: DatePlan, resolved: ResolvedDateState): [CoupleArtKey, CoupleArtKey] {
+  if (resolved.isSecretLocked) return ['shy', 'love'];
+  if (resolved.phase === 'during' || resolved.phase === 'gap') return ['cheers', 'selfie'];
+  if (resolved.phase === 'after') return ['selfie', 'love'];
+  if (date.vibe === 'travel') return ['adventure', 'hug'];
+  return ['hug', 'love'];
+}
 
-        {/* Ribbon Banner Text Overlay */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: 0,
-            right: 0,
-            transform: 'translateY(-50%) rotate(-3deg)',
-            background: 'var(--hot)',
-            color: '#fff',
-            fontWeight: 900,
-            fontSize: '0.78rem',
-            letterSpacing: '0.18em',
-            padding: '5px 0',
-            textAlign: 'center',
-            borderTop: '2px solid #221429',
-            borderBottom: '2px solid #221429',
-            zIndex: 2,
-            opacity: 0.92,
-            pointerEvents: 'none',
-          }}
-        >
-          {ribbonText}  ✦  {ribbonText}
-        </div>
+function statusLabel(date: DatePlan, resolved: ResolvedDateState, nowMs: number): string {
+  if (resolved.isSecretLocked) return 'Bí mật';
+  if (resolved.phase === 'during' || resolved.phase === 'gap') return 'Đang diễn ra';
+  if (resolved.phase === 'after') return 'Đã xong';
+  if (date.visibility === 'secret') {
+    const revealMs = date.revealAt ? Date.parse(date.revealAt) : NaN;
+    // The planner sees the details early; say plainly that the partner does not yet.
+    return !Number.isNaN(revealMs) && nowMs < revealMs ? 'Bí mật · người ấy chưa thấy' : 'Bí mật · đã mở';
+  }
+  return 'Sắp tới';
+}
 
-        {/* Dual Hanging Strings SVG */}
-        <svg className="strings" viewBox="0 0 600 380" preserveAspectRatio="none">
-          <line
-            ref={leftLineRef}
-            x1="180"
-            y1="0"
-            x2="180"
-            y2="88"
-            stroke="var(--border)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          <line
-            ref={rightLineRef}
-            x1="420"
-            y1="0"
-            x2="420"
-            y2="88"
-            stroke="var(--border)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-        </svg>
+function CompactFace({
+  date,
+  resolved,
+  nowMs,
+}: {
+  date: DatePlan;
+  resolved: ResolvedDateState;
+  nowMs: number;
+}) {
+  const cd = formatCountdownParts(resolved.countdownTargetMs, nowMs);
+  const days = Number(cd.days);
+  const when =
+    resolved.phase === 'after'
+      ? 'Chờ chấm điểm'
+      : resolved.phase === 'during' || resolved.phase === 'gap'
+      ? 'Hai đứa đang đi chơi'
+      : days > 0
+      ? `${resolved.isSecretLocked ? 'Mở khóa' : 'Còn'} ${days} ngày`
+      : `${resolved.isSecretLocked ? 'Mở khóa' : 'Còn'} ${cd.hours}:${cd.minutes}`;
+  return (
+    <>
+      <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''}`}>
+        {statusLabel(date, resolved, nowMs)}
+      </span>
+      <h3 className="display-title sign-title compact">
+        {resolved.isSecretLocked ? 'Lịch hẹn bí mật' : date.title}
+      </h3>
+      <div className="sign-when tabular-nums">{when}</div>
+    </>
+  );
+}
 
-        {/* Physical Draggable Hanging Sign */}
-        <div
-          ref={signRef}
-          className="signwrap"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-        >
-          <div className={`sign ${resolved.isSecretLocked ? 'secret-locked' : ''}`}>
-            <div className="eye l" />
-            <div className="eye r" />
+function FullFace({
+  date,
+  resolved,
+  nowMs,
+  onRateDateClick,
+}: {
+  date: DatePlan;
+  resolved: ResolvedDateState;
+  nowMs: number;
+  onRateDateClick?: (date: DatePlan) => void;
+}) {
+  const cd = formatCountdownParts(resolved.countdownTargetMs, nowMs);
+  return (
+    <>
+      <div className="sign-head">
+        <span className={`sign-pill ${resolved.isSecretLocked ? 'is-secret' : ''}`}>
+          {statusLabel(date, resolved, nowMs)}
+        </span>
+        {!resolved.isSecretLocked && date.vibe && (
+          <span className="sign-pill is-outline">{INTIMACY_LABELS[date.vibe]}</span>
+        )}
+      </div>
 
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 10,
-                padding: '0 22px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 800,
-                  padding: '3px 10px',
-                  borderRadius: 999,
-                  background: resolved.isSecretLocked ? 'var(--violet)' : '#221429',
-                  color: '#fff',
-                }}
-              >
-                {resolved.isSecretLocked
-                  ? '🔒 BÍ MẬT TỚI GIỜ G'
-                  : activeDate.visibility === 'secret'
-                  ? '🔓 LỊCH BÍ MẬT (ĐÃ MỞ)'
-                  : '☀️ LỊCH CÔNG KHAI'}
-              </span>
+      <h2 className="display-title sign-title">
+        {resolved.isSecretLocked ? 'Lịch hẹn bí mật' : date.title}
+      </h2>
 
-              {!resolved.isSecretLocked && activeDate.vibe && (
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                    padding: '3px 10px',
-                    borderRadius: 999,
-                    background: 'var(--card)',
-                    color: '#221429',
-                    border: '2px solid #221429',
-                  }}
-                >
-                  ✦ {INTIMACY_LABELS[activeDate.vibe]}
-                </span>
-              )}
-            </div>
-
-            <h2
-              className="display-title"
-              style={{
-                fontSize: '1.9rem',
-                textAlign: 'center',
-                marginBottom: 12,
-                lineHeight: 1.15,
-              }}
-            >
-              {resolved.isSecretLocked ? 'Lịch Hẹn Bí Mật 🔒' : activeDate.title}
-            </h2>
-
-            {/* Countdown or Live Stage Progress */}
-            {resolved.isSecretLocked ? (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '0.82rem', opacity: 0.85, marginBottom: 6 }}>
-                  Đếm ngược tới thời điểm mở khóa kế hoạch ({formatVnDateTime(activeDate.revealAt!)}):
-                </div>
-                <div
-                  className="tabular-nums display-title"
-                  style={{
-                    fontSize: '2.3rem',
-                    letterSpacing: '0.06em',
-                    background: 'rgba(255,255,255,0.12)',
-                    borderRadius: 16,
-                    padding: '8px 14px',
-                    border: '2px solid var(--sun)',
-                  }}
-                >
-                  {cd.days}d : {cd.hours}h : {cd.minutes}m : {cd.seconds}s
-                </div>
-              </div>
-            ) : resolved.phase === 'before' ? (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
-                  Đếm ngược tới giờ bắt đầu buổi hẹn:
-                </div>
-                <div
-                  className="tabular-nums display-title"
-                  style={{
-                    fontSize: '2.35rem',
-                    background: 'var(--card)',
-                    color: '#221429',
-                    borderRadius: 18,
-                    padding: '8px 14px',
-                    border: '2.5px solid #221429',
-                  }}
-                >
-                  {cd.days}d : {cd.hours}h : {cd.minutes}m : {cd.seconds}s
-                </div>
-              </div>
-            ) : resolved.phase === 'during' && resolved.activeStage ? (
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '0.82rem',
-                    fontWeight: 800,
-                    marginBottom: 4,
-                  }}
-                >
-                  <span>🔥 Đang diễn ra: {resolved.activeStage.title}</span>
-                  <span className="tabular-nums">{resolved.stageProgressPct}%</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={resolved.stageProgressPct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  style={{
-                    height: 12,
-                    borderRadius: 999,
-                    background: 'var(--card)',
-                    border: '2px solid #221429',
-                    overflow: 'hidden',
-                    marginBottom: 8,
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${resolved.stageProgressPct}%`,
-                      height: '100%',
-                      background: 'var(--hot)',
-                      transition: 'width 0.4s ease',
-                    }}
-                  />
-                </div>
-                <div
-                  className="tabular-nums"
-                  style={{ fontSize: '0.85rem', fontWeight: 800, textAlign: 'center' }}
-                >
-                  Còn lại chặng này: {cd.hours}:{cd.minutes}:{cd.seconds}
-                  {resolved.nextStage && ` · Tiếp theo: ${resolved.nextStage.title}`}
-                </div>
-              </div>
-            ) : resolved.phase === 'gap' ? (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, marginBottom: 4 }}>
-                  ⏳ Nghỉ chuyển chặng — Sắp bắt đầu: {resolved.nextStage?.title}
-                </div>
-                <div className="tabular-nums display-title" style={{ fontSize: '1.9rem' }}>
-                  {cd.hours}h : {cd.minutes}m : {cd.seconds}s
-                </div>
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontWeight: 800, marginBottom: 10 }}>
-                  🎉 Buổi hẹn đã khép lại! Cùng chấm điểm để đóng gói vào Kho kỷ niệm nhé.
-                </div>
-                {onRateDateClick && (
-                  <button
-                    type="button"
-                    onClick={() => onRateDateClick(activeDate)}
-                    className="tactile-btn hot"
-                  >
-                    ⭐ Chấm điểm & Lưu kỷ niệm ngay
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div
-              style={{
-                textAlign: 'center',
-                fontSize: '0.73rem',
-                marginTop: 10,
-                opacity: 0.75,
-                fontWeight: 700,
-              }}
-            >
-              ✋ Nắm kéo bảng hiệu để đung đưa vật lý
-            </div>
+      {resolved.isSecretLocked ? (
+        <>
+          <div className="sign-caption">Kế hoạch tự mở khóa sau</div>
+          <Countdown cd={cd} />
+          <div className="sign-note">Mở lúc {formatVnDateTime(date.revealAt!)}</div>
+        </>
+      ) : resolved.phase === 'before' ? (
+        <>
+          <div className="sign-caption">Buổi hẹn bắt đầu sau</div>
+          <Countdown cd={cd} />
+        </>
+      ) : resolved.phase === 'during' && resolved.activeStage ? (
+        <div>
+          <div className="sign-progress-head">
+            <span>Đang ở: {resolved.activeStage.title}</span>
+            <span className="tabular-nums">{resolved.stageProgressPct}%</span>
+          </div>
+          <div
+            className="sign-progress"
+            role="progressbar"
+            aria-label="Tiến độ chặng hiện tại"
+            aria-valuenow={resolved.stageProgressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div style={{ width: `${resolved.stageProgressPct}%` }} />
+          </div>
+          <div className="sign-note tabular-nums">
+            Chặng này còn {cd.hours}:{cd.minutes}:{cd.seconds}
+            {resolved.nextStage && ` · Tiếp theo: ${resolved.nextStage.title}`}
           </div>
         </div>
-      </div>
+      ) : resolved.phase === 'gap' ? (
+        <>
+          <div className="sign-caption">Nghỉ một chút, sắp tới: {resolved.nextStage?.title}</div>
+          <Countdown cd={cd} hideDays />
+        </>
+      ) : (
+        <div style={{ textAlign: 'center' }}>
+          <div className="sign-caption">Buổi hẹn đã khép lại. Cùng chấm điểm để cất vào kho kỷ niệm nhé.</div>
+          {onRateDateClick && (
+            <button type="button" onClick={() => onRateDateClick(date)} className="tactile-btn ink">
+              Chấm điểm buổi hẹn
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Countdown({
+  cd,
+  hideDays,
+}: {
+  cd: ReturnType<typeof formatCountdownParts>;
+  hideDays?: boolean;
+}) {
+  const parts = [
+    ...(hideDays ? [] : [{ v: cd.days, l: 'ngày' }]),
+    { v: cd.hours, l: 'giờ' },
+    { v: cd.minutes, l: 'phút' },
+    { v: cd.seconds, l: 'giây' },
+  ];
+  return (
+    <div
+      className="countdown"
+      role="timer"
+      aria-label={`${hideDays ? '' : `${cd.days} ngày `}${cd.hours} giờ ${cd.minutes} phút`}
+    >
+      {parts.map((p, i) => (
+        <React.Fragment key={p.l}>
+          {i > 0 && <span className="cd-sep" aria-hidden="true">:</span>}
+          <span className="cd-unit" aria-hidden="true">
+            <span className="cd-num tabular-nums">{p.v}</span>
+            <span className="cd-label">{p.l}</span>
+          </span>
+        </React.Fragment>
+      ))}
     </div>
   );
 }

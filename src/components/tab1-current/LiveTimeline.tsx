@@ -1,5 +1,7 @@
 'use client';
 
+import { CoupleArt } from '@/components/CoupleArt';
+
 import React, { useState } from 'react';
 import {
   formatStageDuration,
@@ -36,7 +38,7 @@ export function LiveTimeline({
   if (state.isSecretLocked) {
     return (
       <div className="brief" data-testid="secret-lock-brief">
-        <div style={{ fontSize: '2.8rem', marginBottom: 8 }}>🔒</div>
+        <CoupleArt art="shy" decorative style={{ width: 120, height: 'auto', margin: '0 auto 8px', display: 'block' }} />
         <h3 className="display-title" style={{ fontSize: '1.65rem', marginBottom: 6 }}>
           Kế hoạch đang được giữ kín
         </h3>
@@ -65,9 +67,7 @@ export function LiveTimeline({
         return (
           <div key={st.id} className={`st ${isNow ? 'now' : isPast ? 'past' : 'next'}`}>
             {isNow ? (
-              <div className="pin" title="Đang diễn ra">
-                📍
-              </div>
+              <div className="pin" title="Đang diễn ra"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="currentColor" /><circle cx="12" cy="10" r="2.4" fill="var(--hot)" /></svg></div>
             ) : (
               <div
                 className="st-node"
@@ -81,7 +81,7 @@ export function LiveTimeline({
               </div>
             )}
 
-            {isNow && <div className="here-badge">✨ Hai đứa đang ở đây</div>}
+            {isNow && <div className="here-badge">Hai đứa đang ở đây</div>}
 
             <div
               style={{
@@ -97,7 +97,7 @@ export function LiveTimeline({
                 className="tabular-nums"
                 style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--muted)' }}
               >
-                🕒 {formatStageDuration(st.startAt, st.endAt)}
+                {formatStageDuration(st.startAt, st.endAt)}
               </span>
 
               <span
@@ -110,7 +110,7 @@ export function LiveTimeline({
                   fontSize: '0.78rem',
                   fontWeight: 800,
                   background: vibeMeta.color,
-                  color: '#fff',
+                  color: '#221429',
                   border: '1.5px solid #221429',
                 }}
               >
@@ -132,7 +132,7 @@ export function LiveTimeline({
               }}
             >
               <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                📍 {st.locationName}
+                {st.locationName}
               </span>
               {st.mapUrl && (
                 <a
@@ -142,7 +142,7 @@ export function LiveTimeline({
                   className="tactile-btn ghost"
                   style={{ padding: '4px 10px', fontSize: '0.76rem', textDecoration: 'none' }}
                 >
-                  🗺️ Mở Google Maps
+                  Mở bản đồ
                 </a>
               )}
               {st.dresscode && (
@@ -156,7 +156,7 @@ export function LiveTimeline({
                     border: '1.5px solid var(--border)',
                   }}
                 >
-                  👗 Dresscode: {st.dresscode}
+                  Dresscode: {st.dresscode}
                 </span>
               )}
             </div>

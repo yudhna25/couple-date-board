@@ -1,0 +1,144 @@
+'use client';
+
+import React, { useEffect, useId, useRef } from 'react';
+
+interface SheetProps {
+  /** Visible heading; also names the dialog for screen readers. */
+  title: React.ReactNode;
+  /** Omit to make the sheet non-dismissable (no Esc, no close button, no backdrop click). */
+  onClose?: () => void;
+  maxWidth?: number;
+  /** Extra content placed beside the title, e.g. a status pill. */
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Bottom sheet on phones, centred card on wider screens.
+ * Traps focus, closes on Esc, restores focus to the opener, and locks page scroll.
+ */
+export function Sheet({ title, onClose, maxWidth = 640, aside, children, className }: SheetProps) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    // Land on the first real field, not the close button, so typing can start immediately.
+    const first =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ||
+      Array.from(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) || []).find(
+        (el) => !el.classList.contains('sheet-close')
+      );
+    (first || panel)?.focus({ preventScroll: true });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && onCloseRef.current) {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null
+      );
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const firstEl = items[0];
+      const lastEl = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, []);
+
+  return (
+    <div
+      className="sheet-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCloseRef.current?.();
+      }}
+    >
+      <div
+        ref={panelRef}
+        className={`sheet-modal ${className || ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={{ maxWidth }}
+      >
+        <div className="sheet-head">
+          <h2 id={titleId} className="display-title sheet-title">
+            {title}
+          </h2>
+          {aside}
+          {onClose && (
+            <button type="button" className="sheet-close" onClick={onClose} aria-label="Đóng">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface ConfirmSheetProps {
+  title: string;
+  body: React.ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ConfirmSheet({
+  title,
+  body,
+  confirmLabel,
+  cancelLabel = 'Giữ lại',
+  busy,
+  onConfirm,
+  onCancel,
+}: ConfirmSheetProps) {
+  return (
+    <Sheet title={title} onClose={onCancel} maxWidth={440}>
+      <div className="confirm-body">{body}</div>
+      <div className="sheet-actions">
+        <button type="button" className="tactile-btn ghost" onClick={onCancel} data-autofocus>
+          {cancelLabel}
+        </button>
+        <button type="button" className="tactile-btn danger" onClick={onConfirm} disabled={busy}>
+          {busy ? 'Đang xóa…' : confirmLabel}
+        </button>
+      </div>
+    </Sheet>
+  );
+}

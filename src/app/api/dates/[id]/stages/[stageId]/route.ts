@@ -1,24 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionViewer, unauthorized } from '@/lib/session';
 import { getMemoryStore } from '@/lib/supabase';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { PartnerId } from '@/types/domain';
-
-function resolveViewerId(req: NextRequest): PartnerId {
-  const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const fromCookie = verifySessionToken(cookieToken);
-  if (fromCookie) return fromCookie;
-  const headerViewer = req.headers.get('x-partner-id');
-  if (headerViewer === 'partner_b') return 'partner_b';
-  return 'partner_a';
-}
 
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string; stageId: string }> }
 ) {
   const { id, stageId } = await context.params;
-  const actorId = resolveViewerId(req);
+  const actorId = getSessionViewer(req);
+  if (!actorId) return unauthorized();
   const body = await req.json();
   const todoId = String(body.todoId || '');
 

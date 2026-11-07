@@ -1,25 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionViewer, unauthorized } from '@/lib/session';
 import { getMemoryStore } from '@/lib/supabase';
 import { canMutateDate, sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { CreateDateInput, PartnerId } from '@/types/domain';
-
-function resolveViewerId(req: NextRequest): PartnerId {
-  const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const fromCookie = verifySessionToken(cookieToken);
-  if (fromCookie) return fromCookie;
-  const headerViewer = req.headers.get('x-partner-id');
-  if (headerViewer === 'partner_b') return 'partner_b';
-  return 'partner_a';
-}
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const viewerId = resolveViewerId(req);
+  const viewerId = getSessionViewer(req);
+  if (!viewerId) return unauthorized();
   const store = getMemoryStore();
   const found = store.dates.find((d) => d.id === id);
 
@@ -37,7 +29,8 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const actorId = resolveViewerId(req);
+  const actorId = getSessionViewer(req);
+  if (!actorId) return unauthorized();
   const store = getMemoryStore();
   const idx = store.dates.findIndex((d) => d.id === id);
 
@@ -108,7 +101,8 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const actorId = resolveViewerId(req);
+  const actorId = getSessionViewer(req);
+  if (!actorId) return unauthorized();
   const store = getMemoryStore();
   const idx = store.dates.findIndex((d) => d.id === id);
 

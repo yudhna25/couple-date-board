@@ -1,17 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionViewer, unauthorized } from '@/lib/session';
 import { getMemoryStore } from '@/lib/supabase';
 import { summarizeDateRatings, validateRatingInput } from '@/lib/ratings';
 import { DateRating, PartnerId } from '@/types/domain';
-
-function resolveViewerId(req: NextRequest): PartnerId {
-  const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const fromCookie = verifySessionToken(cookieToken);
-  if (fromCookie) return fromCookie;
-  const headerViewer = req.headers.get('x-partner-id');
-  if (headerViewer === 'partner_b') return 'partner_b';
-  return 'partner_a';
-}
 
 export async function POST(
   req: NextRequest,
@@ -19,7 +10,8 @@ export async function POST(
 ) {
   const { id } = await context.params;
   const body = await req.json();
-  const partnerId: PartnerId = body.partnerId || resolveViewerId(req);
+  const partnerId = getSessionViewer(req);
+  if (!partnerId) return unauthorized();
   const score = Number(body.score);
   const comment = String(body.comment || '').trim();
   const lowScoreReason =
@@ -49,6 +41,7 @@ export async function POST(
     score,
     comment,
     lowScoreReason: score < threshold ? lowScoreReason!.trim() : null,
+    resolvedAt: null,
     createdAt: new Date().toISOString(),
   };
 
@@ -73,4 +66,22 @@ export async function POST(
     summary,
     dateStatus: date.status,
   });
+}
+
+/** Either partner can mark a low-score note as talked through. */
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!getSessionViewer(req)) return unauthorized();
+  const { id } = await context.params;
+  const body = await req.json();
+  const ratingId = String(body.ratingId || '');
+  const store = getMemoryStore();
+  const rating = store.ratings.find((r) => r.dateId === id && r.id === ratingId);
+  if (!rating) {
+    return NextResponse.json({ error: 'Không tìm thấy lời góp ý này' }, { status: 404 });
+  }
+  rating.resolvedAt = body.resolved === false ? null : new Date().toISOString();
+  return NextResponse.json({ rating });
 }

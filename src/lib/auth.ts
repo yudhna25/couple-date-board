@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { PartnerId } from '@/types/domain';
 
 export const SESSION_COOKIE_NAME = 'cdb_session';
+// Set SESSION_SECRET in production: the fallback is public in the repo, so anyone could forge a session with it.
 const DEFAULT_SECRET = process.env.SESSION_SECRET || 'couple-date-board-default-hmac-secret-2026';
 
 export function hashPin(pin: string): string {

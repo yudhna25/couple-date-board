@@ -34,9 +34,11 @@ export interface DateRatingSummary {
   averageScore: number | null;
   isComplete: boolean;
   publicLowScoreReasons: Array<{
+    ratingId: string;
     partnerId: PartnerId;
     score: number;
     reason: string;
+    resolved: boolean;
   }>;
 }
 
@@ -54,18 +56,16 @@ export function summarizeDateRatings(
     ? Number(((partnerAScore + partnerBScore) / 2).toFixed(2))
     : null;
 
-  const publicLowScoreReasons: Array<{
-    partnerId: PartnerId;
-    score: number;
-    reason: string;
-  }> = [];
+  const publicLowScoreReasons: DateRatingSummary['publicLowScoreReasons'] = [];
 
   for (const r of [rA, rB]) {
     if (r && r.score < threshold && r.lowScoreReason && r.lowScoreReason.trim().length > 0) {
       publicLowScoreReasons.push({
+        ratingId: r.id,
         partnerId: r.partnerId,
         score: r.score,
         reason: r.lowScoreReason.trim(),
+        resolved: Boolean(r.resolvedAt),
       });
     }
   }
@@ -85,6 +85,8 @@ export interface CoupleStatsSummary {
   overallHappinessAvg: number | null;
   favoriteVibe: IntimacyLevel | null;
   recentLowScoreNotes: Array<{
+    dateId: string;
+    ratingId: string;
     dateTitle: string;
     partnerId: PartnerId;
     score: number;
@@ -105,12 +107,7 @@ export function computeCoupleStats(
 
   const vibeCounter: Partial<Record<IntimacyLevel, number>> = {};
   const dateMeans: number[] = [];
-  const recentLowScoreNotes: Array<{
-    dateTitle: string;
-    partnerId: PartnerId;
-    score: number;
-    reason: string;
-  }> = [];
+  const recentLowScoreNotes: CoupleStatsSummary['recentLowScoreNotes'] = [];
 
   for (const d of archivedDates) {
     if (d.vibe) {
@@ -122,7 +119,10 @@ export function computeCoupleStats(
       dateMeans.push(summary.averageScore);
     }
     for (const note of summary.publicLowScoreReasons) {
+      if (note.resolved) continue;
       recentLowScoreNotes.push({
+        dateId: d.id,
+        ratingId: note.ratingId,
         dateTitle: d.title,
         partnerId: note.partnerId,
         score: note.score,

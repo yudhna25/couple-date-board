@@ -1,15 +1,45 @@
 import { FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
 
+/**
+ * Every preset defines the full token set. A partial set lets the OS dark-mode fallback leak in
+ * (e.g. pale --muted text on a light card), which is how contrast broke before.
+ */
+export type ThemeToken =
+  | '--bg'
+  | '--card'
+  | '--ink'
+  | '--muted'
+  | '--sun'
+  | '--hot'
+  | '--violet'
+  | '--border'
+  | '--danger'
+  | '--danger-ink'
+  | '--shadow-sm'
+  | '--shadow-md'
+  | '--shadow-lg';
+
+const lightShadows = (ink: string) => ({
+  '--shadow-sm': `0 3px 0 ${ink}`,
+  '--shadow-md': `0 6px 0 ${ink}, 0 12px 24px rgba(90, 50, 10, 0.10)`,
+  '--shadow-lg': `0 10px 0 ${ink}, 0 20px 36px rgba(90, 50, 10, 0.16)`,
+});
+
 export const PALETTE_PRESETS: Record<
   Exclude<PalettePreset, 'custom'>,
   {
     label: string;
-    vars: Record<'--bg' | '--card' | '--ink' | '--sun' | '--hot' | '--violet', string>;
+    vars: Record<ThemeToken, string>;
   }
 > = {
   warm_sun: {
-    label: 'Warm Sun & Paper (Designathon 2026)',
+    label: 'Nắng & giấy',
     vars: {
+      '--muted': '#6E5D78',
+      '--border': '#221429',
+      '--danger': '#C8211B',
+      '--danger-ink': '#B01A15',
+      ...lightShadows('#221429'),
       '--bg': '#F6F1E4',
       '--card': '#FFFCF3',
       '--ink': '#221429',
@@ -19,8 +49,13 @@ export const PALETTE_PRESETS: Record<
     },
   },
   romantic_rose: {
-    label: 'Romantic Rose & Matcha',
+    label: 'Hồng & matcha',
     vars: {
+      '--muted': '#6F5560',
+      '--border': '#2B1620',
+      '--danger': '#B4233A',
+      '--danger-ink': '#A11F33',
+      ...lightShadows('#2B1620'),
       '--bg': '#FFF5F6',
       '--card': '#FFFFFF',
       '--ink': '#2B1620',
@@ -30,8 +65,15 @@ export const PALETTE_PRESETS: Record<
     },
   },
   midnight_cocktail: {
-    label: 'Midnight Cocktail (Dark Velvet)',
+    label: 'Đêm cocktail',
     vars: {
+      '--muted': '#C9B9D4',
+      '--border': '#4A3759',
+      '--danger': '#C8211B',
+      '--danger-ink': '#FF8A84',
+      '--shadow-sm': '0 3px 0 #0E0812',
+      '--shadow-md': '0 6px 0 #0E0812, 0 12px 28px rgba(0, 0, 0, 0.45)',
+      '--shadow-lg': '0 10px 0 #0E0812, 0 22px 42px rgba(0, 0, 0, 0.6)',
       '--bg': '#1A1220',
       '--card': '#271C30',
       '--ink': '#F8F3EB',
@@ -41,8 +83,13 @@ export const PALETTE_PRESETS: Record<
     },
   },
   ocean_breeze: {
-    label: 'Ocean Breeze / Pastel',
+    label: 'Biển nhạt',
     vars: {
+      '--muted': '#4F6478',
+      '--border': '#102A43',
+      '--danger': '#C2261F',
+      '--danger-ink': '#B3241D',
+      ...lightShadows('#102A43'),
       '--bg': '#F0F8FF',
       '--card': '#FFFFFF',
       '--ink': '#102A43',
@@ -58,17 +105,17 @@ export const FONT_PAIRS: Record<
   { label: string; display: string; sans: string }
 > = {
   playful: {
-    label: 'Playful Hand-drawn (Patrick Hand + Manrope)',
+    label: 'Viết tay vui nhộn',
     display: "'Patrick Hand', 'Fredoka', cursive, sans-serif",
     sans: "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
   },
   editorial: {
-    label: 'Editorial Romantic (Fraunces + Plus Jakarta Sans)',
+    label: 'Lãng mạn kiểu tạp chí',
     display: "'Fraunces', Georgia, serif",
     sans: "'Plus Jakarta Sans', -apple-system, sans-serif",
   },
   rounded: {
-    label: 'Cute Rounded (Fredoka + Quicksand)',
+    label: 'Tròn dễ thương',
     display: "'Fredoka', cursive, sans-serif",
     sans: "'Quicksand', sans-serif",
   },

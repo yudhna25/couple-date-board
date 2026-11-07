@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { ConfirmSheet } from '@/components/Sheet';
 import { canMutateDate } from '@/lib/secret-guard';
 import { formatVnDateTime, resolveDateState } from '@/lib/time';
 import {
@@ -16,7 +17,7 @@ interface CreatedDatesQueueProps {
   partners: Record<PartnerId, PartnerProfile>;
   nowMs: number;
   onEditDate: (date: DatePlan) => void;
-  onDeleteDate: (dateId: string) => void;
+  onDeleteDate: (dateId: string) => Promise<void> | void;
 }
 
 export function CreatedDatesQueue({
@@ -27,6 +28,9 @@ export function CreatedDatesQueue({
   onEditDate,
   onDeleteDate,
 }: CreatedDatesQueueProps) {
+  const [confirmTarget, setConfirmTarget] = useState<DatePlan | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   // Tab 2 shows all non-archived dates sorted by createdAt descending
   const upcomingQueue = [...dates]
     .filter((d) => d.status !== 'archived')
@@ -36,10 +40,10 @@ export function CreatedDatesQueue({
     <section aria-label="Lịch sử cuộc hẹn đã tạo">
       <div style={{ marginBottom: 18 }}>
         <h2 className="display-title" style={{ fontSize: '2rem' }}>
-          🗓️ Lịch Sử Cuộc Hẹn Đã Tạo (Upcoming Queue)
+          Lịch hẹn đã tạo
         </h2>
         <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Xếp theo thời điểm khởi tạo (<code>created_at</code>). Lịch Bí mật chưa tới giờ mở khóa chỉ người tạo mới được xem chi tiết và Sửa/Xóa.
+          Mới tạo nằm trên cùng. Lịch bí mật chỉ người lên kế hoạch được xem và sửa trước giờ mở khóa.
         </p>
       </div>
 
@@ -73,12 +77,12 @@ export function CreatedDatesQueue({
                           borderRadius: 999,
                           fontSize: '0.75rem',
                           fontWeight: 800,
-                          background: date.visibility === 'secret' ? 'var(--violet)' : 'var(--sun)',
-                          color: date.visibility === 'secret' ? '#fff' : '#221429',
+                          background: date.visibility === 'secret' ? '#221429' : 'var(--sun)',
+                          color: date.visibility === 'secret' ? '#FFD366' : '#221429',
                           border: '1.5px solid #221429',
                         }}
                       >
-                        {date.visibility === 'secret' ? '🔒 Lịch Bí Mật' : '☀️ Lịch Công Khai'}
+                        {date.visibility === 'secret' ? 'Bí mật' : 'Công khai'}
                       </span>
                       {!state.isSecretLocked && date.vibe && (
                         <span
@@ -100,12 +104,12 @@ export function CreatedDatesQueue({
                     </div>
 
                     <h3 className="display-title" style={{ fontSize: '1.5rem' }}>
-                      {state.isSecretLocked ? 'Lịch Hẹn Bí Mật 🔒 (Đang khóa nội dung)' : date.title}
+                      {state.isSecretLocked ? 'Lịch hẹn bí mật' : date.title}
                     </h3>
 
                     {state.isSecretLocked ? (
                       <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 4 }}>
-                        🔑 Sẽ mở khóa cho bạn xem vào lúc: <strong>{formatVnDateTime(date.revealAt!)}</strong>
+                        Mở khóa lúc <strong>{formatVnDateTime(date.revealAt!)}</strong>
                       </p>
                     ) : (
                       <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 4 }}>
@@ -124,15 +128,15 @@ export function CreatedDatesQueue({
                           className="tactile-btn ghost"
                           style={{ padding: '7px 14px', fontSize: '0.84rem' }}
                         >
-                          ✏️ Sửa
+                          Sửa
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteDate(date.id)}
-                          className="tactile-btn hot"
+                          onClick={() => setConfirmTarget(date)}
+                          className="tactile-btn ghost danger-text"
                           style={{ padding: '7px 14px', fontSize: '0.84rem' }}
                         >
-                          🗑️ Xóa
+                          Xóa
                         </button>
                       </>
                     ) : (
@@ -146,7 +150,7 @@ export function CreatedDatesQueue({
                           border: '1.5px dashed var(--border)',
                         }}
                       >
-                        🔒 Chỉ người tạo được sửa trước giờ mở khóa
+                        Chỉ người lên kế hoạch được sửa
                       </span>
                     )}
                   </div>
@@ -155,6 +159,33 @@ export function CreatedDatesQueue({
             );
           })}
         </div>
+      )}
+
+      {confirmTarget && (
+        <ConfirmSheet
+          title="Xóa lịch hẹn này?"
+          body={
+            <>
+              <p>
+                <strong>{confirmTarget.title}</strong> cùng {confirmTarget.stages.length} chặng và danh sách việc cần
+                làm sẽ bị xóa khỏi bảng của cả hai bạn.
+              </p>
+              <p className="confirm-warn">Không thể hoàn tác.</p>
+            </>
+          }
+          confirmLabel="Xóa lịch hẹn"
+          busy={deleting}
+          onCancel={() => setConfirmTarget(null)}
+          onConfirm={async () => {
+            setDeleting(true);
+            try {
+              await onDeleteDate(confirmTarget.id);
+            } finally {
+              setDeleting(false);
+              setConfirmTarget(null);
+            }
+          }}
+        />
       )}
     </section>
   );

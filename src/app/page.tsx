@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Preloader } from '@/components/Preloader';
+import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
@@ -14,6 +15,7 @@ import { PostDateRatingSheet } from '@/components/tab3-memories/PostDateRatingSh
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { resolveThemeVariables } from '@/lib/theme';
+import { SEED_THEME } from '@/lib/seed-data';
 import { resolveDateState, selectHeroDates } from '@/lib/time';
 import {
   CreateDateInput,
@@ -28,6 +30,7 @@ import {
 
 export default function CoupleDateBoardApp() {
   const [viewerId, setViewerId] = useState<PartnerId>('partner_a');
+  const [authState, setAuthState] = useState<'checking' | 'guest' | 'authed'>('checking');
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
@@ -54,14 +57,7 @@ export default function CoupleDateBoardApp() {
   const [dates, setDates] = useState<DatePlan[]>([]);
   const [eventLogs, setEventLogs] = useState<DateEventLog[]>([]);
   const [ratings, setRatings] = useState<DateRating[]>([]);
-  const [theme, setTheme] = useState<ThemeConfig>({
-    palettePreset: 'warm_sun',
-    mascotPack: 'elements',
-    ribbonText: 'ANH ♥ EM  ✦  OUR DATE BOARD',
-    fontPair: 'playful',
-    applyScope: 'both',
-    lowScoreThreshold: DEFAULT_LOW_SCORE_THRESHOLD,
-  });
+  const [theme, setTheme] = useState<ThemeConfig>(SEED_THEME);
 
   const [selectedHeroDateId, setSelectedHeroDateId] = useState<string>('');
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
@@ -87,9 +83,7 @@ export default function CoupleDateBoardApp() {
     async (activePartner: PartnerId) => {
       const [authRes, datesRes, themeRes] = await Promise.all([
         fetch('/api/auth/pin'),
-        fetch('/api/dates', {
-          headers: { 'x-partner-id': activePartner },
-        }),
+        fetch('/api/dates'),
         fetch('/api/theme'),
       ]);
 
@@ -99,6 +93,11 @@ export default function CoupleDateBoardApp() {
         if (authData.relationshipStartIso) {
           setRelationshipStartIso(authData.relationshipStartIso);
         }
+      }
+
+      if (datesRes.status === 401) {
+        setAuthState('guest');
+        return;
       }
 
       if (datesRes.ok) {
@@ -131,18 +130,31 @@ export default function CoupleDateBoardApp() {
     [applyThemeToDom]
   );
 
+  // Only the signed session cookie decides who is viewing; nothing about the board loads before that.
   useEffect(() => {
-    const savedPartner =
-      (typeof window !== 'undefined' &&
-        (localStorage.getItem('cdb-partner-id') as PartnerId | null)) ||
-      null;
-    if (savedPartner === 'partner_a' || savedPartner === 'partner_b') {
-      setViewerId(savedPartner);
-      fetchBoardData(savedPartner);
-    } else {
-      setShowAuthModal(true);
-      fetchBoardData('partner_a');
-    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/pin');
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.partners) setPartners(data.partners);
+        if (data.relationshipStartIso) setRelationshipStartIso(data.relationshipStartIso);
+        const pid = data.authenticatedPartnerId as PartnerId | null;
+        if (pid === 'partner_a' || pid === 'partner_b') {
+          setViewerId(pid);
+          setAuthState('authed');
+          fetchBoardData(pid);
+        } else {
+          setAuthState('guest');
+        }
+      } catch {
+        if (!cancelled) setAuthState('guest');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [fetchBoardData]);
 
   // Live 1-second GMT+7 ticker for real-time countdown & automatic Secret unlock
@@ -152,6 +164,20 @@ export default function CoupleDateBoardApp() {
     }, 1000);
     return () => clearInterval(id);
   }, []);
+
+  // Secret dates arrive redacted. Refetch right as the next one unlocks so the reveal shows real content.
+  const nextRevealMs = dates
+    .filter((d) => d.isLockedSecret && d.revealAt)
+    .map((d) => Date.parse(d.revealAt as string))
+    .filter((ms) => !Number.isNaN(ms))
+    .sort((a, b) => a - b)[0];
+  useEffect(() => {
+    if (authState !== 'authed' || nextRevealMs === undefined) return;
+    const wait = Math.max(0, nextRevealMs - Date.now()) + 250;
+    if (wait > 2 ** 31 - 1) return;
+    const t = setTimeout(() => fetchBoardData(viewerId), wait);
+    return () => clearTimeout(t);
+  }, [authState, nextRevealMs, viewerId, fetchBoardData]);
 
   const handlePreloaderComplete = useCallback(() => {
     setPreloaderDone(true);
@@ -169,7 +195,6 @@ export default function CoupleDateBoardApp() {
       method,
       headers: {
         'Content-Type': 'application/json',
-        'x-partner-id': viewerId,
       },
       body: JSON.stringify({ ...payload, creatorId: viewerId }),
     });
@@ -182,24 +207,20 @@ export default function CoupleDateBoardApp() {
     if (data.date?.id) {
       setSelectedHeroDateId(data.date.id);
     }
-    showToast(
-      editingId
-        ? '✨ Đã cập nhật lịch hẹn và thông báo cho người thương!'
-        : `🎉 Đã tạo lịch hẹn mới & gửi email thông báo tới ${data.emailDispatchedTo || 'người thương'}!`
-    );
+    showToast(editingId ? 'Đã cập nhật lịch hẹn.' : 'Đã treo lịch hẹn mới lên bảng.');
+    setActiveTab('tab1');
   }
 
   async function handleDeleteDate(dateId: string) {
     const res = await fetch(`/api/dates/${dateId}`, {
       method: 'DELETE',
-      headers: { 'x-partner-id': viewerId },
     });
     if (res.ok) {
       await fetchBoardData(viewerId);
-      showToast('🗑️ Đã xóa lịch hẹn khỏi hàng chờ.');
+      showToast('Đã xóa lịch hẹn khỏi hàng chờ.');
     } else {
       const err = await res.json();
-      showToast(`⚠️ ${err.error || 'Không thể xóa lịch hẹn'}`);
+      showToast(err.error || 'Chưa xóa được lịch hẹn. Thử lại nhé.');
     }
   }
 
@@ -208,7 +229,6 @@ export default function CoupleDateBoardApp() {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'x-partner-id': viewerId,
       },
       body: JSON.stringify({ todoId }),
     });
@@ -225,7 +245,7 @@ export default function CoupleDateBoardApp() {
       if (typeof window !== 'undefined') {
         localStorage.setItem('cdb-local-theme', JSON.stringify(nextTheme));
       }
-      showToast('🎨 Đã lưu giao diện riêng cho thiết bị của bạn!');
+      showToast('Đã lưu giao diện riêng cho thiết bị của bạn!');
       return;
     }
 
@@ -237,7 +257,7 @@ export default function CoupleDateBoardApp() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(nextTheme),
     });
-    showToast('💑 Đã đồng bộ giao diện mới cho cả hai bạn!');
+    showToast('Đã đồng bộ giao diện mới cho cả hai bạn!');
   }
 
   const activeHeroState = currentHeroDate
@@ -254,17 +274,22 @@ export default function CoupleDateBoardApp() {
         />
       )}
 
-      {showAuthModal && (
+      {(authState === 'guest' || showAuthModal) && (
         <AuthPinGate
           partners={partners}
+          initialPartner={viewerId}
+          onCancel={authState === 'authed' ? () => setShowAuthModal(false) : undefined}
           onAuthenticated={(pid) => {
             setViewerId(pid);
             setShowAuthModal(false);
+            setAuthState('authed');
             fetchBoardData(pid);
           }}
         />
       )}
 
+      {authState === 'authed' && (
+      <>
       <NavigationShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -277,22 +302,7 @@ export default function CoupleDateBoardApp() {
       />
 
       {toastMessage && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            top: 76,
-            right: 20,
-            zIndex: 80,
-            background: 'var(--sun)',
-            color: '#221429',
-            border: '2.5px solid #221429',
-            borderRadius: 18,
-            padding: '12px 18px',
-            fontWeight: 800,
-            boxShadow: 'var(--shadow-md)',
-          }}
-        >
+        <div role="status" aria-live="polite" className="app-toast">
           {toastMessage}
         </div>
       )}
@@ -305,38 +315,23 @@ export default function CoupleDateBoardApp() {
         }}
       >
         {activeTab === 'tab1' && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-              gap: 24,
-              alignItems: 'start',
-            }}
-          >
-            <div>
-              <HangingSignsHero
-                heroDates={heroDates}
-                selectedDateId={currentHeroDate?.id || ''}
-                onSelectDateId={setSelectedHeroDateId}
-                viewerId={viewerId}
-                ribbonText={theme.ribbonText}
-                nowMs={nowMs}
-                onRateDateClick={(d) => setRatingTargetDate(d)}
-              />
-            </div>
+          <div>
+            <HangingSignsHero
+              heroDates={heroDates}
+              selectedDateId={currentHeroDate?.id || ''}
+              onSelectDateId={setSelectedHeroDateId}
+              viewerId={viewerId}
+              ribbonText={theme.ribbonText}
+              nowMs={nowMs}
+              onRateDateClick={(d) => setRatingTargetDate(d)}
+              onCreateDateClick={() => {
+                setEditingDate(null);
+                setShowCreateModal(true);
+              }}
+            />
 
+          <div className="tab1-grid">
             <div>
-              {currentHeroDate && !activeHeroState?.isSecretLocked && (
-                <RandomEventBanner
-                  date={currentHeroDate}
-                  logsForDate={eventLogs.filter((l) => l.dateId === currentHeroDate.id)}
-                  onEventCompleted={(newLog) => {
-                    setEventLogs((prev) => [...prev, newLog]);
-                    showToast('📸 Đã lưu thử thách vào Kho kỷ niệm của buổi hẹn!');
-                  }}
-                />
-              )}
-
               {currentHeroDate && (
                 <LiveTimeline
                   date={currentHeroDate}
@@ -346,6 +341,37 @@ export default function CoupleDateBoardApp() {
                 />
               )}
             </div>
+
+            <div>
+              {currentHeroDate &&
+                !activeHeroState?.isSecretLocked &&
+                activeHeroState?.phase === 'before' && (
+                  <div className="tactile-card challenge-teaser">
+                    <CoupleArt art="shy" decorative />
+                    <div>
+                      <h3 className="display-title" style={{ fontSize: '1.4rem' }}>
+                        Thẻ thử thách đang ngủ
+                      </h3>
+                      <p className="field-hint" style={{ marginTop: 4 }}>
+                        Khi buổi hẹn bắt đầu, hai bạn rút thẻ ngẫu nhiên hợp với không khí đã chọn ngay tại đây.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              {currentHeroDate &&
+                !activeHeroState?.isSecretLocked &&
+                (activeHeroState?.phase === 'during' || activeHeroState?.phase === 'gap') && (
+                <RandomEventBanner
+                  date={currentHeroDate}
+                  logsForDate={eventLogs.filter((l) => l.dateId === currentHeroDate.id)}
+                  onEventCompleted={(newLog) => {
+                    setEventLogs((prev) => [...prev, newLog]);
+                    showToast('Đã lưu thử thách vào Kho kỷ niệm của buổi hẹn!');
+                  }}
+                />
+              )}
+            </div>
+          </div>
           </div>
         )}
 
@@ -385,7 +411,7 @@ export default function CoupleDateBoardApp() {
                 }),
               });
               await fetchBoardData(viewerId);
-              showToast('📸 Đã thêm ảnh kỷ niệm hậu kỳ vào Kho kỷ niệm!');
+              showToast('Đã thêm ảnh kỷ niệm hậu kỳ vào Kho kỷ niệm!');
             }}
           />
         )}
@@ -398,6 +424,26 @@ export default function CoupleDateBoardApp() {
             relationshipStartIso={relationshipStartIso}
             nowMs={nowMs}
             threshold={theme.lowScoreThreshold}
+            viewerId={viewerId}
+            onChangeThreshold={async (value) => {
+              const next = { ...theme, lowScoreThreshold: value };
+              setTheme(next);
+              await fetch('/api/theme', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lowScoreThreshold: value }),
+              });
+              showToast(`Từ giờ, dưới ${value.toFixed(1)} điểm thì viết lời nhắn cho lần sau.`);
+            }}
+            onResolveNote={async (dateId, ratingId) => {
+              await fetch(`/api/dates/${dateId}/ratings`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ratingId }),
+              });
+              await fetchBoardData(viewerId);
+              showToast('Đã cất lời nhắn này vào kỷ niệm.');
+            }}
             onUpdateCatchphrase={async (pid, phrase) => {
               await fetch('/api/auth/pin', {
                 method: 'PATCH',
@@ -405,13 +451,13 @@ export default function CoupleDateBoardApp() {
                 body: JSON.stringify({ partnerId: pid, catchphrase: phrase }),
               });
               await fetchBoardData(viewerId);
-              showToast('💬 Đã cập nhật câu nói cửa miệng!');
+              showToast('Đã cập nhật câu nói cửa miệng!');
             }}
           />
         )}
 
         {activeTab === 'tab5' && (
-          <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} />
+          <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom} />
         )}
       </main>
 
@@ -431,12 +477,17 @@ export default function CoupleDateBoardApp() {
           date={ratingTargetDate}
           partnerId={viewerId}
           threshold={theme.lowScoreThreshold}
+          existing={
+            ratings.find((r) => r.dateId === ratingTargetDate.id && r.partnerId === viewerId) || null
+          }
           onClose={() => setRatingTargetDate(null)}
           onSubmitted={async () => {
             await fetchBoardData(viewerId);
-            showToast('⭐ Đã lưu điểm đánh giá buổi hẹn!');
+            showToast('Đã lưu điểm đánh giá buổi hẹn!');
           }}
         />
+      )}
+      </>
       )}
     </div>
   );

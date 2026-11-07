@@ -11,3 +11,7 @@ coverage/
 scratch/
 *.tsbuildinfo
 next-env.d.ts
+
+# Local design/agent tooling
+.claude/
+.impeccable/
