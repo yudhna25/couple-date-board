@@ -2672,7 +2672,7 @@ input[type='checkbox']:checked {
 }
 
 .scrap-text.font-serif {
-  font-family: 'Fraunces', var(--font-display);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: calc(var(--w) * 0.07cqw + 1.6cqw);
   text-wrap: balance;
@@ -3063,7 +3063,7 @@ input[type='checkbox']:checked {
 }
 
 .chip.font-hand { font-family: 'Patrick Hand', var(--font-display); }
-.chip.font-serif { font-family: 'Fraunces', serif; }
+.chip.font-serif { font-family: var(--font-display); }
 
 .scrap-toolbar {
   display: flex;
