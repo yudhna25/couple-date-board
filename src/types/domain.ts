@@ -1,0 +1,137 @@
+export type PartnerId = 'partner_a' | 'partner_b';
+export type DateVisibility = 'public' | 'secret';
+export type IntimacyLevel = 'serious' | 'relax' | 'chill' | 'cocktail' | 'travel' | 'spicy_30';
+export type StageVibe = 'food' | 'move' | 'main' | 'chill' | 'surprise';
+export type TimelinePhase = 'before' | 'during' | 'gap' | 'after';
+export type RandomEventType = 'selfie' | 'question' | 'challenge';
+export type DateStatus = 'scheduled' | 'active' | 'pending_rating' | 'archived';
+export type PalettePreset = 'warm_sun' | 'romantic_rose' | 'midnight_cocktail' | 'ocean_breeze' | 'custom';
+export type MascotPack = 'elements' | 'pets' | 'tarot';
+export type FontPair = 'playful' | 'editorial' | 'rounded';
+export type ApplyScope = 'self' | 'both';
+
+export const INTIMACY_LABELS: Record<IntimacyLevel, string> = {
+  serious: 'Date nghiêm túc',
+  relax: 'Relax day',
+  chill: 'Chill day',
+  cocktail: 'Cocktail day',
+  travel: 'Du lịch',
+  spicy_30: '30 sắc thái',
+};
+
+export const STAGE_VIBE_LABELS: Record<
+  StageVibe,
+  { label: string; color: string; icon: string }
+> = {
+  food: { label: 'Ăn uống', color: '#FC322A', icon: '🍽️' },
+  move: { label: 'Di chuyển', color: '#3B82F6', icon: '🛵' },
+  main: { label: 'Hoạt động chính', color: '#FFD366', icon: '⭐' },
+  chill: { label: 'Chill / Tâm sự', color: '#10B981', icon: '☕' },
+  surprise: { label: 'Bất ngờ', color: '#7F5BFD', icon: '🎁' },
+};
+
+export const DEFAULT_LOW_SCORE_THRESHOLD = 6.0;
+
+export interface PartnerProfile {
+  id: PartnerId;
+  displayName: string;
+  email: string;
+  avatarUrl: string;
+  catchphrase: string;
+  pinHash?: string;
+}
+
+export interface TodoItem {
+  id: string;
+  text: string;
+  doneByA: boolean;
+  doneByB: boolean;
+}
+
+export interface DateStage {
+  id: string;
+  dateId: string;
+  sortOrder: number;
+  startAt: string;
+  endAt: string;
+  title: string;
+  vibe: StageVibe;
+  locationName: string;
+  mapUrl?: string;
+  dresscode?: string;
+  description?: string;
+  todos: TodoItem[];
+}
+
+export interface DatePlan {
+  id: string;
+  creatorId: PartnerId;
+  title: string;
+  visibility: DateVisibility;
+  revealAt: string | null;
+  vibe: IntimacyLevel | null;
+  status: DateStatus;
+  createdAt: string;
+  stages: DateStage[];
+  isLockedSecret?: boolean;
+  firstStageStartAt?: string;
+}
+
+export interface CreateDateStageInput {
+  startAt: string;
+  endAt: string;
+  title: string;
+  vibe: StageVibe;
+  locationName: string;
+  mapUrl?: string;
+  dresscode?: string;
+  description?: string;
+  todos?: TodoItem[];
+}
+
+export interface CreateDateInput {
+  creatorId?: PartnerId;
+  title: string;
+  visibility: DateVisibility;
+  revealAt?: string | null;
+  vibe: IntimacyLevel;
+  stages: CreateDateStageInput[];
+}
+
+export interface RandomEventCard {
+  id: string;
+  level: IntimacyLevel;
+  type: RandomEventType;
+  promptText: string;
+}
+
+export interface DateEventLog {
+  id: string;
+  dateId: string;
+  eventId: string;
+  type: RandomEventType;
+  promptText: string;
+  mediaUrl?: string;
+  answerText?: string;
+  completedAt: string;
+}
+
+export interface DateRating {
+  id: string;
+  dateId: string;
+  partnerId: PartnerId;
+  score: number;
+  comment: string;
+  lowScoreReason: string | null;
+  createdAt: string;
+}
+
+export interface ThemeConfig {
+  palettePreset: PalettePreset;
+  customVars?: Partial<Record<'--bg' | '--card' | '--sun' | '--hot' | '--violet', string>>;
+  mascotPack: MascotPack;
+  ribbonText: string;
+  fontPair: FontPair;
+  applyScope: ApplyScope;
+  lowScoreThreshold: number;
+}
