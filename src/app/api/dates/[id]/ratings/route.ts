@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { summarizeDateRatings, validateRatingInput } from '@/lib/ratings';
 import { DateRating, PartnerId } from '@/types/domain';
 
@@ -19,7 +19,7 @@ export async function POST(
       ? String(body.lowScoreReason)
       : null;
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   const date = store.dates.find((d) => d.id === id);
   if (!date) {
     return NextResponse.json({ error: 'Không tìm thấy lịch hẹn' }, { status: 404 });
@@ -60,6 +60,7 @@ export async function POST(
   } else {
     date.status = 'pending_rating';
   }
+  await saveStore(store);
 
   return NextResponse.json({
     rating: newRating,
@@ -77,11 +78,12 @@ export async function PATCH(
   const { id } = await context.params;
   const body = await req.json();
   const ratingId = String(body.ratingId || '');
-  const store = getMemoryStore();
+  const store = await loadStore();
   const rating = store.ratings.find((r) => r.dateId === id && r.id === ratingId);
   if (!rating) {
     return NextResponse.json({ error: 'Không tìm thấy lời góp ý này' }, { status: 404 });
   }
   rating.resolvedAt = body.resolved === false ? null : new Date().toISOString();
+  await saveStore(store);
   return NextResponse.json({ rating });
 }

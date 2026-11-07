@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { PartnerId } from '@/types/domain';
 
@@ -14,7 +14,7 @@ export async function PATCH(
   const body = await req.json();
   const todoId = String(body.todoId || '');
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   const date = store.dates.find((d) => d.id === id);
   if (!date) {
     return NextResponse.json({ error: 'Không tìm thấy lịch hẹn' }, { status: 404 });
@@ -40,6 +40,7 @@ export async function PATCH(
   } else {
     todo.doneByB = !todo.doneByB;
   }
+  await saveStore(store);
 
   return NextResponse.json({
     date: sanitizeDateForViewer(date, actorId),

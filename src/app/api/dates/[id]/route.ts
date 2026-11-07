@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { canMutateDate, sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { CreateDateInput, PartnerId } from '@/types/domain';
@@ -12,7 +12,7 @@ export async function GET(
   const { id } = await context.params;
   const viewerId = getSessionViewer(req);
   if (!viewerId) return unauthorized();
-  const store = getMemoryStore();
+  const store = await loadStore();
   const found = store.dates.find((d) => d.id === id);
 
   if (!found) {
@@ -31,7 +31,7 @@ export async function PATCH(
   const { id } = await context.params;
   const actorId = getSessionViewer(req);
   if (!actorId) return unauthorized();
-  const store = getMemoryStore();
+  const store = await loadStore();
   const idx = store.dates.findIndex((d) => d.id === id);
 
   if (idx === -1) {
@@ -91,6 +91,7 @@ export async function PATCH(
   };
 
   store.dates[idx] = updated;
+  await saveStore(store);
   return NextResponse.json({
     date: sanitizeDateForViewer(updated, actorId),
   });
@@ -103,7 +104,7 @@ export async function DELETE(
   const { id } = await context.params;
   const actorId = getSessionViewer(req);
   if (!actorId) return unauthorized();
-  const store = getMemoryStore();
+  const store = await loadStore();
   const idx = store.dates.findIndex((d) => d.id === id);
 
   if (idx === -1) {
@@ -119,5 +120,6 @@ export async function DELETE(
   }
 
   store.dates.splice(idx, 1);
+  await saveStore(store);
   return NextResponse.json({ deletedId: id });
 }

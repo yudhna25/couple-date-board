@@ -1,0 +1,157 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+type Row = Record<string, unknown>;
+const tables: Record<string, Row[]> = {};
+
+// Minimal stand-in for the supabase-js query builder: just the calls store.ts makes.
+function builder(name: string) {
+  let rows = () => tables[name] || [];
+  const filters: Array<(r: Row) => boolean> = [];
+  let limitN: number | null = null;
+  const result = () => {
+    let out = rows().filter((r) => filters.every((f) => f(r)));
+    if (limitN !== null) out = out.slice(0, limitN);
+    return { data: out.map((r) => ({ ...r })), error: null };
+  };
+  const q: Record<string, unknown> = {
+    select: () => q,
+    order: (col: string) => {
+      const base = rows;
+      rows = () => [...base()].sort((a, b) => Number(a[col]) - Number(b[col]));
+      return q;
+    },
+    eq: (col: string, val: unknown) => {
+      filters.push((r) => r[col] === val);
+      return q;
+    },
+    limit: (n: number) => {
+      limitN = n;
+      return q;
+    },
+    then: (res: (v: unknown) => void) => res(result()),
+    upsert: (input: Row | Row[]) => {
+      const list = Array.isArray(input) ? input : [input];
+      const t = (tables[name] ||= []);
+      for (const r of list) {
+        const i = t.findIndex((x) => x.id === r.id);
+        if (i >= 0) t[i] = { ...t[i], ...r };
+        else t.push({ ...r });
+      }
+      return Promise.resolve({ data: null, error: null });
+    },
+    delete: () => ({
+      in: (col: string, ids: unknown[]) => {
+        const removed = new Set((tables[name] || []).filter((r) => ids.includes(r[col])).map((r) => r.id));
+        tables[name] = (tables[name] || []).filter((r) => !removed.has(r.id));
+        // Emulate ON DELETE CASCADE from dates.
+        if (name === 'dates') {
+          for (const child of ['date_stages', 'date_event_logs', 'date_ratings']) {
+            tables[child] = (tables[child] || []).filter((r) => !removed.has(r.date_id as string));
+          }
+        }
+        return Promise.resolve({ data: null, error: null });
+      },
+    }),
+  };
+  return q;
+}
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({ from: (name: string) => builder(name) }),
+}));
+
+function seedTables() {
+  for (const k of Object.keys(tables)) delete tables[k];
+  tables.partners = [
+    { id: 'partner_a', display_name: 'Anh Yêu', email: 'a@x', avatar_url: '', catchphrase: 'hi', pin_hash: null },
+    { id: 'partner_b', display_name: 'Em Yêu', email: 'b@x', avatar_url: '', catchphrase: 'yo', pin_hash: null },
+  ];
+  tables.dates = [
+    { id: 'd1', creator_id: 'partner_a', title: 'Chủ Nhật', visibility: 'public', reveal_at: null, vibe: 'relax', status: 'scheduled', created_at: '2026-11-07T15:00:00+00:00' },
+  ];
+  tables.date_stages = [
+    { id: 'd1-st-2', date_id: 'd1', sort_order: 1, start_at: '2026-11-08T02:00:00+00:00', end_at: '2026-11-08T03:00:00+00:00', title: 'Bảo tàng', vibe: 'main', location_name: 'Q3', map_url: null, dresscode: null, description: null, todos: [] },
+    { id: 'd1-st-1', date_id: 'd1', sort_order: 0, start_at: '2026-11-08T00:00:00+00:00', end_at: '2026-11-08T01:00:00+00:00', title: 'Đón em', vibe: 'main', location_name: 'Nhà', map_url: null, dresscode: 'Trắng', description: null, todos: [{ id: 't1', text: 'Cute', doneByA: false, doneByB: false }] },
+  ];
+  tables.date_event_logs = [];
+  tables.date_ratings = [];
+  tables.theme_settings = [
+    { id: 'global', palette_preset: 'romantic_rose', custom_vars: {}, mascot_pack: 'elements', ribbon_text: 'minthuw ♥ jue', font_pair: 'editorial', apply_scope: 'both', low_score_threshold: '6.0' },
+  ];
+}
+
+async function freshStoreModule(env: Record<string, string | undefined>) {
+  vi.resetModules();
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  return import('@/lib/store');
+}
+
+describe('Supabase-backed store', () => {
+  beforeEach(() => seedTables());
+
+  it('loads rows into the same shape the routes already use, stages in order', async () => {
+    const { loadStore, isPersistent } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    expect(isPersistent()).toBe(true);
+    const store = await loadStore();
+    expect(store.dates).toHaveLength(1);
+    expect(store.dates[0].stages.map((s) => s.title)).toEqual(['Đón em', 'Bảo tàng']);
+    expect(store.dates[0].stages[0].todos[0].text).toBe('Cute');
+    expect(store.theme.lowScoreThreshold).toBe(6);
+    expect(store.theme.ribbonText).toBe('minthuw ♥ jue');
+  });
+
+  it('writes back only what changed, and survives a fresh load', async () => {
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const store = await loadStore();
+    store.dates[0].stages[0].todos[0].doneByB = true;
+    store.dates[0].stages = store.dates[0].stages.slice(0, 1); // drop "Bảo tàng"
+    store.dates.unshift({
+      id: 'd2', creatorId: 'partner_b', title: 'Đà Lạt', visibility: 'public', revealAt: null, vibe: 'travel',
+      status: 'scheduled', createdAt: '2026-11-07T16:00:00.000Z',
+      stages: [{ id: 'd2-st-1', dateId: 'd2', sortOrder: 0, startAt: '2026-11-20T01:00:00.000Z', endAt: '2026-11-20T03:00:00.000Z', title: 'Bay', vibe: 'move', locationName: 'TSN', todos: [] }],
+    });
+    store.ratings.push({ id: 'r1', dateId: 'd1', partnerId: 'partner_a', score: 9, comment: 'vui', lowScoreReason: null, createdAt: '2026-11-08T15:00:00.000Z' });
+    store.theme = { ...store.theme, ribbonText: 'đổi rồi' };
+    await saveStore(store);
+
+    const again = await loadStore();
+    expect(again.dates.map((d) => d.title)).toEqual(['Đà Lạt', 'Chủ Nhật']);
+    expect(again.dates[1].stages.map((s) => s.title)).toEqual(['Đón em']);
+    expect(again.dates[1].stages[0].todos[0].doneByB).toBe(true);
+    expect(again.ratings).toHaveLength(1);
+    expect(again.theme.ribbonText).toBe('đổi rồi');
+  });
+
+  it('deletes a date together with its stages, logs and ratings', async () => {
+    tables.date_ratings = [{ id: 'r1', date_id: 'd1', partner_id: 'partner_a', score: 8, comment: '', low_score_reason: null, resolved_at: null, created_at: '2026-11-08T00:00:00+00:00' }];
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const store = await loadStore();
+    store.dates.splice(0, 1);
+    await saveStore(store);
+    expect(tables.dates).toHaveLength(0);
+    expect(tables.date_stages).toHaveLength(0);
+    expect(tables.date_ratings).toHaveLength(0);
+  });
+
+  it('takes PINs from env and never writes pin hashes back', async () => {
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', PARTNER_A_PIN: '2468' });
+    const { hashPin } = await import('@/lib/auth');
+    const store = await loadStore();
+    expect(store.partners.partner_a.pinHash).toBe(hashPin('2468'));
+    expect(store.partners.partner_b.pinHash).toBe(hashPin('1234'));
+    store.partners.partner_a.catchphrase = 'mới';
+    await saveStore(store);
+    expect(tables.partners.find((p) => p.id === 'partner_a')).toMatchObject({ catchphrase: 'mới', pin_hash: null });
+    delete process.env.PARTNER_A_PIN;
+  });
+
+  it('falls back to the in-process store when Supabase is not configured', async () => {
+    const { loadStore, isPersistent } = await freshStoreModule({ SUPABASE_URL: undefined, NEXT_PUBLIC_SUPABASE_URL: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined });
+    expect(isPersistent()).toBe(false);
+    const store = await loadStore();
+    expect(store.dates.some((d) => d.title === 'Chủ Nhật tui iu #1')).toBe(true);
+  });
+});

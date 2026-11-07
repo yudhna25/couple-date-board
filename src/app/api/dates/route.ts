@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { CreateDateInput, DatePlan, PartnerId } from '@/types/domain';
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if (!viewerId) return unauthorized();
   // Server time only: a client-supplied clock would let anyone open a secret date early.
   const nowMs = Date.now();
-  const store = getMemoryStore();
+  const store = await loadStore();
 
   const sanitizedDates = store.dates.map((d) =>
     sanitizeDateForViewer(d, viewerId, nowMs)
@@ -37,9 +37,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   const dateId = `date-${Date.now()}`;
-  const creatorId = body.creatorId || viewerId;
+  const creatorId = viewerId;
   const nowIso = new Date().toISOString();
 
   const newDate: DatePlan = {
@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
   };
 
   store.dates.unshift(newDate);
+  await saveStore(store);
 
   const recipientId: PartnerId = creatorId === 'partner_a' ? 'partner_b' : 'partner_a';
   const recipientEmail = store.partners[recipientId].email;

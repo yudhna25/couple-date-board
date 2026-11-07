@@ -1,4 +1,4 @@
-import { DateEventLog, DatePlan, DateRating, ThemeConfig } from '@/types/domain';
+import type { DateEventLog, DatePlan, DateRating, ThemeConfig } from '@/types/domain';
 
 /**
  * Board content as the couple left it on 2026-11-07 (exported from the running app).

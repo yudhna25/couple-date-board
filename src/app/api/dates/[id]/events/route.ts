@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { getSessionViewer, unauthorized } from '@/lib/session';
 import { resolveDateState } from '@/lib/time';
 import { pickRandomEvent } from '@/lib/random-events';
@@ -15,7 +15,7 @@ export async function POST(
   const body = await req.json();
   const action = body.action as 'draw' | 'complete';
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   const date = store.dates.find((d) => d.id === id);
   if (!date) {
     return NextResponse.json({ error: 'Không tìm thấy lịch hẹn' }, { status: 404 });
@@ -51,6 +51,7 @@ export async function POST(
       completedAt: new Date().toISOString(),
     };
     store.eventLogs.push(newLog);
+    await saveStore(store);
     return NextResponse.json({ log: newLog }, { status: 201 });
   }
 

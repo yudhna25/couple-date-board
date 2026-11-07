@@ -5,13 +5,13 @@ import {
   verifyPartnerPin,
   verifySessionToken,
 } from '@/lib/auth';
-import { getMemoryStore } from '@/lib/supabase';
+import { loadStore, saveStore } from '@/lib/store';
 import { PartnerId } from '@/types/domain';
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const partnerId = verifySessionToken(token);
-  const store = getMemoryStore();
+  const store = await loadStore();
 
   const publicPartners = {
     partner_a: { ...store.partners.partner_a, pinHash: undefined },
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Người dùng không hợp lệ' }, { status: 400 });
   }
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   const profile = store.partners[partnerId];
   if (!profile.pinHash || !verifyPartnerPin(partnerId, pin, profile.pinHash)) {
     return NextResponse.json({ error: 'Mã PIN 4 số không chính xác' }, { status: 401 });
@@ -70,8 +70,9 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
   }
 
-  const store = getMemoryStore();
+  const store = await loadStore();
   store.partners[partnerId].catchphrase = catchphrase;
+  await saveStore(store);
   return NextResponse.json({
     profile: { ...store.partners[partnerId], pinHash: undefined },
   });
