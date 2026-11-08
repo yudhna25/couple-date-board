@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { pickRandomEvent, computeStageMidpointTriggerMs } from '@/lib/random-events';
+import { pickRandomEvent, computeStageMidpointTriggerMs, eventPoolFor } from '@/lib/random-events';
 import { buildNewDateEmailPayload } from '@/lib/notifications';
+import { EVENT_BANK } from '@/lib/event-bank';
 
 describe('In-Date Random Events & Notification Payloads', () => {
   const bank = [
@@ -39,5 +40,52 @@ describe('In-Date Random Events & Notification Payloads', () => {
     const publicMail = buildNewDateEmailPayload({ ...secretDate, visibility: 'public' }, 'b@couple.vn', 'https://couple.app');
     expect(publicMail.html).toContain('Đi Đà Lạt bí mật');
     expect(publicMail.html).toContain('Du lịch');
+  });
+});
+
+describe('Challenge deck', () => {
+  const levels = ['serious', 'relax', 'chill', 'cocktail', 'travel', 'spicy_30'] as const;
+
+  it('has unique ids and keeps every card id that older event logs point to', () => {
+    const ids = EVENT_BANK.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const prefix of ['ser', 'rel', 'chi', 'cok', 'trv', 'spi']) {
+      for (const n of ['01', '02', '03']) expect(ids).toContain(`ev-${prefix}-${n}`);
+    }
+    expect(EVENT_BANK.every((c) => c.promptText.trim().length > 10)).toBe(true);
+  });
+
+  it('gives every kind of date a big, mixed deck', () => {
+    for (const level of levels) {
+      const pool = eventPoolFor(EVENT_BANK, level);
+      expect(pool.length).toBeGreaterThanOrEqual(40);
+      for (const type of ['question', 'selfie', 'challenge'] as const) {
+        expect(pool.filter((c) => c.type === type).length).toBeGreaterThanOrEqual(8);
+      }
+      expect(pool.some((c) => c.level === 'all')).toBe(true);
+      expect(pool.some((c) => c.level !== level && c.level !== 'all')).toBe(false);
+    }
+  });
+
+  it('switches card type and never repeats the card on screen', () => {
+    const pool = eventPoolFor(EVENT_BANK, 'chill');
+    const card = pickRandomEvent(EVENT_BANK, 'chill', [], () => 0, { avoidType: 'question' });
+    expect(card.type).not.toBe('question');
+
+    const everything = pool.map((c) => c.id);
+    for (let i = 0; i < 20; i++) {
+      const again = pickRandomEvent(EVENT_BANK, 'chill', everything, Math.random, { avoidId: card.id });
+      expect(again.id).not.toBe(card.id);
+    }
+  });
+
+  it('draws through the whole deck without a repeat', () => {
+    const pool = eventPoolFor(EVENT_BANK, 'travel');
+    const seen: string[] = [];
+    for (let i = 0; i < pool.length; i++) {
+      const last = pool.find((c) => c.id === seen[seen.length - 1]);
+      seen.push(pickRandomEvent(EVENT_BANK, 'travel', seen, Math.random, { avoidType: last?.type }).id);
+    }
+    expect(new Set(seen).size).toBe(pool.length);
   });
 });

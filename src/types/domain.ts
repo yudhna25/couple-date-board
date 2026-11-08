@@ -144,11 +144,16 @@ export interface CreateDateInput {
   stages: CreateDateStageInput[];
 }
 
+/** Finer label for a card: "Chọn 1 trong 2", a mini game, a secret mission… */
+export type EventFlavor = 'pick' | 'who' | 'quick' | 'game' | 'secret';
+
 export interface RandomEventCard {
   id: string;
-  level: IntimacyLevel;
+  /** 'all' cards can turn up on any kind of date. */
+  level: IntimacyLevel | 'all';
   type: RandomEventType;
   promptText: string;
+  flavor?: EventFlavor;
 }
 
 export interface DateEventLog {

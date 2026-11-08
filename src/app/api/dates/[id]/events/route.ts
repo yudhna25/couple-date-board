@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { loadStore, saveStore } from '@/lib/store';
 import { getSessionViewer, unauthorized } from '@/lib/session';
 import { resolveDateState } from '@/lib/time';
-import { pickRandomEvent } from '@/lib/random-events';
-import { DateEventLog, IntimacyLevel } from '@/types/domain';
+import { eventPoolFor, pickRandomEvent } from '@/lib/random-events';
+import { DateEventLog, IntimacyLevel, RandomEventType } from '@/types/domain';
+
+const TYPES = new Set<unknown>(['selfie', 'question', 'challenge']);
 
 export async function POST(
   req: NextRequest,
@@ -31,12 +33,27 @@ export async function POST(
       );
     }
     const level: IntimacyLevel = date.vibe || 'serious';
-    const alreadyDrawnIds = store.eventLogs
-      .filter((l) => l.dateId === id)
-      .map((l) => l.eventId);
+    // Completed cards plus the ones skipped in this sitting, so "Đổi thẻ khác" keeps showing new cards.
+    const seenIds: string[] = Array.isArray(body.seenIds)
+      ? body.seenIds.filter((x: unknown): x is string => typeof x === 'string').slice(-500)
+      : [];
+    const alreadyDrawnIds = [
+      ...store.eventLogs.filter((l) => l.dateId === id).map((l) => l.eventId),
+      ...seenIds,
+    ];
+    const lastType = TYPES.has(body.lastType) ? (body.lastType as RandomEventType) : undefined;
 
-    const card = pickRandomEvent(store.eventBank, level, alreadyDrawnIds);
-    return NextResponse.json({ card });
+    const card = pickRandomEvent(store.eventBank, level, alreadyDrawnIds, Math.random, {
+      avoidType: lastType,
+      avoidId: typeof body.currentId === 'string' ? body.currentId : undefined,
+    });
+    const used = new Set([...alreadyDrawnIds, card.id]);
+    const pool = eventPoolFor(store.eventBank, level);
+    return NextResponse.json({
+      card,
+      remaining: pool.filter((c) => !used.has(c.id)).length,
+      total: pool.length,
+    });
   }
 
   if (action === 'complete') {

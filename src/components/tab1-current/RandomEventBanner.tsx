@@ -1,12 +1,49 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   DateEventLog,
   DatePlan,
+  EventFlavor,
   INTIMACY_LABELS,
   RandomEventCard,
 } from '@/types/domain';
+
+const FLAVOR_LABELS: Record<EventFlavor, string> = {
+  pick: 'Chọn 1 trong 2',
+  who: 'Ai dễ… hơn?',
+  quick: 'Hỏi nhanh đáp gọn',
+  game: 'Mini game',
+  secret: 'Nhiệm vụ bí mật',
+};
+
+function cardLabel(card: RandomEventCard): string {
+  if (card.flavor) return FLAVOR_LABELS[card.flavor];
+  if (card.type === 'selfie') return 'Thử thách selfie';
+  if (card.type === 'question') return 'Câu hỏi kết nối';
+  return 'Thử thách nhỏ';
+}
+
+/** Cards already shown on this device for this date, so a reload doesn't bring repeats back. */
+function seenKey(dateId: string) {
+  return `cdb-seen-cards:${dateId}`;
+}
+function readSeen(dateId: string): string[] {
+  try {
+    const raw = localStorage.getItem(seenKey(dateId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeSeen(dateId: string, ids: string[]) {
+  try {
+    localStorage.setItem(seenKey(dateId), JSON.stringify(ids.slice(-500)));
+  } catch {
+    /* private mode: repeats are fine */
+  }
+}
 
 interface RandomEventBannerProps {
   date: DatePlan;
@@ -23,6 +60,12 @@ export function RandomEventBanner({
   const [answerText, setAnswerText] = useState('');
   const [mediaDataUrl, setMediaDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [seenIds, setSeenIds] = useState<string[]>([]);
+  const [deck, setDeck] = useState<{ remaining: number; total: number } | null>(null);
+
+  useEffect(() => {
+    setSeenIds(readSeen(date.id));
+  }, [date.id]);
 
   async function handleDrawCard() {
     setLoading(true);
@@ -30,13 +73,24 @@ export function RandomEventBanner({
       const res = await fetch(`/api/dates/${date.id}/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'draw' }),
+        body: JSON.stringify({
+          action: 'draw',
+          seenIds,
+          lastType: activeCard?.type,
+          currentId: activeCard?.id,
+        }),
       });
       const data = await res.json();
       if (data.card) {
-        setActiveCard(data.card);
+        const card: RandomEventCard = data.card;
+        setActiveCard(card);
         setAnswerText('');
         setMediaDataUrl(null);
+        // Once the whole deck has been seen, start a fresh round instead of growing the list forever.
+        const next = data.remaining === 0 ? [card.id] : [...seenIds.filter((x) => x !== card.id), card.id];
+        setSeenIds(next);
+        writeSeen(date.id, next);
+        if (typeof data.total === 'number') setDeck({ remaining: data.remaining, total: data.total });
       }
     } finally {
       setLoading(false);
@@ -120,6 +174,13 @@ export function RandomEventBanner({
           <h3 className="display-title" style={{ fontSize: '1.45rem' }}>
             Rút một thẻ cho vui ({logsForDate.length} đã lưu)
           </h3>
+          {deck && (
+            <p className="deck-note">
+              {deck.remaining > 0
+                ? `Còn ${deck.remaining}/${deck.total} thẻ chưa rút`
+                : `Đã rút hết ${deck.total} thẻ, lượt sau bắt đầu vòng mới`}
+            </p>
+          )}
         </div>
 
         <button
@@ -128,7 +189,7 @@ export function RandomEventBanner({
           disabled={loading}
           className="tactile-btn"
         >
-          Rút thẻ
+          {activeCard ? 'Đổi thẻ khác' : 'Rút thẻ'}
         </button>
       </div>
 
@@ -143,11 +204,7 @@ export function RandomEventBanner({
           }}
         >
           <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--violet)', marginBottom: 4 }}>
-            {activeCard.type === 'selfie'
-              ? 'Thử thách selfie'
-              : activeCard.type === 'question'
-              ? 'Câu hỏi kết nối'
-              : 'Thử thách nhỏ'}
+            {cardLabel(activeCard)}
           </div>
           <p style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: 12 }}>
             “{activeCard.promptText}”
