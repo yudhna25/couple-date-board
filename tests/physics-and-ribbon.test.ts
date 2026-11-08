@@ -54,7 +54,7 @@ describe('Tactile Sign Physics & Low-End Device Guarantee', () => {
       isHeroVisible: true, isDocumentHidden: false, reducedMotion: true, lite: true, busy: false, deltaMs: 50
     }).shouldKeepRaf).toBe(false);
 
-    // Lite idle at 16ms (< 30ms) keeps RAF alive but skips drawing frame
+    // Lite idle at 16ms (under the ~20 fps idle rate) keeps RAF alive but skips drawing frame
     const throttled = evaluateLoopState({
       isHeroVisible: true, isDocumentHidden: false, reducedMotion: false, lite: true, busy: false, deltaMs: 16
     });

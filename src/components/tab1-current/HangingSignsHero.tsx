@@ -209,6 +209,11 @@ export function HangingSignsHero({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastScrollAt = -Infinity;
+    const onScroll = () => {
+      lastScrollAt = performance.now();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
 
     const isBusy = () =>
       springs.current.some(
@@ -230,6 +235,7 @@ export function HangingSignsHero({
         lite: perf.lite,
         busy: isBusy(),
         deltaMs,
+        scrolling: now - lastScrollAt < 180,
       });
       if (!decision.shouldKeepRaf) {
         rafId = 0;
@@ -288,6 +294,7 @@ export function HangingSignsHero({
       ro.disconnect();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('scroll', onScroll);
     };
     // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
   }, [heroDates.length, ribbonText]);

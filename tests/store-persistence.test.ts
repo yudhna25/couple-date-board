@@ -10,13 +10,22 @@ function builder(name: string) {
   let rows = () => tables[name] || [];
   const filters: Array<(r: Row) => boolean> = [];
   let limitN: number | null = null;
+  let columns: string[] | null = null;
   const result = () => {
     let out = rows().filter((r) => filters.every((f) => f(r)));
     if (limitN !== null) out = out.slice(0, limitN);
-    return { data: out.map((r) => ({ ...r })), error: null };
+    const pick = (r: Row) => (columns ? Object.fromEntries(columns.map((c) => [c, r[c] ?? null])) : { ...r });
+    return { data: out.map(pick), error: null };
   };
   const q: Record<string, unknown> = {
-    select: () => q,
+    select: (cols = '*') => {
+      columns = cols === '*' ? null : cols.split(',').map((c) => c.trim());
+      return q;
+    },
+    not: (col: string, op: string, val: unknown) => {
+      if (op === 'is' && val === null) filters.push((r) => r[col] !== null && r[col] !== undefined);
+      return q;
+    },
     order: (col: string) => {
       const base = rows;
       rows = () => [...base()].sort((a, b) => Number(a[col]) - Number(b[col]));
@@ -159,19 +168,51 @@ describe('Supabase-backed store', () => {
 
   it('round-trips a scrapbook page and profile fields', async () => {
     const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
-    const store = await loadStore();
+    const store = await loadStore({ scrapbook: true });
     store.scrapbook.d1 = { paper: 'kraft', items: [{ id: 'i1', kind: 'text', x: 50, y: 20, w: 60, rot: -3, z: 1, text: 'Ngày đầu' }] };
     store.partners.partner_b.nicknames = ['Bé Mây'];
     store.partners.partner_b.gender = 'female';
     await saveStore(store);
-    const again = await loadStore();
+    const again = await loadStore({ scrapbook: true });
     expect(again.scrapbook.d1.paper).toBe('kraft');
     expect(again.scrapbook.d1.items[0].text).toBe('Ngày đầu');
     expect(again.partners.partner_b.nicknames).toEqual(['Bé Mây']);
     expect(again.partners.partner_b.gender).toBe('female');
     again.scrapbook.d1.items = [];
     await saveStore(again);
-    expect((await loadStore()).scrapbook.d1.items).toEqual([]);
+    expect((await loadStore({ scrapbook: true })).scrapbook.d1.items).toEqual([]);
+  });
+
+  it('leaves scrapbook pages alone when a route did not load them', async () => {
+    tables.scrapbook_pages = [{ date_id: 'd1', data: { paper: 'grid', items: [] }, updated_at: '2026-11-08T00:00:00+00:00' }];
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const store = await loadStore();
+    expect(store.scrapbook).toEqual({});
+    store.dates[0].title = 'Đổi tên';
+    await saveStore(store);
+    expect(tables.scrapbook_pages).toHaveLength(1);
+    expect(tables.dates[0].title).toBe('Đổi tên');
+  });
+
+  it('loads challenge photos as links and never overwrites them', async () => {
+    const photo = 'data:image/webp;base64,AAAA';
+    tables.date_event_logs = [
+      { id: 'l1', date_id: 'd1', event_id: 'ev-1', type: 'selfie', prompt_text: 'Cười', media_url: photo, answer_text: null, completed_at: '2026-11-08T00:00:00+00:00' },
+      { id: 'l2', date_id: 'd1', event_id: 'ev-2', type: 'question', prompt_text: 'Hỏi', media_url: null, answer_text: 'Đáp', completed_at: '2026-11-08T00:00:00+00:00' },
+    ];
+    const { loadStore, saveStore, loadLogMedia } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const store = await loadStore();
+    expect(store.eventLogs.find((l) => l.id === 'l1')?.mediaUrl).toBe('/api/media/log/l1');
+    expect(store.eventLogs.find((l) => l.id === 'l2')?.mediaUrl).toBeUndefined();
+
+    // Editing a log that only has a link must keep the stored photo.
+    store.eventLogs[0] = { ...store.eventLogs[0], answerText: 'Đẹp' };
+    store.eventLogs.push({ id: 'l3', dateId: 'd1', eventId: 'ev-3', type: 'selfie', promptText: 'Mới', mediaUrl: photo, completedAt: '2026-11-08T01:00:00.000Z' });
+    await saveStore(store);
+    expect(tables.date_event_logs.find((r) => r.id === 'l1')).toMatchObject({ media_url: photo, answer_text: 'Đẹp' });
+    expect(tables.date_event_logs.find((r) => r.id === 'l3')).toMatchObject({ media_url: photo });
+    expect(await loadLogMedia('l1')).toEqual({ dateId: 'd1', media: photo });
+    expect(await loadLogMedia('l2')).toBeNull();
   });
 
   it('keeps a deleted date restorable for 5 minutes, then removes it for good', async () => {

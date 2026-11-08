@@ -8,6 +8,7 @@ import {
   INTIMACY_LABELS,
   RandomEventCard,
 } from '@/types/domain';
+import { fileToDataUrl } from '@/lib/image';
 
 const FLAVOR_LABELS: Record<EventFlavor, string> = {
   pick: 'Chọn 1 trong 2',
@@ -97,16 +98,15 @@ export function RandomEventBanner({
     }
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setMediaDataUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      // A phone photo is several MB; shrink it first so saving and reloading stay quick.
+      setMediaDataUrl(await fileToDataUrl(file, { maxSide: 1280, quality: 0.8 }));
+    } catch {
+      setMediaDataUrl(null);
+    }
   }
 
   async function handleCompleteChallenge() {

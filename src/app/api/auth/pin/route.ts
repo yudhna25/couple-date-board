@@ -5,26 +5,28 @@ import {
   verifyPartnerPin,
   verifySessionToken,
 } from '@/lib/auth';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadPartners, loadStore, saveStore } from '@/lib/store';
+import { getMemoryStore } from '@/lib/supabase';
 import { PartnerId } from '@/types/domain';
 import { privatePartner, publicPartner } from '@/lib/profile';
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const partnerId = verifySessionToken(token);
-  const store = await loadStore();
+  // The gate only needs the two profiles: one small query instead of the whole board.
+  const partners = await loadPartners();
 
   // Before a PIN, only what the gate needs (name, gender, avatar); the rest after sign-in.
   const view = partnerId ? privatePartner : publicPartner;
   const publicPartners = {
-    partner_a: view(store.partners.partner_a),
-    partner_b: view(store.partners.partner_b),
+    partner_a: view(partners.partner_a),
+    partner_b: view(partners.partner_b),
   };
 
   return NextResponse.json({
     authenticatedPartnerId: partnerId,
     partners: publicPartners,
-    relationshipStartIso: store.relationshipStartIso,
+    relationshipStartIso: getMemoryStore().relationshipStartIso,
   });
 }
 
@@ -37,8 +39,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Người dùng không hợp lệ' }, { status: 400 });
   }
 
-  const store = await loadStore();
-  const profile = store.partners[partnerId];
+  const profile = (await loadPartners())[partnerId];
   if (!profile.pinHash || !verifyPartnerPin(partnerId, pin, profile.pinHash)) {
     return NextResponse.json({ error: 'Mã PIN 4 số không chính xác' }, { status: 401 });
   }

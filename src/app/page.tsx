@@ -97,77 +97,68 @@ export default function CoupleDateBoardApp() {
     }
   }, []);
 
-  const fetchBoardData = useCallback(
-    async (activePartner: PartnerId) => {
-      const [authRes, datesRes, themeRes] = await Promise.all([
-        fetch('/api/auth/pin'),
-        fetch('/api/dates'),
-        fetch('/api/theme'),
-      ]);
+  /** Puts one /api/dates response on screen. Returns false when the session has expired. */
+  const applyBoard = useCallback(
+    (dData: Record<string, unknown>) => {
+      if (dData.partners) setPartners(dData.partners as Record<PartnerId, PartnerProfile>);
+      if (typeof dData.relationshipStartIso === 'string') setRelationshipStartIso(dData.relationshipStartIso);
+      setDates((dData.dates as DatePlan[]) || []);
+      setEventLogs((dData.eventLogs as DateEventLog[]) || []);
+      setRatings((dData.ratings as DateRating[]) || []);
+      setScrapbook((dData.scrapbook as Record<string, ScrapPage>) || {});
+      setTrash({ items: (dData.trash as TrashedDate[]) || [], receivedAt: Date.now() });
 
-      if (authRes.ok) {
-        const authData = await authRes.json();
-        if (authData.partners) setPartners(authData.partners);
-        if (authData.relationshipStartIso) {
-          setRelationshipStartIso(authData.relationshipStartIso);
-        }
+      let next = dData.theme as ThemeConfig | undefined;
+      try {
+        const localThemeRaw = localStorage.getItem('cdb-local-theme');
+        if (localThemeRaw) next = JSON.parse(localThemeRaw) as ThemeConfig;
+      } catch {
+        // ignore an invalid or unreadable local theme
       }
-
-      if (datesRes.status === 401) {
-        setAuthState('guest');
-        return;
-      }
-
-      if (datesRes.ok) {
-        const dData = await datesRes.json();
-        setDates(dData.dates || []);
-        setEventLogs(dData.eventLogs || []);
-        setRatings(dData.ratings || []);
-        setScrapbook(dData.scrapbook || {});
-        setTrash({ items: dData.trash || [], receivedAt: Date.now() });
-      }
-
-      if (themeRes.ok) {
-        const tData = await themeRes.json();
-        const localThemeRaw =
-          typeof window !== 'undefined' ? localStorage.getItem('cdb-local-theme') : null;
-        if (localThemeRaw) {
-          try {
-            const parsed = JSON.parse(localThemeRaw) as ThemeConfig;
-            setTheme(parsed);
-            applyThemeToDom(parsed);
-            return;
-          } catch {
-            // ignore invalid local theme
-          }
-        }
-        if (tData.theme) {
-          setTheme(tData.theme);
-          applyThemeToDom(tData.theme);
-        }
+      if (next) {
+        setTheme(next);
+        applyThemeToDom(next);
       }
     },
     [applyThemeToDom]
   );
 
-  // Only the signed session cookie decides who is viewing; nothing about the board loads before that.
+  // The whole board (profiles, dates, logs, theme) arrives in one request.
+  const fetchBoardData = useCallback(
+    async (_activePartner?: PartnerId) => {
+      const datesRes = await fetch('/api/dates');
+      if (datesRes.status === 401) {
+        setAuthState('guest');
+        return;
+      }
+      if (datesRes.ok) applyBoard(await datesRes.json());
+    },
+    [applyBoard]
+  );
+
+  // Signed in already? Then one request loads everything; only a guest needs the PIN gate's profiles.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/auth/pin');
-        const data = await res.json();
+        const res = await fetch('/api/dates');
         if (cancelled) return;
-        if (data.partners) setPartners(data.partners);
-        if (data.relationshipStartIso) setRelationshipStartIso(data.relationshipStartIso);
-        const pid = data.authenticatedPartnerId as PartnerId | null;
-        if (pid === 'partner_a' || pid === 'partner_b') {
-          setViewerId(pid);
-          setAuthState('authed');
-          fetchBoardData(pid);
-        } else {
-          setAuthState('guest');
+        if (res.ok) {
+          const data = await res.json();
+          if (cancelled) return;
+          const pid = data.viewerId as PartnerId;
+          if (pid === 'partner_a' || pid === 'partner_b') {
+            setViewerId(pid);
+            applyBoard(data);
+            setAuthState('authed');
+            return;
+          }
         }
+        const gate = await fetch('/api/auth/pin').then((r) => r.json());
+        if (cancelled) return;
+        if (gate.partners) setPartners(gate.partners);
+        if (gate.relationshipStartIso) setRelationshipStartIso(gate.relationshipStartIso);
+        setAuthState('guest');
       } catch {
         if (!cancelled) setAuthState('guest');
       }
@@ -175,15 +166,31 @@ export default function CoupleDateBoardApp() {
     return () => {
       cancelled = true;
     };
-  }, [fetchBoardData]);
+  }, [applyBoard]);
 
-  // Live 1-second GMT+7 ticker for real-time countdown & automatic Secret unlock
+  // Clock for countdowns and secret unlocks. Every tick re-renders the board, so it only runs
+  // second-by-second where a seconds countdown is on screen (tab 1), every 30 s elsewhere, and not at
+  // all while the app is in the background.
   useEffect(() => {
-    const id = setInterval(() => {
+    const everyMs = activeTab === 'tab1' ? 1000 : 30_000;
+    let id: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (id !== undefined || document.hidden) return;
       setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(id);
-  }, []);
+      id = setInterval(() => setNowMs(Date.now()), everyMs);
+    };
+    const stop = () => {
+      if (id !== undefined) clearInterval(id);
+      id = undefined;
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeTab]);
 
   // Secret dates arrive redacted. Refetch right as the next one unlocks so the reveal shows real content.
   const nextRevealMs = dates
@@ -259,14 +266,44 @@ export default function CoupleDateBoardApp() {
   }
 
   async function handleToggleTodo(dateId: string, stageId: string, todoId: string) {
-    const res = await fetch(`/api/dates/${dateId}/stages/${stageId}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ todoId }),
-    });
-    if (res.ok) {
+    // Tick it on screen right away; the server's answer then replaces just this date.
+    const flip = (list: DatePlan[]) =>
+      list.map((d) =>
+        d.id !== dateId
+          ? d
+          : {
+              ...d,
+              stages: d.stages.map((st) =>
+                st.id !== stageId
+                  ? st
+                  : {
+                      ...st,
+                      todos: st.todos.map((t) =>
+                        t.id !== todoId
+                          ? t
+                          : viewerId === 'partner_a'
+                          ? { ...t, doneByA: !t.doneByA }
+                          : { ...t, doneByB: !t.doneByB }
+                      ),
+                    }
+              ),
+            }
+      );
+    setDates(flip);
+    try {
+      const res = await fetch(`/api/dates/${dateId}/stages/${stageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ todoId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.date) {
+        setDates((list) => list.map((d) => (d.id === dateId ? data.date : d)));
+      } else {
+        throw new Error(data.error);
+      }
+    } catch {
+      showToast('Chưa lưu được dấu tick. Thử lại nhé.');
       await fetchBoardData(viewerId);
     }
   }

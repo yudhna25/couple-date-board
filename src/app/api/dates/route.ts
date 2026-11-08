@@ -4,6 +4,9 @@ import { loadStore, saveStore } from '@/lib/store';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { purgeExpiredTrash, trashForViewer } from '@/lib/trash';
+import { privatePartner } from '@/lib/profile';
+import { pageWithPhotoLinks } from '@/lib/media';
+import { isDataImage, logMediaPath } from '@/lib/store';
 import { CreateDateInput, DatePlan, PartnerId } from '@/types/domain';
 
 export async function GET(req: NextRequest) {
@@ -11,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (!viewerId) return unauthorized();
   // Server time only: a client-supplied clock would let anyone open a secret date early.
   const nowMs = Date.now();
-  const store = await loadStore();
+  const store = await loadStore({ scrapbook: true });
   // Expired undo windows are cleaned up lazily, on the next read.
   if (purgeExpiredTrash(store, nowMs).length) await saveStore(store);
 
@@ -21,15 +24,25 @@ export async function GET(req: NextRequest) {
 
   // Scrapbook pages only for dates this viewer can already see.
   const visible = new Set(sanitizedDates.filter((d) => !d.isLockedSecret).map((d) => d.id));
-  const scrapbook = Object.fromEntries(Object.entries(store.scrapbook || {}).filter(([id]) => visible.has(id)));
+  const scrapbook = Object.fromEntries(
+    Object.entries(store.scrapbook || {})
+      .filter(([id]) => visible.has(id))
+      .map(([id, page]) => [id, pageWithPhotoLinks(id, page)])
+  );
 
   // Logs and ratings of a date in the trash stay stored (so undo restores them) but are not shown.
   const live = new Set(store.dates.map((d) => d.id));
 
+  // Everything the board needs in one response, so a refresh is a single round trip.
   return NextResponse.json({
     viewerId,
+    partners: { partner_a: privatePartner(store.partners.partner_a), partner_b: privatePartner(store.partners.partner_b) },
+    relationshipStartIso: store.relationshipStartIso,
+    theme: store.theme,
     dates: sanitizedDates,
-    eventLogs: store.eventLogs.filter((l) => live.has(l.dateId)),
+    eventLogs: store.eventLogs
+      .filter((l) => live.has(l.dateId))
+      .map((l) => (isDataImage(l.mediaUrl) ? { ...l, mediaUrl: logMediaPath(l.id) } : l)),
     ratings: store.ratings.filter((r) => live.has(r.dateId)),
     scrapbook,
     trash: trashForViewer(store, viewerId, nowMs),

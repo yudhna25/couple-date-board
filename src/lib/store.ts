@@ -40,6 +40,12 @@ export function isPersistent(): boolean {
 }
 
 const snapshots = new WeakMap<MemoryStore, string>();
+/** Stores whose scrapbook pages were loaded; only those may write scrapbook changes back. */
+const withPages = new WeakSet<MemoryStore>();
+
+/** Photos are served from these URLs instead of riding along inside every JSON response. */
+export const logMediaPath = (logId: string) => `/api/media/log/${encodeURIComponent(logId)}`;
+export const isDataImage = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
 
 function pinHashFor(id: PartnerId, stored: string | null | undefined): string {
   const fromEnv = id === 'partner_a' ? process.env.PARTNER_A_PIN : process.env.PARTNER_B_PIN;
@@ -183,7 +189,8 @@ function logToRow(l: DateEventLog): Row {
     event_id: l.eventId,
     type: l.type,
     prompt_text: l.promptText,
-    media_url: l.mediaUrl ?? null,
+    // Photos are loaded as a link (see loadStore); only a freshly uploaded photo is written.
+    ...(isDataImage(l.mediaUrl) ? { media_url: l.mediaUrl } : {}),
     answer_text: l.answerText ?? null,
     completed_at: l.completedAt,
   };
@@ -244,20 +251,47 @@ function themeToRow(t: ThemeConfig): Row {
 
 /* ---------- load / save ---------- */
 
-export async function loadStore(): Promise<MemoryStore> {
+const LOG_COLUMNS = 'id,date_id,event_id,type,prompt_text,answer_text,completed_at';
+const NO_ROWS = Promise.resolve({ data: [] as Row[], error: null });
+
+/**
+ * Only the two profiles: what the PIN gate needs. One small query instead of the whole board.
+ */
+export async function loadPartners(): Promise<MemoryStore['partners']> {
+  const sb = db();
+  const base = getMemoryStore();
+  if (!sb) return base.partners;
+  const rows = check<Row[]>(await sb.from('partners').select('*'), 'load partners');
+  const map = { ...base.partners };
+  for (const r of rows) map[r.id as PartnerId] = partnerFromRow(r);
+  return map;
+}
+
+export interface LoadOptions {
+  /**
+   * Scrapbook pages carry their photos inline and are the heaviest rows; only the board view and the
+   * scrapbook routes ask for them. Without them, the store simply leaves scrapbook pages alone on save.
+   */
+  scrapbook?: boolean;
+}
+
+export async function loadStore(opts: LoadOptions = {}): Promise<MemoryStore> {
   const sb = db();
   if (!sb) return getMemoryStore();
 
   const base = getMemoryStore(); // event bank and relationship start still come from code
-  const [partners, dates, stages, logs, ratings, theme, pages] = await Promise.all([
+  // Event photos stay in the database: each log only learns *whether* it has one.
+  const [partners, dates, stages, logs, logsWithMedia, ratings, theme, pages] = await Promise.all([
     sb.from('partners').select('*'),
     sb.from('dates').select('*'),
     sb.from('date_stages').select('*').order('sort_order', { ascending: true }),
-    sb.from('date_event_logs').select('*'),
+    sb.from('date_event_logs').select(LOG_COLUMNS),
+    sb.from('date_event_logs').select('id').not('media_url', 'is', null),
     sb.from('date_ratings').select('*'),
     sb.from('theme_settings').select('*').eq('id', 'global').limit(1),
-    sb.from('scrapbook_pages').select('*'),
+    opts.scrapbook ? sb.from('scrapbook_pages').select('*') : NO_ROWS,
   ]);
+  const hasMedia = new Set(check<Row[]>(logsWithMedia, 'load event photos').map((r) => String(r.id)));
 
   const scrapbook: MemoryStore['scrapbook'] = {};
   // Until the scrapbook migration has run, the table is missing: show default pages instead of failing.
@@ -298,13 +332,40 @@ export async function loadStore(): Promise<MemoryStore> {
     partners: partnerMap,
     dates: allRows.filter((d) => !d.deletedAt),
     trash: allRows.filter((d) => d.deletedAt),
-    eventLogs: check<Row[]>(logs, 'load event logs').map(logFromRow),
+    eventLogs: check<Row[]>(logs, 'load event logs').map((r) => {
+      const log = logFromRow(r);
+      return hasMedia.has(log.id) ? { ...log, mediaUrl: logMediaPath(log.id) } : log;
+    }),
     ratings: check<Row[]>(ratings, 'load ratings').map(ratingFromRow),
     theme: themeFromRow(check<Row[]>(theme, 'load theme')[0]),
     scrapbook,
   };
   snapshots.set(store, JSON.stringify(store));
+  if (opts.scrapbook) withPages.add(store);
   return store;
+}
+
+/** One event photo, as stored (a data URL), or null. */
+export async function loadLogMedia(logId: string): Promise<{ dateId: string; media: string } | null> {
+  const sb = db();
+  if (!sb) {
+    const log = getMemoryStore().eventLogs.find((l) => l.id === logId);
+    return log && isDataImage(log.mediaUrl) ? { dateId: log.dateId, media: log.mediaUrl } : null;
+  }
+  const res = await sb.from('date_event_logs').select('date_id,media_url').eq('id', logId).limit(1);
+  const row = check<Row[]>(res, 'load event photo')[0];
+  return row && isDataImage(row.media_url) ? { dateId: String(row.date_id), media: row.media_url } : null;
+}
+
+/** One scrapbook page with its photos, or null. */
+export async function loadScrapPage(dateId: string): Promise<ScrapPage | null> {
+  const sb = db();
+  if (!sb) return getMemoryStore().scrapbook[dateId] || null;
+  const res = await sb.from('scrapbook_pages').select('data,updated_at').eq('date_id', dateId).limit(1);
+  const row = check<Row[]>(res, 'load scrapbook page')[0];
+  if (!row) return null;
+  const data = (row.data || {}) as ScrapPage;
+  return { paper: data.paper || 'cream', items: Array.isArray(data.items) ? data.items : [], updatedAt: toIso(row.updated_at) };
 }
 
 function diffById<T extends { id: string }>(before: T[], after: T[]) {
@@ -361,7 +422,7 @@ export async function saveStore(store: MemoryStore): Promise<void> {
   if (ratings.changed.length) check(await sb.from('date_ratings').upsert(ratings.changed.map(ratingToRow)), 'save ratings');
   if (ratings.removed.length) check(await sb.from('date_ratings').delete().in('id', ratings.removed), 'remove ratings');
 
-  const pageIds = new Set([...Object.keys(before.scrapbook || {}), ...Object.keys(store.scrapbook || {})]);
+  const pageIds = new Set(!withPages.has(store) ? [] : [...Object.keys(before.scrapbook || {}), ...Object.keys(store.scrapbook || {})]);
   const changedPages: Row[] = [];
   const removedPages: string[] = [];
   for (const id of pageIds) {

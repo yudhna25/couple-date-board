@@ -6,6 +6,13 @@ import { eventPoolFor, pickRandomEvent } from '@/lib/random-events';
 import { DateEventLog, IntimacyLevel, RandomEventType } from '@/types/domain';
 
 const TYPES = new Set<unknown>(['selfie', 'question', 'challenge']);
+const MAX_PHOTO_CHARS = 1_500_000;
+
+/** Only small image data URLs are kept; the app shrinks photos before upload. */
+function validPhoto(v: unknown): string | undefined {
+  if (typeof v !== 'string' || !/^data:image\/(webp|jpeg|png);base64,/.test(v)) return undefined;
+  return v.length <= MAX_PHOTO_CHARS ? v : undefined;
+}
 
 export async function POST(
   req: NextRequest,
@@ -63,7 +70,7 @@ export async function POST(
       eventId: String(body.eventId || 'custom'),
       type: body.type || 'challenge',
       promptText: String(body.promptText || ''),
-      mediaUrl: body.mediaUrl ? String(body.mediaUrl) : undefined,
+      mediaUrl: validPhoto(body.mediaUrl),
       answerText: body.answerText ? String(body.answerText) : undefined,
       completedAt: new Date().toISOString(),
     };

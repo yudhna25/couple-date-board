@@ -100,6 +100,8 @@ export function computePerfProfile(opts: {
   };
 }
 
+export const LITE_IDLE_FRAME_MS = 48;
+
 export function evaluateLoopState(opts: {
   isHeroVisible: boolean;
   isDocumentHidden: boolean;
@@ -107,6 +109,8 @@ export function evaluateLoopState(opts: {
   lite: boolean;
   busy: boolean;
   deltaMs: number;
+  /** The page is being scrolled: idle decoration waits so scrolling gets the whole frame. */
+  scrolling?: boolean;
 }): { shouldKeepRaf: boolean; shouldDrawFrame: boolean } {
   if (!opts.isHeroVisible || opts.isDocumentHidden) {
     return { shouldKeepRaf: false, shouldDrawFrame: false };
@@ -116,7 +120,12 @@ export function evaluateLoopState(opts: {
     return { shouldKeepRaf: false, shouldDrawFrame: false };
   }
 
-  if (opts.lite && !opts.busy && opts.deltaMs < 30) {
+  if (!opts.busy && opts.scrolling) {
+    return { shouldKeepRaf: true, shouldDrawFrame: false };
+  }
+
+  // Phones: the idle ribbon wave and drifting characters run at ~20 fps; touches still get full rate.
+  if (opts.lite && !opts.busy && opts.deltaMs < LITE_IDLE_FRAME_MS) {
     return { shouldKeepRaf: true, shouldDrawFrame: false };
   }
 
