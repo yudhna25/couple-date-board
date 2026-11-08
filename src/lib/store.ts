@@ -133,6 +133,7 @@ function dateFromRow(r: Row, stages: DateStage[]): DatePlan {
     status: r.status as DatePlan['status'],
     createdAt: toIso(r.created_at),
     stages,
+    ...(r.deleted_at ? { deletedAt: toIso(r.deleted_at), deletedBy: (r.deleted_by as PartnerId | null) ?? null } : {}),
   };
 }
 
@@ -146,9 +147,21 @@ function dateToRow(d: DatePlan): Row {
     vibe: d.vibe,
     status: d.status,
     created_at: d.createdAt,
+    deleted_at: d.deletedAt ?? null,
+    deleted_by: d.deletedBy ?? null,
     updated_at: new Date().toISOString(),
   };
 }
+
+/** Live dates and the undo-window trash as one list, so a delete or restore is just a row update. */
+function allDates(s: Pick<MemoryStore, 'dates' | 'trash'>): DatePlan[] {
+  return [
+    ...s.dates.map((d) => ({ ...d, deletedAt: null, deletedBy: null })),
+    ...(s.trash || []),
+  ];
+}
+
+const missingTrashColumns = (msg: string) => /deleted_(at|by)/i.test(msg);
 
 function logFromRow(r: Row): DateEventLog {
   return {
@@ -275,13 +288,16 @@ export async function loadStore(): Promise<MemoryStore> {
     partnerMap[p.id] = p;
   }
 
+  const allRows = check<Row[]>(dates, 'load dates')
+    .map((r) => dateFromRow(r, byDate.get(String(r.id)) || []))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
   const store: MemoryStore = {
     relationshipStartIso: base.relationshipStartIso,
     eventBank: base.eventBank,
     partners: partnerMap,
-    dates: check<Row[]>(dates, 'load dates')
-      .map((r) => dateFromRow(r, byDate.get(String(r.id)) || []))
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    dates: allRows.filter((d) => !d.deletedAt),
+    trash: allRows.filter((d) => d.deletedAt),
     eventLogs: check<Row[]>(logs, 'load event logs').map(logFromRow),
     ratings: check<Row[]>(ratings, 'load ratings').map(ratingFromRow),
     theme: themeFromRow(check<Row[]>(theme, 'load theme')[0]),
@@ -318,11 +334,18 @@ export async function saveStore(store: MemoryStore): Promise<void> {
   }
 
   // Dates first (parents), then their stages, logs and ratings.
-  const dates = diffById(before.dates, store.dates);
+  const prevAll = allDates(before);
+  const dates = diffById(prevAll, allDates(store));
   if (dates.changed.length) {
-    check(await sb.from('dates').upsert(dates.changed.map(dateToRow)), 'save dates');
+    const res = await sb.from('dates').upsert(dates.changed.map(dateToRow));
+    if (res.error && missingTrashColumns(res.error.message)) {
+      // The undo migration has not run yet: save without the trash columns and delete trashed dates for good.
+      const rows = dates.changed.map(dateToRow).map(({ deleted_at, deleted_by, ...rest }) => rest);
+      check(await sb.from('dates').upsert(rows), 'save dates');
+      for (const d of dates.changed) if (d.deletedAt) dates.removed.push(d.id);
+    } else check(res, 'save dates');
     for (const d of dates.changed) {
-      const prevDate = before.dates.find((x) => x.id === d.id);
+      const prevDate = prevAll.find((x) => x.id === d.id);
       const keepIds = new Set(d.stages.map((s) => s.id));
       const gone = (prevDate?.stages || []).map((s) => s.id).filter((id) => !keepIds.has(id));
       if (gone.length) check(await sb.from('date_stages').delete().in('id', gone), 'remove stages');

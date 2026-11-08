@@ -170,7 +170,7 @@ export function CreatedDatesQueue({
                 <strong>{confirmTarget.title}</strong> cùng {confirmTarget.stages.length} chặng và danh sách việc cần
                 làm sẽ bị xóa khỏi bảng của cả hai bạn.
               </p>
-              <p className="confirm-warn">Không thể hoàn tác.</p>
+              <p className="confirm-note">Lỡ tay thì vẫn có 5 phút để bấm Hoàn tác.</p>
             </>
           }
           confirmLabel="Xóa lịch hẹn"

@@ -146,6 +146,13 @@ CREATE TABLE IF NOT EXISTS scrapbook_pages (
 ALTER TABLE scrapbook_pages ENABLE ROW LEVEL SECURITY;
 
 
+-- ===== 20261108200000_undo_delete.sql =====
+-- Undo delete: a deleted date stays restorable for 5 minutes before it is removed for good.
+ALTER TABLE dates ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE dates ADD COLUMN IF NOT EXISTS deleted_by text CHECK (deleted_by IN ('partner_a', 'partner_b'));
+CREATE INDEX IF NOT EXISTS dates_deleted_at_idx ON dates (deleted_at) WHERE deleted_at IS NOT NULL;
+
+
 -- ===== Board content (generated from src/lib/seed-data.ts) =====
 INSERT INTO partners (id, display_name, email, avatar_url, catchphrase, gender) VALUES
   ('partner_a', 'Anh', 'anh@couple.vn', '', 'Hôm nay muốn đi đâu nào em ơi? ✨', 'male'),

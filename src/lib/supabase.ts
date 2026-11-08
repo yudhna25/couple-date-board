@@ -35,6 +35,8 @@ export interface MemoryStore {
   relationshipStartIso: string;
   /** Scrapbook page layouts keyed by date id. */
   scrapbook: Record<string, ScrapPage>;
+  /** Deleted dates still inside the undo window (with deletedAt set). */
+  trash: DatePlan[];
 }
 
 const DEFAULT_EVENT_BANK: RandomEventCard[] = [
@@ -93,6 +95,7 @@ export function getMemoryStore(): MemoryStore {
       ratings: structuredClone(SEED_RATINGS),
       theme: { ...SEED_THEME },
       scrapbook: {},
+      trash: [],
     };
   }
   return globalForStore.__cdbMemoryStore;

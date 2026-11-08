@@ -3,6 +3,7 @@ import { getSessionViewer, unauthorized } from '@/lib/session';
 import { loadStore, saveStore } from '@/lib/store';
 import { canMutateDate, sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
+import { moveToTrash, purgeExpiredTrash, trashForViewer } from '@/lib/trash';
 import { CreateDateInput, PartnerId } from '@/types/domain';
 
 export async function GET(
@@ -119,7 +120,10 @@ export async function DELETE(
     );
   }
 
-  store.dates.splice(idx, 1);
+  // Soft delete: the date waits in the trash for UNDO_WINDOW_MS so either partner can bring it back.
+  const nowMs = Date.now();
+  purgeExpiredTrash(store, nowMs);
+  moveToTrash(store, id, actorId, nowMs);
   await saveStore(store);
-  return NextResponse.json({ deletedId: id });
+  return NextResponse.json({ deletedId: id, trash: trashForViewer(store, actorId, nowMs) });
 }

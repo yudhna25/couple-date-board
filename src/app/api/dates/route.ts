@@ -3,6 +3,7 @@ import { getSessionViewer, unauthorized } from '@/lib/session';
 import { loadStore, saveStore } from '@/lib/store';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
+import { purgeExpiredTrash, trashForViewer } from '@/lib/trash';
 import { CreateDateInput, DatePlan, PartnerId } from '@/types/domain';
 
 export async function GET(req: NextRequest) {
@@ -11,6 +12,8 @@ export async function GET(req: NextRequest) {
   // Server time only: a client-supplied clock would let anyone open a secret date early.
   const nowMs = Date.now();
   const store = await loadStore();
+  // Expired undo windows are cleaned up lazily, on the next read.
+  if (purgeExpiredTrash(store, nowMs).length) await saveStore(store);
 
   const sanitizedDates = store.dates.map((d) =>
     sanitizeDateForViewer(d, viewerId, nowMs)
@@ -20,12 +23,16 @@ export async function GET(req: NextRequest) {
   const visible = new Set(sanitizedDates.filter((d) => !d.isLockedSecret).map((d) => d.id));
   const scrapbook = Object.fromEntries(Object.entries(store.scrapbook || {}).filter(([id]) => visible.has(id)));
 
+  // Logs and ratings of a date in the trash stay stored (so undo restores them) but are not shown.
+  const live = new Set(store.dates.map((d) => d.id));
+
   return NextResponse.json({
     viewerId,
     dates: sanitizedDates,
-    eventLogs: store.eventLogs,
-    ratings: store.ratings,
+    eventLogs: store.eventLogs.filter((l) => live.has(l.dateId)),
+    ratings: store.ratings.filter((r) => live.has(r.dateId)),
     scrapbook,
+    trash: trashForViewer(store, viewerId, nowMs),
   });
 }
 

@@ -108,6 +108,19 @@ export interface DatePlan {
   stages: DateStage[];
   isLockedSecret?: boolean;
   firstStageStartAt?: string;
+  /** Set while the date sits in the 5-minute undo window after being deleted. */
+  deletedAt?: string | null;
+  deletedBy?: PartnerId | null;
+}
+
+/** A recently deleted date as the board shows it: enough to offer "Hoàn tác" with a countdown. */
+export interface TrashedDate {
+  id: string;
+  title: string;
+  deletedAt: string;
+  deletedBy: PartnerId | null;
+  /** Milliseconds left in the undo window, measured on the server so client clocks do not matter. */
+  remainingMs: number;
 }
 
 export interface CreateDateStageInput {

@@ -12,6 +12,7 @@ import { RandomEventBanner } from '@/components/tab1-current/RandomEventBanner';
 import { CreatedDatesQueue } from '@/components/tab2-history/CreatedDatesQueue';
 import { ScrapbookView } from '@/components/tab3-memories/ScrapbookView';
 import { PostDateRatingSheet } from '@/components/tab3-memories/PostDateRatingSheet';
+import { UndoDeleteBar } from '@/components/UndoDeleteBar';
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { resolveThemeVariables } from '@/lib/theme';
@@ -28,6 +29,7 @@ import {
   PartnerProfile,
   ScrapPage,
   ThemeConfig,
+  TrashedDate,
 } from '@/types/domain';
 
 export default function CoupleDateBoardApp() {
@@ -72,6 +74,7 @@ export default function CoupleDateBoardApp() {
   const [eventLogs, setEventLogs] = useState<DateEventLog[]>([]);
   const [ratings, setRatings] = useState<DateRating[]>([]);
   const [scrapbook, setScrapbook] = useState<Record<string, ScrapPage>>({});
+  const [trash, setTrash] = useState<{ items: TrashedDate[]; receivedAt: number }>({ items: [], receivedAt: 0 });
   const [theme, setTheme] = useState<ThemeConfig>(SEED_THEME);
 
   const [selectedHeroDateId, setSelectedHeroDateId] = useState<string>('');
@@ -121,6 +124,7 @@ export default function CoupleDateBoardApp() {
         setEventLogs(dData.eventLogs || []);
         setRatings(dData.ratings || []);
         setScrapbook(dData.scrapbook || {});
+        setTrash({ items: dData.trash || [], receivedAt: Date.now() });
       }
 
       if (themeRes.ok) {
@@ -233,11 +237,24 @@ export default function CoupleDateBoardApp() {
       method: 'DELETE',
     });
     if (res.ok) {
+      // No toast: the undo bar takes over and counts down the 5 minutes.
       await fetchBoardData(viewerId);
-      showToast('Đã xóa lịch hẹn khỏi hàng chờ.');
     } else {
       const err = await res.json();
       showToast(err.error || 'Chưa xóa được lịch hẹn. Thử lại nhé.');
+    }
+  }
+
+  async function handleUndoDelete(dateId: string) {
+    const title = trash.items.find((t) => t.id === dateId)?.title;
+    const res = await fetch(`/api/dates/${dateId}/restore`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    await fetchBoardData(viewerId);
+    if (res.ok) {
+      showToast(title ? `Đã lấy lại “${title}”.` : 'Đã lấy lại lịch hẹn.');
+      burstHearts(window.innerWidth / 2, window.innerHeight - 140, 12);
+    } else {
+      showToast(data.error || 'Chưa lấy lại được lịch hẹn. Thử lại nhé.');
     }
   }
 
@@ -317,6 +334,16 @@ export default function CoupleDateBoardApp() {
           setShowCreateModal(true);
         }}
       />
+
+      {authState === 'authed' && (
+        <UndoDeleteBar
+          items={trash.items}
+          receivedAt={trash.receivedAt}
+          viewerId={viewerId}
+          partners={partners}
+          onUndo={handleUndoDelete}
+        />
+      )}
 
       {toastMessage && (
         <div role="status" aria-live="polite" className="app-toast">

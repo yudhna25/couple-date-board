@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = {};
+// Simulates a database where the undo migration (deleted_at / deleted_by) has not run yet.
+let rejectTrashColumns = false;
 
 // Minimal stand-in for the supabase-js query builder: just the calls store.ts makes.
 function builder(name: string) {
@@ -32,6 +34,9 @@ function builder(name: string) {
     upsert: (input: Row | Row[], opts?: { onConflict?: string }) => {
       const key = opts?.onConflict || 'id';
       const list = Array.isArray(input) ? input : [input];
+      if (rejectTrashColumns && name === 'dates' && list.some((r) => 'deleted_at' in r)) {
+        return Promise.resolve({ data: null, error: { message: "Could not find the 'deleted_at' column of 'dates' in the schema cache" } });
+      }
       const t = (tables[name] ||= []);
       for (const r of list) {
         const i = t.findIndex((x) => x[key] === r[key]);
@@ -63,6 +68,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }));
 
 function seedTables() {
+  rejectTrashColumns = false;
   for (const k of Object.keys(tables)) delete tables[k];
   tables.partners = [
     { id: 'partner_a', display_name: 'Anh Yêu', email: 'a@x', avatar_url: '', catchphrase: 'hi', pin_hash: null },
@@ -166,6 +172,55 @@ describe('Supabase-backed store', () => {
     again.scrapbook.d1.items = [];
     await saveStore(again);
     expect((await loadStore()).scrapbook.d1.items).toEqual([]);
+  });
+
+  it('keeps a deleted date restorable for 5 minutes, then removes it for good', async () => {
+    tables.date_ratings = [{ id: 'r1', date_id: 'd1', partner_id: 'partner_a', score: 8, comment: '', low_score_reason: null, resolved_at: null, created_at: '2026-11-08T00:00:00+00:00' }];
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const { moveToTrash, restoreFromTrash, purgeExpiredTrash, trashForViewer, UNDO_WINDOW_MS } = await import('@/lib/trash');
+    const t0 = Date.parse('2026-11-08T10:00:00.000Z');
+
+    const store = await loadStore();
+    moveToTrash(store, 'd1', 'partner_b', t0);
+    await saveStore(store);
+    expect(tables.dates[0]).toMatchObject({ id: 'd1', deleted_by: 'partner_b' });
+    expect(tables.date_stages).toHaveLength(2);
+
+    const afterDelete = await loadStore();
+    expect(afterDelete.dates).toHaveLength(0);
+    expect(trashForViewer(afterDelete, 'partner_a', t0 + 1000)).toEqual([
+      expect.objectContaining({ id: 'd1', title: 'Chủ Nhật', deletedBy: 'partner_b', remainingMs: UNDO_WINDOW_MS - 1000 }),
+    ]);
+
+    expect(restoreFromTrash(afterDelete, 'd1', t0 + UNDO_WINDOW_MS - 1).ok).toBe(true);
+    await saveStore(afterDelete);
+    const back = await loadStore();
+    expect(back.dates.map((d) => d.stages.length)).toEqual([2]);
+    expect(back.dates[0].deletedAt).toBeUndefined();
+    expect(back.ratings).toHaveLength(1);
+
+    moveToTrash(back, 'd1', 'partner_a', t0);
+    await saveStore(back);
+    const late = await loadStore();
+    expect(restoreFromTrash(late, 'd1', t0 + UNDO_WINDOW_MS)).toEqual({ ok: false, reason: 'expired' });
+    expect(purgeExpiredTrash(late, t0 + UNDO_WINDOW_MS)).toEqual(['d1']);
+    await saveStore(late);
+    expect(tables.dates).toHaveLength(0);
+    expect(tables.date_stages).toHaveLength(0);
+    expect(tables.date_ratings).toHaveLength(0);
+  });
+
+  it('still saves, and deletes for good, before the undo migration has run', async () => {
+    rejectTrashColumns = true;
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const { moveToTrash } = await import('@/lib/trash');
+    const store = await loadStore();
+    store.dates[0].title = 'Đổi tên';
+    await saveStore(store);
+    expect(tables.dates[0].title).toBe('Đổi tên');
+    moveToTrash(store, 'd1', 'partner_a', Date.now());
+    await saveStore(store);
+    expect(tables.dates).toHaveLength(0);
   });
 
   it('falls back to the in-process store when Supabase is not configured', async () => {
