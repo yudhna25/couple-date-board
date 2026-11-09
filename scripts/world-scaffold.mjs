@@ -8,6 +8,7 @@ export function validateWorldId(id, existing) {
   if (!ID_PATTERN.test(id)) {
     return `Id "${id}" không hợp lệ: dùng chữ thường a-z, số và dấu gạch ngang, bắt đầu bằng chữ cái, dài 2-32 ký tự (ví dụ neon-noir).`;
   }
+  if (id.includes('--') || id.endsWith('-')) return `Id "${id}" không hợp lệ: không dùng hai dấu gạch ngang liền nhau và không kết thúc bằng dấu gạch ngang.`;
   if (existing.includes(id)) return `Style "${id}" đã tồn tại trong src/worlds.`;
   return null;
 }

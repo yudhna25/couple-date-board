@@ -27,6 +27,8 @@ describe('validateWorldId', () => {
     expect(validateWorldId('pixel', ['pixel'])).toMatch(/đã tồn tại/);
     expect(validateWorldId('a', [])).not.toBeNull();
     expect(validateWorldId('1neon', [])).not.toBeNull();
+    expect(validateWorldId('neon--x', [])).toMatch(/gạch ngang/);
+    expect(validateWorldId('neon-', [])).toMatch(/gạch ngang/);
     expect(validateWorldId('', [])).not.toBeNull();
   });
   it('accepts a kebab-case id', () => expect(validateWorldId('neon-noir', [])).toBeNull());

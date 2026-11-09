@@ -13,8 +13,8 @@ const legacyTheme: ThemeConfig = {
   fontPair: 'playful', applyScope: 'both', lowScoreThreshold: 6,
 };
 
-it('registers the six worlds in picker order', () =>
-  expect(WORLD_PACKS.map(w => w.id)).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel']));
+it('registers the six built-in worlds first, in picker order', () =>
+  expect(WORLD_PACKS.map(w => w.id).slice(0, 6)).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel']));
 it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s has every token after merge', (_id, w) => {
   const vars = getArtWorld(w.id).vars;
   for (const key of ARTWORLD_TOKEN_KEYS) expect(vars[key], key).toBeTruthy();
