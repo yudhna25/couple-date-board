@@ -56,7 +56,7 @@
 ## Review Focus
 
 1. **A saved theme whose `artStyle` is not registered** (a removed pack, or a string written before the CHECK change) is shown as Illustration everywhere: theme vars, mascots, boot script, preloader. Nothing throws. Tests: Task 1 and Task 13.
-2. **A corrupt or hostile `cdb-intro`** (bad JSON, an array, a non-`--` key, a value with `;`/`{`/`url(`, more than 80 keys, an unknown style) is ignored without throwing and falls back to Illustration with no counter. Test: Task 13.
+2. **A corrupt or hostile `cdb-intro`** (bad JSON, an array, a non-`--` key, a value with `;`/`{`/`url(`, more than 160 keys, an unknown style) is ignored without throwing and falls back to Illustration with no counter. Test: Task 13.
 3. **A start date in the future, missing, or today.** Future or missing means no counter (`introDays` returns `null`). Today shows 1. Test: Task 13.
 4. **The preloader remembers only the effective saved theme.** A local "only on my device" theme wins over the shared one. An unsaved Theme-tab preview never overwrites `cdb-intro`. Test: Task 13.
 5. **Short or narrow screens** (320×568, landscape 812×375) and a 48-character Vietnamese `ribbonText`. Board, mascot and Skip button stay on screen, and the mascot box does not overlap the title box. Test: Task 14.
@@ -473,14 +473,14 @@ Make one task and one commit per world, in this order, following the World skin 
 - Consumes: `daysTogether(start, nowMs)` from `src/lib/relationship.ts`, `resolveThemeVariables`, `isRegisteredWorld`.
 - Produces:
   - `type IntroMemory = { artStyle: string; startIso: string | null; vars: Record<string, string> }`.
-  - `parseIntroMemory(raw: string | null): IntroMemory | null`. It rejects a non-object, an unregistered `artStyle`, more than 80 vars, keys not matching `^--[a-z0-9-]{1,40}$`, and values longer than 200 characters or containing `;`, `{`, `}`, `url(`, `<` or `expression`.
+  - `parseIntroMemory(raw: string | null): IntroMemory | null`. It rejects a non-object, an unregistered `artStyle`, more than 160 vars, keys not matching `^--[a-z0-9-]{1,40}$`, and values longer than 200 characters or containing `;`, `{`, `}`, `url(`, `<` or `expression`.
   - `serializeIntroMemory(theme: ThemeConfig, startIso: string | null): string` builds `vars` with `resolveThemeVariables(theme)`.
   - `introDays(memory: IntroMemory | null, nowMs: number): number | null` returns `null` when there is no memory, no start date, an unparsable start, or a start after today in GMT+7. Otherwise it returns `daysTogether`.
   - `bootIntro(root: { setAttribute(n: string, v: string): void; style: { setProperty(n: string, v: string): void } }, raw: string | null, ids: readonly string[]): void` applies `data-art-style` and the vars for a valid memory and does nothing otherwise. It must be self-contained, with no imports used at run time: the layout inlines `(${bootIntro.toString()})(document.documentElement, localStorage.getItem('cdb-intro'))` inside try/catch. The layout passes `ids` as `JSON.stringify(ART_STYLES)`. For that reason the validation it needs is duplicated inline, and the test asserts that both parsers agree on every case below.
   - `ArtWorldProvider` writes `data-art-style` only when its `artStyle` prop is defined. `page.tsx` starts `previewStyle` as `undefined` and, in a mount effect, sets it from `parseIntroMemory` when no board has loaded yet.
 
 - [ ] **Step 1: Write failing tests:**
-  - `parseIntroMemory` returns `null` for `'{'`, `'[]'`, `'{"artStyle":"vaporwave","startIso":null,"vars":{}}'`, a var key `'color'`, a value `'red;}body{x:y'`, and 81 vars.
+  - `parseIntroMemory` returns `null` for `'{'`, `'[]'`, `'{"artStyle":"vaporwave","startIso":null,"vars":{}}'`, a var key `'color'`, a value `'red;}body{x:y'`, and 161 vars.
   - It returns a value for a valid memory.
   - `bootIntro` on a recording fake root sets nothing for the bad inputs and sets `data-art-style=pixel` plus each var for a valid one.
   - `introDays`: start `'2026-11-09'` with `now = Date.parse('2026-11-09T10:00:00+07:00')` gives `1`; a start of tomorrow gives `null`; `null` memory gives `null`; `'2025-11-09'` gives `366`. Around midnight: start `'2026-11-09'` gives `1` at `'2026-11-09T23:59:00+07:00'` and `2` at `'2026-11-10T00:00:00+07:00'`.
