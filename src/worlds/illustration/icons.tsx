@@ -2,13 +2,13 @@ import React from 'react';
 import type { IconName } from '../ui';
 
 /** Illustration icon set: 24px grid, 2.2 stroke, round caps. Icon adds width, height and className. */
-function svg(children: React.ReactNode): React.JSX.Element {
+function svg(children: React.ReactNode, strokeWidth = 2.2): React.JSX.Element {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2.2}
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -58,8 +58,8 @@ export const illustrationIcons: Record<IconName, () => React.JSX.Element> = {
         <circle cx="15" cy="7.8" r="1.1" />
       </>,
     ),
-  plus: () => svg(<path d="M12 5v14M5 12h14" strokeWidth={3} />),
-  close: () => svg(<path d="M6 6l12 12M18 6L6 18" strokeWidth={3} />),
+  plus: () => svg(<path d="M12 5v14M5 12h14" />, 3),
+  close: () => svg(<path d="M6 6l12 12M18 6L6 18" />, 3),
   check: () => svg(<path d="M5 12.5l4.5 4.5L19 7.5" />),
   bell: () =>
     svg(
@@ -68,9 +68,9 @@ export const illustrationIcons: Record<IconName, () => React.JSX.Element> = {
         <path d="M10 21h4M12 2V1" />
       </>,
     ),
-  'arrow-up': () => svg(<path d="M6 14l6-6 6 6" strokeWidth={2.6} />),
-  'arrow-down': () => svg(<path d="M6 10l6 6 6-6" strokeWidth={2.6} />),
-  'chevron-right': () => svg(<path d="M9 6l6 6-6 6" strokeWidth={2.6} />),
+  'arrow-up': () => svg(<path d="M6 14l6-6 6 6" />, 2.6),
+  'arrow-down': () => svg(<path d="M6 10l6 6 6-6" />, 2.6),
+  'chevron-right': () => svg(<path d="M9 6l6 6-6 6" />, 2.6),
   trash: () =>
     svg(
       <>

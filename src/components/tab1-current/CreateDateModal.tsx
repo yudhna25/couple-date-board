@@ -377,7 +377,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                         onClick={() => setStages((prev) => prev.filter((_, i) => i !== idx))}
                         aria-label={`Bỏ chặng ${idx + 1}`}
                       >
-                        <Icon name="close" size={18} />
+                        <Icon name="close" size={18} strokeWidth={2.6} />
                       </button>
                     )}
                   </div>

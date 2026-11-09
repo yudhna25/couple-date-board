@@ -54,7 +54,7 @@ function Toast({ event, remaining, partners, paused, onDismiss, onOpen }: Omit<A
             </div>
           </div>
           <button type="button" className="notification-close" aria-label="Đóng thông báo" onClick={() => onDismiss(event.id)}>
-            <Icon name="close" size={16} />
+            <Icon name="close" size={16} strokeWidth={2.2} />
           </button>
         </div>
       </aside>

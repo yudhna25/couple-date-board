@@ -129,7 +129,7 @@ export function ProfileSheet({ profile, onClose, onSave }: ProfileSheetProps) {
                 <li key={n} className="nick-chip">
                   {n}
                   <button type="button" aria-label={`Bỏ biệt danh ${n}`} onClick={() => setNicknames(nicknames.filter((x) => x !== n))}>
-                    <Icon name="close" size={12} />
+                    <Icon name="close" size={12} strokeWidth={3.2} />
                   </button>
                 </li>
               ))}

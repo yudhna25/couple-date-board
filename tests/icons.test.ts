@@ -34,6 +34,12 @@ describe('world icons', () => {
     expect(labelled).not.toContain('aria-hidden');
   });
 
+  it('keeps default stroke weights and honours a strokeWidth override', () => {
+    expect(render('illustration', React.createElement(Icon, { name: 'close' }))).toContain('stroke-width="3"');
+    expect(render('illustration', React.createElement(Icon, { name: 'bell' }))).toContain('stroke-width="2.2"');
+    expect(render('illustration', React.createElement(Icon, { name: 'close', strokeWidth: 2.2 }))).toContain('stroke-width="2.2"');
+  });
+
   it('applies the size', () => {
     expect(render('illustration', React.createElement(Icon, { name: 'plus', size: 22 }))).toContain('width="22" height="22"');
   });
