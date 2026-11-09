@@ -34,7 +34,7 @@ let raf:Map<number,FrameRequestCallback>, serial:number, cleanHero:(()=>void)|un
 const getNode=(s:string)=>{if(!nodes.has(s))nodes.set(s,new Node()); return nodes.get(s)!;};
 function render(replay=false) {
   hooks.cursor=0;silks=[];
-  const tree=Preloader({ribbonText:'Thuong nhau m?i ngày',replay,onComplete:done});
+  const tree=Preloader({ribbonText:'Th\u01b0\u01a1ng nhau m\u1ed7i ng\u00e0y',replay,onComplete:done});
   function visit(value:React.ReactNode) {
     if(!React.isValidElement(value)){if(Array.isArray(value))value.forEach(visit);return;}
     const el=value as Element;
@@ -70,7 +70,7 @@ it('mounts the board between two world silk passes, keeps DOM fallback until bot
   await start();
   expect(silks).toHaveLength(2);
   const props=silks.map(s=>s.props as SilkRibbonProps);
-  for(const p of props){expect(p.width).toBe(64);expect(p.twist).toBe(Math.PI*2.5);expect(p.artStyle).toBe('anime');expect(p.pauseWhileScrolling).toBe(true);}
+  for(const p of props){expect(p.ribbonText).toBe('Th\u01b0\u01a1ng nhau m\u1ed7i ng\u00e0y');expect(p.width).toBe(64);expect(p.twist).toBe(Math.PI*2.5);expect(p.artStyle).toBe('anime');expect(p.pauseWhileScrolling).toBe(true);}
   props[0].onReady!();expect(root.dataset.silkReady).toBe('false');
   props[1].onReady!();expect(root.dataset.silkReady).toBe('true');
   props[0].onNotReady!();expect(root.dataset.silkReady).toBe('false');
