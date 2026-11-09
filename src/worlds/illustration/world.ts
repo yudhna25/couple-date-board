@@ -1,6 +1,7 @@
 import type { WorldPack } from '../types';
 
 export const illustrationWorld: WorldPack = {
+  silk: { kind: 'satin', base: '--hot', edge: '--border', sheen: 0.45 },
   ...{ id: 'illustration', label: 'Illustration', description: 'Giấy kem, nét mực tinh nghịch và cặp đôi quen thuộc.', paletteLabel: 'Nắng & giấy', fontPair: 'playful' },
   fonts: { display: 'Patrick Hand', body: 'Manrope' },
   colors: {

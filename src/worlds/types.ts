@@ -16,7 +16,18 @@ export interface PreloaderSkin {
   ribbonClass: string;
 }
 
+export type SilkMaterial = {
+  kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel';
+  /** CSS custom-property names, resolved from the active palette at runtime. */
+  base: string;
+  edge: string;
+  stripe?: string;
+  sheen: number;
+  steps?: number;
+};
+
 export interface WorldPack {
+  silk: SilkMaterial;
   id: string;
   label: string;
   description: string;

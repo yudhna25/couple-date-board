@@ -3,6 +3,7 @@ import type { WorldPack } from '../types';
 // Dữ liệu của world "__LABEL__" (chạy được cả ở server, KHÔNG import React ở đây).
 // Mọi chỗ có chữ "SỬA" bên dưới là chỗ bạn nên thay.
 export const __CAMEL__World: WorldPack = {
+  silk: { kind: 'satin', base: '--hot', edge: '--border', sheen: 0.45 },
   // SỬA: id giữ nguyên (khớp tên thư mục); label/description/paletteLabel hiện trong tab Theme.
   id: '__ID__',
   label: '__LABEL__',
