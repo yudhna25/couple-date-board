@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "world:new": "node scripts/world-new.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.0",
