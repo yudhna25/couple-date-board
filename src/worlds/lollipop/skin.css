@@ -1,1 +1,100 @@
-/* lollipop world skin */
+/* Wrapper outlines follow the rounded surface without covering its contents. */
+:root[data-art-style='lollipop'] .tactile-card,
+:root[data-art-style='lollipop'] .sign,
+:root[data-art-style='lollipop'] .mini-sign,
+:root[data-art-style='lollipop'] .sheet-modal,
+:root[data-art-style='lollipop'] .notification-sheet,
+:root[data-art-style='lollipop'] .notification-toast,
+:root[data-art-style='lollipop'] .undo-bar,
+:root[data-art-style='lollipop'] .tabbar-track,
+:root[data-art-style='lollipop'] .event-card,
+:root[data-art-style='lollipop'] .st,
+:root[data-art-style='lollipop'] .pin-gate,
+:root[data-art-style='lollipop'] .book-left-base,
+:root[data-art-style='lollipop'] .leaf-face {
+  border-radius: 24px;
+  outline: 2px solid color-mix(in srgb, var(--hot) 35%, transparent);
+  outline-offset: 3px;
+}
+/* Dots occupy only the outermost top edge, never the text area. */
+:root[data-art-style='lollipop'] .tactile-card {
+  background-image: repeating-radial-gradient(circle at 4px 4px, color-mix(in srgb, var(--hot) 35%, transparent) 0 2px, transparent 2px 12px);
+  background-size: 100% 8px;
+  background-position: top center;
+  background-repeat: no-repeat;
+}
+:root[data-art-style='lollipop'] .tactile-btn,
+:root[data-art-style='lollipop'] .chip,
+:root[data-art-style='lollipop'] .tool-btn,
+:root[data-art-style='lollipop'] .sheet-close,
+:root[data-art-style='lollipop'] .notification-bell,
+:root[data-art-style='lollipop'] .partner-switch,
+:root[data-art-style='lollipop'] .partner-chip {
+  border-radius: 999px;
+  outline: 2px solid color-mix(in srgb, var(--hot) 35%, transparent);
+  outline-offset: 3px;
+  box-shadow: var(--world-press-shadow);
+}
+:root[data-art-style='lollipop'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
+:root[data-art-style='lollipop'] select,
+:root[data-art-style='lollipop'] textarea {
+  border-radius: 24px;
+  max-width: 100%;
+  outline: 2px solid color-mix(in srgb, var(--hot) 35%, transparent);
+  outline-offset: 3px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+:root[data-art-style='lollipop'] input:not([type='radio']):not([type='checkbox']):not([type='file']):focus-visible,
+:root[data-art-style='lollipop'] select:focus-visible,
+:root[data-art-style='lollipop'] textarea:focus-visible {
+  outline: 2px solid var(--focus, var(--violet));
+  outline-offset: 5px;
+  box-shadow: inset 0 0 0 1px var(--border), 0 0 0 3px var(--focus, var(--violet));
+}
+:root[data-art-style='lollipop'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+:root[data-art-style='lollipop'] select[aria-invalid='true'],
+:root[data-art-style='lollipop'] textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 3px var(--danger-ink); }
+:root[data-art-style='lollipop'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true']:focus-visible,
+:root[data-art-style='lollipop'] select[aria-invalid='true']:focus-visible,
+:root[data-art-style='lollipop'] textarea[aria-invalid='true']:focus-visible { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 3px var(--danger-ink), 0 0 0 5px var(--focus, var(--violet)); }
+:root[data-art-style='lollipop'] .tactile-btn:focus-visible,
+:root[data-art-style='lollipop'] .chip:focus-visible,
+:root[data-art-style='lollipop'] .tool-btn:focus-visible,
+:root[data-art-style='lollipop'] .sheet-close:focus-visible,
+:root[data-art-style='lollipop'] .notification-bell:focus-visible,
+:root[data-art-style='lollipop'] .partner-switch:focus-visible,
+:root[data-art-style='lollipop'] .partner-chip:focus-visible,
+:root[data-art-style='lollipop'] .tabbar-btn:focus-visible { outline: 3px solid var(--focus, var(--violet)); outline-offset: 3px; }
+:root[data-art-style='lollipop'] .pin-input { letter-spacing: .3em; }
+:root[data-art-style='lollipop'] .tabbar-pill,
+:root[data-art-style='lollipop'] .tabbar-btn,
+:root[data-art-style='lollipop'] .st-node,
+:root[data-art-style='lollipop'] .pin { border-radius: 999px; }
+:root[data-art-style='lollipop'] .book { border-radius: 24px; }
+:root[data-art-style='lollipop'] .st-node,
+:root[data-art-style='lollipop'] .pin { box-shadow: var(--world-press-shadow); }
+@media (max-width: 899px) {
+  :root[data-art-style='lollipop'] .create-btn { border-radius: 50%; }
+}
+@media (max-width: 719px) {
+  :root[data-art-style='lollipop'] .sheet-modal { border-radius: 24px 24px 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='lollipop'] .tactile-btn:active:not(:disabled),
+  :root[data-art-style='lollipop'] .chip:active:not(:disabled),
+  :root[data-art-style='lollipop'] .tool-btn:active:not(:disabled),
+  :root[data-art-style='lollipop'] .sheet-close:active:not(:disabled),
+  :root[data-art-style='lollipop'] .notification-bell:active:not(:disabled),
+  :root[data-art-style='lollipop'] .partner-switch:active:not(:disabled),
+  :root[data-art-style='lollipop'] .partner-chip:active:not(:disabled) { animation: lollipop-jelly 420ms var(--motion-ease-pop) 1; }
+  @keyframes lollipop-jelly { from { transform: scale(1.06, .92); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='lollipop'] .tactile-btn:active:not(:disabled),
+  :root[data-art-style='lollipop'] .chip:active:not(:disabled),
+  :root[data-art-style='lollipop'] .tool-btn:active:not(:disabled),
+  :root[data-art-style='lollipop'] .sheet-close:active:not(:disabled),
+  :root[data-art-style='lollipop'] .notification-bell:active:not(:disabled),
+  :root[data-art-style='lollipop'] .partner-switch:active:not(:disabled),
+  :root[data-art-style='lollipop'] .partner-chip:active:not(:disabled) { animation: none; transform: none; }
+}
