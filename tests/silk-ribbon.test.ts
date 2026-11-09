@@ -7,6 +7,12 @@ import type { SilkMaterial } from '@/worlds/types';
 import { readFileSync } from 'node:fs';
 import { renderTemplate } from '../scripts/world-scaffold.mjs';
 
+const stripFills = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/silk-ribbon', async original => {
+  const actual = await original<typeof import('@/lib/silk-ribbon')>();
+  return { ...actual, fillStrip: (...args: Parameters<typeof actual.fillStrip>) => { stripFills(); return actual.fillStrip(...args); } };
+});
+
 describe('silk strip', () => {
   const path: [number, number, number][] = [[0, 0, 0], [5, 2, 1], [10, 0, 3]];
   it('travels the roll phase while retaining width, centerline and buffer storage', () => {
@@ -245,6 +251,33 @@ describe('silk renderer lifecycle', () => {
     controller.setFrame(null); tick(128);
     expect(mesh.geometry.getAttribute('position').getZ(0)).toBe(z);
     tick(192); expect(mesh.geometry.getAttribute('position').getZ(0)).not.toBe(z);
+    controller.dispose();
+  });
+  it('paints the retained external phase on the first frame after renderer recreation', async () => {
+    const {controller}=await start(vi.fn(),{frame:{phase:1.25,offset:.42},twistSpeed:.22});tick(0);
+    const mesh=gpu.instances[0].render.mock.calls[0][0].children[0];
+    const expected=buildStrip([[0,100,0],[375,100,0]],{width:40,twist:1,segments:120,phase:1.25});
+    expect(mesh.geometry.getAttribute('position').getZ(0)).toBeCloseTo(expected.positions[2]);
+    expect(mesh.material.uniforms.uOffset.value).toBe(.42);controller.dispose();
+  });
+  it('coalesces story writes into one strip fill and one render per canvas RAF, flushing only at handoff', async () => {
+    const { controller } = await start(vi.fn(), { twistSpeed: .22 }); tick(0);
+    const renderer = gpu.instances[0];
+    stripFills.mockClear(); renderer.render.mockClear();
+    expect(controller.setPathAndFrame).toBeTypeOf('function');
+    for (let time = 16; time <= 64; time += 16) {
+      const path: [number,number,number][] = [[0,time,0],[375,time,10]];
+      controller.setPathAndFrame(path, {phase:time*.00022,offset:time*.000035});
+      controller.setProgress(time/64);
+      expect(stripFills).toHaveBeenCalledTimes(time/16-1);
+      expect(renderer.render).toHaveBeenCalledTimes(time/16-1);
+      tick(time);
+      expect(stripFills).toHaveBeenCalledTimes(time/16);
+      expect(renderer.render).toHaveBeenCalledTimes(time/16);
+    }
+    controller.setPathAndFrame([[0,100,0],[375,100,0]],{phase:1,offset:.3},true);
+    expect(stripFills).toHaveBeenCalledTimes(5); expect(renderer.render).toHaveBeenCalledTimes(5);
+    tick(80); expect(stripFills).toHaveBeenCalledTimes(5); expect(renderer.render).toHaveBeenCalledTimes(5);
     controller.dispose();
   });
   it('signals ready only after the first successful painted path', async () => {

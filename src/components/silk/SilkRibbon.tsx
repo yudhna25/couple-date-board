@@ -56,6 +56,10 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     setPath(next) { latest.current.points = next; controller.current?.setPath(next); },
     setProgress(progress) { progressRef.current = progress; controller.current?.setProgress(progress); },
     setFrame(frame) { frameRef.current = frame; controller.current?.setFrame?.(frame); },
+    setPathAndFrame(next, frame, flush = false) {
+      latest.current.points = next; frameRef.current = frame;
+      controller.current?.setPathAndFrame(next, frame, flush);
+    },
     getFrame() { return controller.current?.getFrame?.() ?? frameRef.current; },
   }), []);
   const progressRef = useRef(1);

@@ -21,9 +21,33 @@ export function createGiftPaths(vw: number, vh: number) {
 
 export function interpolateGiftPath(from: RibbonPoint[], to: RibbonPoint[], progress: number, output: RibbonPoint[]) {
   const t = Math.max(0, Math.min(1, progress));
-  for (let i=0;i<output.length;i++) for(let k=0;k<3;k++) output[i][k] = from[i][k] + (to[i][k]-from[i][k])*t;
+  for (let i=0;i<output.length;i++) for(let k=0;k<3;k++) output[i][k] = t === 1 ? to[i][k] : from[i][k] + (to[i][k]-from[i][k])*t;
 }
 
 export function giftFlip(board: Box, target: Box | null) {
   return target ? {x:target.x-board.x,y:target.y-board.y,scaleX:target.w/board.w,scaleY:target.h/board.h} : {x:0,y:0,scaleX:1,scaleY:1};
+}
+
+/** Resample by polyline arc length at a handoff boundary, retaining endpoints. */
+export function resampleGiftPath(points: RibbonPoint[], count: number): RibbonPoint[] {
+  if (points.length === count) return points.map(p => [...p]);
+  const distances = [0];
+  for (let i=1;i<points.length;i++) distances[i] = distances[i-1]+Math.hypot(...points[i].map((v,k)=>v-points[i-1][k]));
+  const total = distances.at(-1)!;
+  let segment = 1;
+  return Array.from({length:count}, (_,i) => {
+    const distance = total*i/(count-1);
+    while (segment < points.length-1 && distances[segment] < distance) segment++;
+    const span = distances[segment]-distances[segment-1];
+    const t = span ? (distance-distances[segment-1])/span : 0;
+    return points[segment-1].map((v,k)=>v+(points[segment][k]-v)*t) as RibbonPoint;
+  });
+}
+
+/** Partly visible signs land within the viewport; fully offscreen signs fade. */
+export function visibleGiftTarget(target: Box | null, width: number, height: number): Box | null {
+  if (!target || ![target.x,target.y,target.w,target.h].every(Number.isFinite) || target.w<=0 || target.h<=0 ||
+      target.x+target.w<=0 || target.y+target.h<=0 || target.x>=width || target.y>=height) return null;
+  const w = Math.min(target.w,width), h = Math.min(target.h,height);
+  return {x:Math.max(0,Math.min(width-w,target.x)),y:Math.max(0,Math.min(height-h,target.y)),w,h};
 }

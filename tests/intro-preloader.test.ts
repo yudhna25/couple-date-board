@@ -3,6 +3,7 @@ import * as React from 'react';
 import gsap from 'gsap';
 import { registerHeroHandoff } from '@/lib/hero-handoff';
 import { SilkRibbon, type SilkRibbonHandle, type SilkRibbonProps } from '@/components/silk/SilkRibbon';
+import { INTRO_LABELS as BEATS, INTRO_RETARGET, INTRO_LANDING, introDuration } from '@/components/preloader/timeline';
 
 const hooks = vi.hoisted(() => ({ cursor:0, slots:[] as any[], effects:[] as (()=>void)[] }));
 vi.mock('react', async original => {
@@ -31,6 +32,8 @@ class Node {
 let nodes:Map<string,Node>, doc:EventTarget & Record<string,any>, motion:EventTarget & {matches:boolean};
 let done:ReturnType<typeof vi.fn>, stored:Map<string,string>, silks:Element[], skip:Element, root:Node;
 let raf:Map<number,FrameRequestCallback>, serial:number, cleanHero:(()=>void)|undefined;
+let resize:()=>void;
+const tickResize=()=>{resize();const pending=[...raf.values()];raf.clear();pending.forEach(fn=>fn(0));};
 const getNode=(s:string)=>{if(!nodes.has(s))nodes.set(s,new Node()); return nodes.get(s)!;};
 function render(replay=false) {
   hooks.cursor=0;silks=[];
@@ -38,7 +41,7 @@ function render(replay=false) {
   function visit(value:React.ReactNode) {
     if(!React.isValidElement(value)){if(Array.isArray(value))value.forEach(visit);return;}
     const el=value as Element;
-    if(el.type===SilkRibbon){silks.push(el);el.props.ref.current ??= {setPath:vi.fn(),setProgress:vi.fn(),setFrame:vi.fn()} satisfies SilkRibbonHandle;}
+    if(el.type===SilkRibbon){silks.push(el);el.props.ref.current ??= {setPath:vi.fn(),setProgress:vi.fn(),setFrame:vi.fn(),setPathAndFrame:vi.fn()} satisfies SilkRibbonHandle;}
     else if(el.props.ref) {const target=el.props.className?.startsWith('intro intro-world') ? root : getNode('.'+el.props.className);el.props.ref.current=target;}
     if(el.props.className==='intro-skip')skip=el;
     React.Children.forEach(el.props.children,visit);
@@ -60,7 +63,7 @@ beforeEach(()=>{
   vi.stubGlobal('document',doc);vi.stubGlobal('window',{matchMedia:()=>motion});
   vi.stubGlobal('sessionStorage',{getItem:()=>stored.get('seen'),setItem:(_k:string,v:string)=>stored.set('seen',v)});
   vi.stubGlobal('localStorage',{getItem:()=>stored.get('memory')});
-  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}});
+  vi.stubGlobal('ResizeObserver',class {constructor(fn:()=>void){resize=fn;} observe(){} disconnect(){}});
   vi.stubGlobal('requestAnimationFrame',(fn:FrameRequestCallback)=>{raf.set(++serial,fn);return serial;});
   vi.stubGlobal('cancelAnimationFrame',(id:number)=>raf.delete(id));
 });
@@ -86,30 +89,93 @@ it('FLIPs to a late hero, crossfades the sign, and swaps matching path/phase in 
   ribbon.getBoundingClientRect=()=>({left:-10,top:80,width:400,height:500});
   const resume=vi.fn(), hold=vi.fn(()=>resume);
   cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,strings:strings as unknown as SVGSVGElement,hold,frame:{phase:1.2,offset:.3},points:[[0,100,0],[100,120,10],[200,100,20],[300,120,10],[400,100,0]]}));
-  tl.seek(6,false);expect(hold).toHaveBeenCalledOnce();expect(sign.style.opacity).toBe('0');expect(ribbon.style.opacity).toBe('0');
-  tl.seek(9.15,false);
+  tl.seek(BEATS.unwrap,false);expect(hold).toHaveBeenCalledOnce();expect(sign.style.opacity).toBe('0');expect(ribbon.style.opacity).toBe('0');
+  tl.seek(INTRO_LANDING,false);
   const board=getNode('.intro-board-motion');expect(board.x).toBeCloseTo(13.75);expect(board.y).toBeCloseTo(-162.475);
   expect(board.scaleX).toBeCloseTo(280/322.5);expect(board.scaleY).toBeCloseTo(180/187.05);
-  tl.seek(9.3,false);expect(Number(sign.style.opacity)).toBeGreaterThan(0);expect(Number(sign.style.opacity)).toBeLessThan(1);
+  tl.seek(BEATS.handoff-.2,false);expect(Number(sign.style.opacity)).toBeGreaterThan(0);expect(Number(sign.style.opacity)).toBeLessThan(1);
   tl.progress(1,false);
   const handle=silks[1].props.ref.current;
-  expect(handle.setPath.mock.calls.at(-1)[0]).toEqual([[-10,180,0],[90,200,10],[190,180,20],[290,200,10],[390,180,0]]);
-  expect(handle.setFrame.mock.calls.at(-1)[0]).toEqual({phase:1.2,offset:.3});
+  expect(handle.setPathAndFrame.mock.calls.at(-1)[0]).toEqual([[-10,180,0],[90,200,10],[190,180,20],[290,200,10],[390,180,0]]);
+  expect(handle.setPathAndFrame.mock.calls.at(-1).slice(1)).toEqual([{phase:1.2,offset:.3},true]);
   expect(root.style.opacity).toBe('0');expect(ribbon.style.opacity).toBe('');expect(resume).toHaveBeenCalledOnce();expect(done).toHaveBeenCalledOnce();
   expect(doc.body.style.overflow).toBe('auto');expect(stored.get('seen')).toBe('1');
 });
 it('releases a claimed hero on Skip and ignores subsequent Escape/completion',async()=>{
   const {timeline:tl}=await start();const sign=getNode('sign'),ribbon=getNode('heroRibbon');const resume=vi.fn();
   cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,points:[[0,0,0],[100,0,0]],hold:()=>resume}));
-  tl.seek(6,false);skip.props.onClick();skip.props.onClick();
+  tl.seek(BEATS.unwrap,false);skip.props.onClick();skip.props.onClick();
   doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}));
   expect(resume).toHaveBeenCalledOnce();expect(done).toHaveBeenCalledOnce();expect(sign.style.opacity).toBe('');expect(ribbon.style.opacity).toBe('');
 });
 it('runs an 8s guest story without a counter and drifts the silk behind the page',async()=>{
-  const {timeline:tl}=await start(false);expect(tl.duration()).toBe(8);tl.progress(1,false);
+  const {timeline:tl}=await start(false);expect(tl.duration()).toBe(BEATS.handoff-BEATS.title);tl.progress(1,false);
   const handle=silks[1].props.ref.current;
-  expect(handle.setPath.mock.calls.at(-1)[0].every((p:number[])=>p[1]>812&&p[2]<0)).toBe(true);
+  expect(handle.setPathAndFrame.mock.calls.at(-1)[0].every((p:number[])=>p[1]>812&&p[2]<0)).toBe(true);
+  expect(getNode('.intro-silk-front').style.zIndex).toBe('1');
   expect(done).toHaveBeenCalledOnce();
+});
+it('uses one batched ribbon write per story tick and reserves synchronous paint for completion',async()=>{
+  const {timeline:tl}=await start();
+  const handles=silks.map(s=>s.props.ref.current);
+  handles.forEach(h=>{h.setPathAndFrame.mockClear();h.setPath.mockClear();h.setFrame.mockClear();});
+  tl.seek(BEATS.tug,false);
+  for(const h of handles){expect(h.setPathAndFrame).toHaveBeenCalledOnce();expect(h.setPathAndFrame.mock.calls[0][2]).toBe(false);expect(h.setPath).not.toHaveBeenCalled();expect(h.setFrame).not.toHaveBeenCalled();}
+});
+it.each([true,false])('allows story duration plus three seconds after assets, counter=%s',async(counter)=>{
+  await start(counter);
+  const duration=BEATS.handoff-(counter?0:BEATS.title);
+  await vi.advanceTimersByTimeAsync((duration+3)*1000-1);expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);expect(done).toHaveBeenCalledOnce();
+});
+it.each([true,false])('takes a hero registered after unwrap and resamples its two-point path, counter=%s',async(counter)=>{
+  const {timeline:tl}=await start(counter);const shift=counter?0:BEATS.title;tl.seek(BEATS.unwrap-shift,false);
+  const sign=getNode('sign'),ribbon=getNode('heroRibbon'),hold=vi.fn(()=>vi.fn());
+  sign.getBoundingClientRect=()=>({left:40,top:150,width:280,height:180});
+  ribbon.getBoundingClientRect=()=>({left:0,top:0,width:375,height:500});
+  cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,points:[[0,100,0],[400,200,20]],hold}));
+  tl.seek(INTRO_RETARGET-shift,false);expect(hold).toHaveBeenCalledOnce();
+  tl.progress(1,false);
+  expect(silks[1].props.ref.current.setPathAndFrame.mock.calls.at(-1)[0]).toEqual([[0,100,0],[100,125,5],[200,150,10],[300,175,15],[400,200,20]]);
+  expect(getNode('.intro-board-motion').x).toBeCloseTo(13.75);
+});
+it('re-reads moving hero geometry shortly before landing without a board or path jump',async()=>{
+  const {timeline:tl}=await start();const sign=getNode('sign'),ribbon=getNode('heroRibbon');
+  let left=40,top=150;
+  sign.getBoundingClientRect=()=>({left,top,width:280,height:180});
+  ribbon.getBoundingClientRect=()=>({left,top:80,width:375,height:500});
+  cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,points:[[0,100,0],[100,120,0],[200,100,0],[300,120,0],[400,100,0]]}));
+  tl.seek(BEATS.unwrap,false);tl.seek(INTRO_RETARGET-.00001,false);
+  const board=getNode('.intro-board-motion'),x=board.x;
+  const path=silks[1].props.ref.current.setPathAndFrame.mock.calls.at(-1)[0].map((p:number[])=>[...p]);
+  left=65;top=190;tl.seek(INTRO_RETARGET,false);
+  expect(board.x).toBeCloseTo(x,2);
+  expect(silks[1].props.ref.current.setPathAndFrame.mock.calls.at(-1)[0][0][0]).toBeCloseTo(path[0][0],2);
+  tl.progress(1,false);expect(board.x).toBeCloseTo(38.75);expect(board.y).toBeCloseTo(-122.475);
+  expect(silks[1].props.ref.current.setPathAndFrame.mock.calls.at(-1)[0][0]).toEqual([65,180,0]);
+  expect(getNode('.intro-strings').style.transformOrigin).toBe('0px 190px');
+});
+it('ignores phone chrome height changes and last-second resizes, and relayouts large changes',async()=>{
+  const {timeline:tl}=await start();tl.seek(BEATS.unwrap+.2,false);
+  const initial=getNode('.intro-board-motion').style.top;
+  root.clientHeight-=80;tickResize();expect(done).not.toHaveBeenCalled();expect(getNode('.intro-board-motion').style.top).toBe(initial);
+  root.clientWidth=812;root.clientHeight=375;tickResize();expect(done).not.toHaveBeenCalled();expect(getNode('.intro-board-motion').style.width).toBe('520px');
+  tl.seek(BEATS.handoff-.5,false);const width=getNode('.intro-board-motion').style.width;
+  root.clientWidth=600;tickResize();expect(done).not.toHaveBeenCalled();expect(getNode('.intro-board-motion').style.width).toBe(width);
+});
+it('uses the centred fade when the selected sign is outside the viewport',async()=>{
+  const {timeline:tl}=await start();const sign=getNode('sign'),ribbon=getNode('heroRibbon');
+  sign.getBoundingClientRect=()=>({left:40,top:-400,width:280,height:180});
+  cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,points:[[0,0,0],[100,0,0]]}));
+  tl.progress(1,false);const board=getNode('.intro-board-motion');expect(board.x).toBe(0);expect(board.y).toBe(0);expect(board.scaleX).toBe(1);
+});
+it('returns to the back guest pass if a claimed sign scrolls offscreen before landing',async()=>{
+  const {timeline:tl}=await start();const sign=getNode('sign'),ribbon=getNode('heroRibbon'),resume=vi.fn();let top=150;
+  sign.getBoundingClientRect=()=>({left:40,top,width:280,height:180});
+  cleanHero=registerHeroHandoff(()=>({sign:sign as unknown as HTMLElement,ribbon:ribbon as unknown as HTMLElement,points:[[0,100,0],[100,100,0]],hold:()=>resume}));
+  tl.seek(BEATS.unwrap,false);top=-400;tl.seek(INTRO_RETARGET,false);
+  expect(resume).toHaveBeenCalledOnce();expect(getNode('.intro-silk-front').style.zIndex).toBe('1');
+  tl.progress(1,false);expect(getNode('.intro-board-motion').x).toBe(0);
 });
 it('uses only the .4s final-frame fade for reduced motion',async()=>{
   const {timeline:tl}=await start(true,true);expect(tl.duration()).toBe(.4);expect(getNode('.intro-title-mask').opacity).toBe(1);
@@ -130,5 +196,5 @@ it('does not arm the watchdog when assets finish loading in a hidden tab',async(
 });
 it('skips a seen session but allows replay',async()=>{
   stored.set('seen','1');render();expect(done).toHaveBeenCalledOnce();
-  hooks.slots=[];hooks.effects=[];done.mockClear();const {timeline:tl}=await start(false,false,true);expect(tl.duration()).toBe(8);expect(done).not.toHaveBeenCalled();
+  hooks.slots=[];hooks.effects=[];done.mockClear();const {timeline:tl}=await start(false,false,true);expect(tl.duration()).toBe(introDuration(null));expect(done).not.toHaveBeenCalled();
 });

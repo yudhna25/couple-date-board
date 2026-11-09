@@ -62,6 +62,16 @@ it('retains an external phase and print offset through renderer recreation for s
   await render(seed(),80);
   expect(runtime.create.mock.calls.at(-1)![1].frame).toEqual(frame);
 });
+it('forwards a batched story update and retains its path/frame through renderer recreation', async () => {
+  await render(seed());
+  const batch = vi.fn(); runtime.create.mock.results[0].value.setPathAndFrame = batch;
+  const points: RibbonPoint[] = [[0,40,0],[100,80,20]], frame = {phase:1.2,offset:.3};
+  expect(ref.current!.setPathAndFrame).toBeTypeOf('function');
+  ref.current!.setPathAndFrame!(points,frame);
+  expect(batch).toHaveBeenLastCalledWith(points,frame,false);
+  await render(seed(),80);
+  expect(runtime.create.mock.calls.at(-1)![1]).toMatchObject({points,frame});
+});
 it.each([{ width: 80 }, { ribbonText: 'New print' }, { lite: true }, { artStyle: 'pixel' }])('resets readiness before disposing/recreating with %j and ignores late paints', async (change) => {
   const ready = vi.fn(), notReady = vi.fn();
   await render(seed(), 48, ready, undefined, notReady);

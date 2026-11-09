@@ -10,10 +10,11 @@ import { WORLD_UI } from '@/worlds/ui';
 import { IllustrationBow } from '@/worlds/illustration/bow';
 import { worldMotion } from '@/worlds/motion';
 import type { ArtStyle, MascotPack } from '@/types/domain';
-import { buildIntroTimeline } from './timeline';
+import { buildIntroTimeline, INTRO_LABELS as BEATS, INTRO_RETARGET, INTRO_LANDING, introDuration } from './timeline';
 import { SilkRibbon, type SilkRibbonHandle } from '@/components/silk/SilkRibbon';
 import { acquireHeroHandoff, getHeroHandoff, subscribeHeroHandoff } from '@/lib/hero-handoff';
-import { createGiftPaths, giftFlip, interpolateGiftPath } from './gift-path';
+import { createGiftPaths, giftFlip, interpolateGiftPath, resampleGiftPath, visibleGiftTarget } from './gift-path';
+import type { RibbonPoint } from '@/lib/silk-ribbon';
 
 interface Props { mascotPack?: MascotPack; ribbonText: string; replay?: boolean; onComplete: () => void }
 export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
@@ -22,8 +23,9 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   const frontRef = useRef<SilkRibbonHandle>(null), backRef = useRef<SilkRibbonHandle>(null);
   const pathsRef = useRef<ReturnType<typeof createGiftPaths> | null>(null);
   if (!pathsRef.current) pathsRef.current = createGiftPaths(375,812);
-  const frontPath = useRef(pathsRef.current.front.fly.map(p => [...p] as [number,number,number]));
-  const backPath = useRef(pathsRef.current.back.fly.map(p => [...p] as [number,number,number]));
+  const frontPath = useRef<RibbonPoint[] | null>(null), backPath = useRef<RibbonPoint[] | null>(null);
+  if (!frontPath.current) frontPath.current = pathsRef.current.front.fly.map(p => [...p]);
+  if (!backPath.current) backPath.current = pathsRef.current.back.fly.map(p => [...p]);
   const silkReady = useRef([false,false]), silkFailed = useRef(false);
   const [silkWidth,setSilkWidth] = useState(64);
   const [domRibbon,setDomRibbon] = useState(false);
@@ -44,49 +46,68 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     let lease: ReturnType<typeof acquireHeroHandoff> = null;
     let targetPath = pathsRef.current!.front.guest;
     let unwrapping = false;
+    const front = frontPath.current!, back = backPath.current!;
+    const board = root.querySelector<HTMLElement>('.intro-board-motion');
+    const frontLayer = root.querySelector<HTMLElement>('.intro-silk-front');
+    let morphFrom: RibbonPoint[] | null = null, morphStart = BEATS.morph as number;
+    let frameFrom: {phase:number;offset:number} | null = null;
+    let boardFrom = {x:0,y:0,scaleX:1,scaleY:1}, boardTarget = {...boardFrom};
+    const boardPose = {...boardFrom};
+    const boardSetters = (['x','y','scaleX','scaleY'] as const).map(key=>({key,set:gsap.quickSetter(board,key)}));
+    let boardStart = BEATS.morph as number;
     const fabricFrame = { phase:0, offset:0 };
     let targetFrame = {phase:0,offset:0};
     let motionEase = gsap.parseEase('none');
     const eased = (value: number) => motionEase(Math.max(0,Math.min(1,value)));
     let storyTime = 0;
-    const drawGift = (time: number) => {
+    const drawGift = (time: number, flush = false) => {
       storyTime = time;
       const paths = pathsRef.current!, f = paths.front;
       const worldEase = eased;
-      if (time < 2.5) interpolateGiftPath(f.fly,f.land,worldEase((time-1.8)/.7),frontPath.current);
-      else if (time < 3.5) interpolateGiftPath(f.land,f.wrap,worldEase(time-2.5),frontPath.current);
-      else if (time < 4.9) interpolateGiftPath(f.wrap,f.wrap,0,frontPath.current);
-      else if (time < 6) interpolateGiftPath(f.wrap,f.tug,worldEase((time-4.9)/.65),frontPath.current);
-      else if (time < 6.7) interpolateGiftPath(f.tug,f.loose,worldEase((time-6)/.7),frontPath.current);
-      else interpolateGiftPath(f.loose,targetPath,worldEase((time-6.7)/2.8),frontPath.current);
-      if (time < 6.7) interpolateGiftPath(paths.back.fly,paths.back.wrap,worldEase((time-1.8)/1.7),backPath.current);
-      else interpolateGiftPath(paths.back.wrap,paths.back.guest,worldEase((time-6.7)/1.4),backPath.current);
-      const blend = Math.max(0,Math.min(1,(time-6.7)/2.8));
-      fabricFrame.phase = time*.22*(1-blend)+targetFrame.phase*blend;
-      fabricFrame.offset = (time*.035)*(1-blend)+targetFrame.offset*blend;
-      frontRef.current?.setPath(frontPath.current); backRef.current?.setPath(backPath.current);
-      frontRef.current?.setProgress(Math.max(0,Math.min(1,(time-1.8)/1.1)));
-      backRef.current?.setProgress(Math.max(0,Math.min(1,(time-1.8)/1.1)));
-      frontRef.current?.setFrame?.(fabricFrame); backRef.current?.setFrame?.(fabricFrame);
+      const land = BEATS.ribbon+.7;
+      if (time < land) interpolateGiftPath(f.fly,f.land,worldEase((time-BEATS.ribbon)/.7),front);
+      else if (time < BEATS.knot) interpolateGiftPath(f.land,f.wrap,worldEase((time-land)/(BEATS.knot-land)),front);
+      else if (time < BEATS.tug) interpolateGiftPath(f.wrap,f.wrap,0,front);
+      else if (time < BEATS.unwrap) interpolateGiftPath(f.wrap,f.tug,worldEase((time-BEATS.tug)/.65),front);
+      else if (time < BEATS.morph) interpolateGiftPath(f.tug,f.loose,worldEase((time-BEATS.unwrap)/(BEATS.morph-BEATS.unwrap)),front);
+      else interpolateGiftPath(morphFrom ?? f.loose,targetPath,worldEase((time-morphStart)/(BEATS.handoff-morphStart)),front);
+      if (time < BEATS.morph) interpolateGiftPath(paths.back.fly,paths.back.wrap,worldEase((time-BEATS.ribbon)/(BEATS.knot-BEATS.ribbon)),back);
+      else interpolateGiftPath(paths.back.wrap,paths.back.guest,worldEase((time-BEATS.morph)/1.4),back);
+      const blend = Math.max(0,Math.min(1,(time-morphStart)/(BEATS.handoff-morphStart)));
+      fabricFrame.phase = (frameFrom?.phase ?? time*.22)*(1-blend)+targetFrame.phase*blend;
+      fabricFrame.offset = (frameFrom?.offset ?? time*.035)*(1-blend)+targetFrame.offset*blend;
+      if (time >= BEATS.morph) {
+        const progress = worldEase((time-boardStart)/(INTRO_LANDING-boardStart));
+        for (const {key,set} of boardSetters) {
+          boardPose[key] = boardFrom[key]+(boardTarget[key]-boardFrom[key])*progress;
+          set(boardPose[key]);
+        }
+        // Guest silk occupies the back compositing pass while the board departs.
+        if (frontLayer) frontLayer.style.zIndex = lease ? '3' : '1';
+      }
+      frontRef.current?.setProgress(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
+      backRef.current?.setProgress(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
+      frontRef.current?.setPathAndFrame?.(front,fabricFrame,flush);
+      backRef.current?.setPathAndFrame?.(back,fabricFrame,flush);
     };
     let release = () => {};
     const previousFocus = document.activeElement as HTMLElement | null;
     const bodyOverflow = document.body.style.overflow, rootOverflow = document.documentElement.style.overflow;
+    let memory = null;
+    try { memory = parseIntroMemory(localStorage.getItem('cdb-intro')); } catch { /* storage is optional */ }
+    const world = (memory?.artStyle ?? 'illustration') as ArtStyle;
+    const days = introDays(memory, Date.now());
     const controller = createIntroController({ onComplete: () => {
       timeline?.kill(); release();
       try { sessionStorage.setItem('cdb-preloader-seen', '1'); } catch { /* storage is optional */ }
       setDone(true); if (!completedRef.current) { completedRef.current = true; completeRef.current(); }
-    }, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>) });
+    }, watchdogMs:(introDuration(days)+3)*1000, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>) });
     finishRef.current = controller.finish;
     let seen = false;
     try { seen = sessionStorage.getItem('cdb-preloader-seen') === '1'; } catch { /* storage is optional */ }
     if (seen && !replay) { controller.finish(); return; }
     root.style.opacity = '1';
-    let memory = null;
-    try { memory = parseIntroMemory(localStorage.getItem('cdb-intro')); } catch { /* storage is optional */ }
-    const world = (memory?.artStyle ?? 'illustration') as ArtStyle;
     motionEase = gsap.parseEase(worldMotion(world).ease);
-    const days = introDays(memory, Date.now());
     setStyle(world); setDaysCount(days);
     document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden';
     root.focus({ preventScroll: true });
@@ -98,43 +119,64 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     const place = (selector: string, box: Box) => root.querySelectorAll<HTMLElement>(selector).forEach(el => {
       Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
     });
+    let layoutWidth = 0, layoutHeight = 0;
     const layout = () => {
-      if (unwrapping) { controller.finish(); return; }
+      if (disposed || (layoutWidth && storyTime >= INTRO_RETARGET)) return;
+      const width = root.clientWidth, height = root.clientHeight;
+      if (layoutWidth === width && Math.abs(layoutHeight-height)<120) return;
+      layoutWidth = width; layoutHeight = height;
       const l = introLayout(root.clientWidth, root.clientHeight);
       pathsRef.current = createGiftPaths(root.clientWidth,root.clientHeight);
-      targetPath = pathsRef.current.front.guest;
+      if (!lease) targetPath = pathsRef.current.front.guest;
       setSilkWidth(pathsRef.current.width);
       place('.intro-board-motion', l.board);
       root.style.setProperty('--intro-title-size', `${Math.max(0, (l.title.h - 25) / 1.92)}px`);
       place('.intro-ribbon-h', l.ribbonH); place('.intro-ribbon-v', l.ribbonV);
       place('.intro-bow', l.bow); place('.intro-mascot', l.mascot); place('.intro-skip', l.skip);
       drawGift(storyTime);
+      if (unwrapping) retarget(storyTime);
     };
     layout();
     const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(layout); });
     observer.observe(root);
-    // Late hero registration is read at the unwrap boundary, never in RAF.
+    // Geometry reads happen at story/layout boundaries, never in the draw loop.
     let heroReady = !!getHeroHandoff().signRect;
     const unsubscribe = subscribeHeroHandoff(() => { heroReady = !!getHeroHandoff().signRect; });
-    const unwrap = () => {
-      unwrapping = true;
-      lease = heroReady ? acquireHeroHandoff() : null;
+    const retarget = (time: number) => {
+      const resumeTime = Math.max(time,storyTime);
+      drawGift(time);
+      if (time >= BEATS.morph) {
+        morphFrom = front.map(p=>[...p]); morphStart = time;
+        frameFrom = {...fabricFrame}; boardFrom = {...boardPose}; boardStart = time;
+      }
       const rootRect = root.getBoundingClientRect();
-      const target = lease?.signRect ?? document.querySelector<HTMLElement>('.pin-gate')?.getBoundingClientRect();
-      if (lease?.ribbonPath?.length === frontPath.current.length) {
-        targetPath = lease.ribbonPath.map(p => [p[0]-rootRect.left,p[1]-rootRect.top,p[2]]);
+      const snapshot = getHeroHandoff();
+      const localBox = (rect: DOMRect | undefined | null) => visibleGiftTarget(rect ? {x:rect.left-rootRect.left,y:rect.top-rootRect.top,w:rect.width,h:rect.height} : null,root.clientWidth,root.clientHeight);
+      let target = localBox(snapshot.signRect);
+      if (!target && lease) { lease.release(); lease = null; }
+      if (target && !lease && heroReady) lease = acquireHeroHandoff();
+      if (lease && target) {
+        const current = getHeroHandoff();
+        target = localBox(current.signRect);
+        if (current.ribbonPath && current.ribbonPath.length >= 2) targetPath = resampleGiftPath(current.ribbonPath,front.length).map(p => [p[0]-rootRect.left,p[1]-rootRect.top,p[2]]);
         targetFrame = lease.frame ?? targetFrame;
+      } else {
+        target = localBox(document.querySelector<HTMLElement>('.pin-gate')?.getBoundingClientRect());
+        targetPath = pathsRef.current!.front.guest;
       }
       const l = introLayout(root.clientWidth,root.clientHeight);
-      const flip = giftFlip(l.board,target ? {x:target.left-rootRect.left,y:target.top-rootRect.top,w:target.width,h:target.height} : null);
-      timeline?.to(root.querySelectorAll('.intro-board-motion'), {...flip, rotation:0,duration:2.45,ease:worldMotion(world).ease}, 'morph');
+      boardTarget = giftFlip(l.board,target);
       if (lease && target) {
-        const top = Math.max(0,(lease.ribbonViewport?.top ?? target.top)-rootRect.top);
+        const top = Math.max(0,(snapshot.ribbonViewport?.top ?? (target.y+rootRect.top))-rootRect.top);
+        const strings = root.querySelector<HTMLElement>('.intro-strings');
+        if (strings) strings.style.transformOrigin = `0px ${target.y}px`;
         root.querySelectorAll<HTMLElement>('.intro-string').forEach((el,i) => Object.assign(el.style, {
-          left:`${target.left-rootRect.left+(i===0?36:target.width-36)}px`, top:`${top}px`, height:`${Math.max(0,target.top-rootRect.top-top+18)}px`,
+          left:`${target.x+(i===0?Math.min(36,target.w/3):target.w-Math.min(36,target.w/3))}px`, top:`${top}px`, height:`${Math.max(0,target.y-top+18)}px`,
         }));
       }
+      drawGift(resumeTime);
     };
+    const unwrap = () => { unwrapping = true; retarget(BEATS.unwrap); };
     const visibility = () => { if (document.hidden) { controller.pause(); timeline?.pause(); } else { controller.resume(); if (ready) timeline?.resume(); } };
     document.addEventListener('visibilitychange', visibility);
     if (!document.hidden) controller.armWatchdog();
@@ -151,9 +193,9 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
         gsap.set(root.querySelectorAll('.intro-count-block, .intro-ribbon-h, .intro-ribbon-v, .intro-bow, .intro-mascot'), { opacity: 0 });
         gsap.set(root.querySelectorAll('.intro-title-mask, .intro-frame'), { scaleY:1,opacity:1 });
         timeline = gsap.timeline({ paused: true, onComplete: controller.finish }).to(root, { opacity: 0, duration: .4 });
-      } else timeline = buildIntroTimeline(root, { days, skin: getPreloaderSkin(world), motion: worldMotion(world), onDone: controller.finish, onRibbonFrame:drawGift, onUnwrap:unwrap,
+      } else timeline = buildIntroTimeline(root, { days, skin: getPreloaderSkin(world), motion: worldMotion(world), onDone: controller.finish, onRibbonFrame:drawGift, onUnwrap:unwrap, onRetarget:()=>retarget(INTRO_RETARGET),
         onSignReveal:progress => lease?.revealSign(progress),
-        onHandoff: () => { drawGift(9.5); root.style.opacity='0'; lease?.release(); },
+        onHandoff: () => { drawGift(BEATS.handoff,true); root.style.opacity='0'; lease?.release(); },
       });
       ready = true; if (!document.hidden) timeline.play();
     });

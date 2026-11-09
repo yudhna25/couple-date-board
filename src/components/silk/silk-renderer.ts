@@ -32,6 +32,8 @@ export interface SilkRibbonHandle {
   setProgress(progress: number): void;
   /** Hold/paint a shared fabric frame; null resumes without a phase jump. */
   setFrame?(frame: SilkFrame | null): void;
+  /** Queue one path/frame update for RAF; flush only at the ownership boundary. */
+  setPathAndFrame?(points: RibbonPoint[], frame: SilkFrame, flush?: boolean): void;
   getFrame?(): SilkFrame | null;
 }
 
@@ -55,9 +57,9 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     let raf = 0, last: number | null = null, activeMs = 0, samples = 0, measured = false, offset = 0;
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let scrolling = false, revision = 0, refreshRaf = 0;
-    let dirty = true, sinceDraw = 0, ready = false;
+    let dirty = true, stripDirty = false, sinceDraw = 0, ready = false;
     let externalFrame = options.frame ?? null;
-    if (externalFrame) { stripOptions.phase = externalFrame.phase; offset = externalFrame.offset; }
+    if (externalFrame) { stripOptions.phase = externalFrame.phase; offset = externalFrame.offset; stripDirty = true; }
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -10000, 10000);
     camera.position.z = 1000;
@@ -116,10 +118,10 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       }
       uniforms.uOffset.value = offset;
       sinceDraw += delta;
-      if (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS) {
+      if (externalFrame ? dirty : (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS)) {
         // Reuse the path, scratch buffers and GPU attributes. Paused time never
         // advances the roll, and lite mode only refills on an actual draw.
-        if (hasPath && twistSpeed !== 0) updateStrip();
+        if (hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();
         try { renderer.render(scene, camera); } catch { fallback(); return; }
         if (hasPath && !ready) { ready = true; options.onReady?.(); }
         hasDrawn = hasPath; needsClear = false;
@@ -142,6 +144,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     let tileWidth = 1024, tileHeight = 128;
     function updateStrip() {
       fillStrip(currentPoints, stripOptions, strip);
+      stripDirty = false;
       positionAttribute.needsUpdate = true;
       normalAttribute.needsUpdate = true;
       uvAttribute.needsUpdate = true;
@@ -243,6 +246,24 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     } catch (error) { dispose(); throw error; }
     return {
       getFrame() { return { phase: stripOptions.phase, offset }; },
+      setPathAndFrame(next: RibbonPoint[], nextFrame: SilkFrame, flush = false) {
+        if (disposed || failed) return;
+        currentPoints = next;
+        hasPath = isValidRibbonPath(next);
+        needsClear = !hasPath && hasDrawn;
+        geometry!.setDrawRange(0, hasPath ? strip.indices.length : 0);
+        externalFrame = nextFrame;
+        stripOptions.phase = nextFrame.phase; offset = nextFrame.offset;
+        uniforms.uOffset.value = offset;
+        dirty = stripDirty = true;
+        if (flush && canDraw()) {
+          if (hasPath) updateStrip();
+          try { renderer.render(scene, camera); } catch { fallback(); return; }
+          if (hasPath && !ready) { ready = true; options.onReady?.(); }
+          hasDrawn = hasPath; needsClear = false; dirty = false; sinceDraw = 0;
+        }
+        sync();
+      },
       setFrame(next: SilkFrame | null) {
         if (disposed || failed) return;
         externalFrame = next;
