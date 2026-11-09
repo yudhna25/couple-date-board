@@ -18,6 +18,8 @@ export interface SilkRibbonProps {
   artStyle?: string;
   lite?: boolean;
   paused?: boolean;
+  /** Suspend drawing during scrolling, then resume with the latest path. */
+  pauseWhileScrolling?: boolean;
   onFallback?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -26,7 +28,7 @@ export interface SilkRibbonProps {
 /** Render only when needed. Callers retain their SVG until support is known,
  * and restore it on onFallback. This component owns no hero/intro choreography. */
 export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function SilkRibbon({
-  points, ribbonText, width = 48, twist = Math.PI, segments = 160, artStyle, lite, paused = false,
+  points, ribbonText, width = 48, twist = Math.PI, segments = 160, artStyle, lite, paused = false, pauseWhileScrolling = false,
   onFallback, className, style,
 }, ref) {
   const supported = useSilkSupport();
@@ -34,7 +36,12 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   const canvas = useRef<HTMLCanvasElement>(null);
   const controller = useRef<ReturnType<typeof import('./silk-renderer').createSilkRenderer> | null>(null);
   const latest = useRef({ points, paused, onFallback });
-  latest.current = { points, paused, onFallback };
+  latest.current.paused = paused;
+  latest.current.onFallback = onFallback;
+  // Snapshot the prop values separately: physics callers may mutate the array
+  // passed to setPath, including the original seed, between React renders.
+  const propPath = useRef<RibbonPoint[] | null>(null);
+  if (propPath.current === null) propPath.current = points.map((p) => [p[0], p[1], p[2]]);
   const notified = useRef(false);
   useImperativeHandle(ref, () => ({
     setPath(next) { latest.current.points = next; controller.current?.setPath(next); },
@@ -53,13 +60,25 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     // No three.js import in the SSR graph or unsupported states.
     void import('./silk-renderer').then(({ createSilkRenderer }) => {
       if (cancelled) return;
-      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, segments, artStyle, lite, paused: latest.current.paused, onFallback: () => setFailed(true) };
+      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling, onFallback: () => setFailed(true) };
       controller.current = createSilkRenderer(target, options);
       controller.current.setProgress(progressRef.current);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; controller.current?.dispose(); controller.current = null; };
-  }, [supported, failed, ribbonText, width, twist, segments, artStyle, lite]);
-  useEffect(() => { controller.current?.setPath(points); }, [points]);
+  }, [supported, failed, ribbonText, width, twist, segments, artStyle, lite, pauseWhileScrolling]);
+  useEffect(() => {
+    const previous = propPath.current!;
+    let changed = previous.length !== points.length;
+    for (let i = 0; !changed && i < points.length; i++) {
+      for (let k = 0; k < 3; k++) {
+        if (!Object.is(previous[i][k], points[i][k])) { changed = true; break; }
+      }
+    }
+    if (!changed) return;
+    propPath.current = points.map((p) => [p[0], p[1], p[2]]);
+    latest.current.points = points;
+    controller.current?.setPath(points);
+  }, [points]);
   useEffect(() => { controller.current?.setPaused(paused); }, [paused]);
   if (!supported || failed) return null;
   return <canvas ref={canvas} className={className} style={{ width: '100%', height: '100%', pointerEvents: 'none', ...style }} aria-hidden="true" />;

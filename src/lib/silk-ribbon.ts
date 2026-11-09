@@ -5,58 +5,95 @@ import type { SilkMaterial } from '@/worlds/types';
 export type RibbonPoint = [number, number, number];
 export type StripOptions = { width: number; twist: number; segments: number };
 
-/** Pure CPU strip builder. Coordinates and width share the caller's units. */
-export function buildStrip(points: RibbonPoint[], opts: StripOptions) {
-  if (points.length < 2 || points.some((p) => p.some((v) => !Number.isFinite(v))) ||
+export function isValidRibbonPath(points: RibbonPoint[]) {
+  if (points.length < 2) return false;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) return false;
+  }
+  return true;
+}
+
+export interface StripBuffers {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+  centers: Float32Array;
+  distances: Float32Array;
+  totalLength: number;
+}
+
+/** Write a strip and arc length without allocations when the segment count is
+ * unchanged. The returned buffers also own the spline/frame scratch space. */
+export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: StripBuffers): StripBuffers {
+  if (!isValidRibbonPath(points) ||
       !Number.isFinite(opts.width) || opts.width <= 0 || !Number.isFinite(opts.twist) ||
       !Number.isFinite(opts.segments) || opts.segments < 1) {
     throw new Error('Invalid silk strip');
   }
   const segments = Math.min(160, Math.floor(opts.segments));
-  const centers = new Float32Array((segments + 1) * 3);
-  fillRibbonSplineBuffer(points, centers, segments);
-  const positions = new Float32Array((segments + 1) * 6);
-  const normals = new Float32Array(positions.length);
-  const uvs = new Float32Array((segments + 1) * 4);
-  const indices = new Uint16Array(segments * 6);
-  const distances = new Float32Array(segments + 1);
-  for (let i = 1; i <= segments; i++) {
-    distances[i] = distances[i - 1] + Math.hypot(...[0, 1, 2].map((k) => centers[i * 3 + k] - centers[(i - 1) * 3 + k]));
+  if (!target || target.indices.length !== segments * 6) {
+    target = {
+      positions: new Float32Array((segments + 1) * 6),
+      normals: new Float32Array((segments + 1) * 6),
+      uvs: new Float32Array((segments + 1) * 4),
+      indices: new Uint16Array(segments * 6),
+      centers: new Float32Array((segments + 1) * 3),
+      distances: new Float32Array(segments + 1),
+      totalLength: 0,
+    };
+    for (let i = 0; i < segments; i++) {
+      const a = i * 2, offset = i * 6;
+      target.indices[offset] = a; target.indices[offset + 1] = a + 2; target.indices[offset + 2] = a + 1;
+      target.indices[offset + 3] = a + 1; target.indices[offset + 4] = a + 2; target.indices[offset + 5] = a + 3;
+    }
   }
-  let side: RibbonPoint = [0, 1, 0];
+  const { centers, positions, normals, uvs, distances } = target;
+  fillRibbonSplineBuffer(points, centers, segments);
+  for (let i = 1; i <= segments; i++) {
+    const at = i * 3, prev = at - 3;
+    distances[i] = distances[i - 1] + Math.hypot(centers[at] - centers[prev], centers[at + 1] - centers[prev + 1], centers[at + 2] - centers[prev + 2]);
+  }
+  target.totalLength = distances[segments];
+  let sx = 0, sy = 1, sz = 0;
   for (let i = 0; i <= segments; i++) {
     const prev = Math.max(0, i - 1) * 3;
     const next = Math.min(segments, i + 1) * 3;
-    const tangent = [0, 1, 2].map((k) => centers[next + k] - centers[prev + k]);
-    let length = Math.hypot(...tangent);
-    if (length < 1e-7) { tangent[0] = 1; tangent[1] = 0; tangent[2] = 0; length = 1; }
-    const t = tangent.map((v) => v / length);
+    let tx = centers[next] - centers[prev], ty = centers[next + 1] - centers[prev + 1], tz = centers[next + 2] - centers[prev + 2];
+    let length = Math.hypot(tx, ty, tz);
+    if (length < 1e-7) { tx = 1; ty = 0; tz = 0; length = 1; }
+    tx /= length; ty /= length; tz /= length;
     // Transport the untwisted frame; avoid a global up-vector flip on vertical paths.
-    let dot = side.reduce((sum, v, k) => sum + v * t[k], 0);
-    let projected = side.map((v, k) => v - dot * t[k]);
-    if (Math.hypot(...projected) < 1e-7) {
-      side = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
-      dot = side.reduce((sum, v, k) => sum + v * t[k], 0);
-      projected = side.map((v, k) => v - dot * t[k]);
+    let dot = sx * tx + sy * ty + sz * tz;
+    let px = sx - dot * tx, py = sy - dot * ty, pz = sz - dot * tz;
+    if (Math.hypot(px, py, pz) < 1e-7) {
+      sx = 0; sy = Math.abs(ty) < 0.9 ? 1 : 0; sz = sy ? 0 : 1;
+      dot = sx * tx + sy * ty + sz * tz;
+      px = sx - dot * tx; py = sy - dot * ty; pz = sz - dot * tz;
     }
-    const magnitude = Math.hypot(...projected);
-    side = projected.map((v) => v / magnitude) as RibbonPoint;
-    const n = [t[1] * side[2] - t[2] * side[1], t[2] * side[0] - t[0] * side[2], t[0] * side[1] - t[1] * side[0]];
+    const magnitude = Math.hypot(px, py, pz);
+    sx = px / magnitude; sy = py / magnitude; sz = pz / magnitude;
+    const nx = ty * sz - tz * sy, ny = tz * sx - tx * sz, nz = tx * sy - ty * sx;
     const u = distances[segments] > 1e-7 ? distances[i] / distances[segments] : i / segments;
     const angle = u * opts.twist;
     const c = Math.cos(angle), s = Math.sin(angle);
     for (let k = 0; k < 3; k++) {
-      const offset = (side[k] * c + n[k] * s) * opts.width / 2;
+      const side = k === 0 ? sx : k === 1 ? sy : sz;
+      const normal = k === 0 ? nx : k === 1 ? ny : nz;
+      const offset = (side * c + normal * s) * opts.width / 2;
       positions[i * 6 + k] = centers[i * 3 + k] - offset;
       positions[i * 6 + 3 + k] = centers[i * 3 + k] + offset;
-      normals[i * 6 + k] = normals[i * 6 + 3 + k] = n[k] * c - side[k] * s;
+      normals[i * 6 + k] = normals[i * 6 + 3 + k] = normal * c - side * s;
     }
-    uvs.set([u, 0, u, 1], i * 4);
-    if (i < segments) {
-      const a = i * 2;
-      indices.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6);
-    }
+    uvs[i * 4] = u; uvs[i * 4 + 1] = 0; uvs[i * 4 + 2] = u; uvs[i * 4 + 3] = 1;
   }
+  return target;
+}
+
+/** Pure CPU strip builder. Coordinates and width share the caller's units. */
+export function buildStrip(points: RibbonPoint[], opts: StripOptions) {
+  const { positions, normals, uvs, indices } = fillStrip(points, opts);
   return { positions, normals, uvs, indices };
 }
 

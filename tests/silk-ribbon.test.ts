@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildStrip, layoutRibbonText } from '@/lib/silk-ribbon';
+import { buildStrip, fillStrip, layoutRibbonText } from '@/lib/silk-ribbon';
 import { shouldUseSilk } from '@/components/silk/useSilkSupport';
 import { WORLD_PACKS } from '@/worlds';
 import { contrastRatio } from '@/lib/theme';
@@ -9,6 +9,21 @@ import { renderTemplate } from '../scripts/world-scaffold.mjs';
 
 describe('silk strip', () => {
   const path: [number, number, number][] = [[0, 0, 0], [5, 2, 1], [10, 0, 3]];
+  it('fills consecutive paths without replacing any buffers and matches the pure builder', () => {
+    const opts = { width: 2, twist: 1, segments: 160 };
+    const first = fillStrip(path, opts);
+    const arrays = [first.positions, first.normals, first.uvs, first.indices, first.centers, first.distances];
+    const next: typeof path = [[0, 4, 0], [4, 8, 2], [12, 1, 5]];
+    const second = fillStrip(next, opts, first);
+    expect(second).toBe(first);
+    [second.positions, second.normals, second.uvs, second.indices, second.centers, second.distances].forEach((array, i) => expect(array).toBe(arrays[i]));
+    const expected = buildStrip(next, opts);
+    expect(second.positions).toEqual(expected.positions);
+    expect(second.normals).toEqual(expected.normals);
+    expect(second.uvs).toEqual(expected.uvs);
+    expect(second.indices).toEqual(expected.indices);
+    expect(second.totalLength).toBeGreaterThan(12);
+  });
   it('builds an indexed strip with two vertices per station and monotonic length UVs', () => {
     const strip = buildStrip(path, { width: 2, twist: 1, segments: 40 });
     expect(strip.positions).toHaveLength(246);
@@ -99,10 +114,15 @@ describe('silk fallback decision', () => {
 
 // Node has no GPU or DOM. Keep three's real geometry, materials and textures;
 // replace only the GPU renderer and browser scheduling/canvas boundaries.
-const gpu = vi.hoisted(() => ({ instances: [] as Array<{ render: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; forceContextLoss: ReturnType<typeof vi.fn>; setPixelRatio: ReturnType<typeof vi.fn> }> }));
+const gpu = vi.hoisted(() => ({ failConstruction: false, instances: [] as Array<{ render: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; forceContextLoss: ReturnType<typeof vi.fn>; setPixelRatio: ReturnType<typeof vi.fn> }> }));
 vi.mock('three', async (original) => {
   const actual = await original<typeof import('three')>();
-  return { ...actual, WebGLRenderer: class {
+  return { ...actual, Mesh: class extends actual.Mesh {
+    constructor(...args: ConstructorParameters<typeof actual.Mesh>) {
+      super(...args);
+      if (gpu.failConstruction) throw new Error('Mesh allocation failed');
+    }
+  }, WebGLRenderer: class {
     render = vi.fn(); dispose = vi.fn(); forceContextLoss = vi.fn(); setPixelRatio = vi.fn(); setSize = vi.fn();
     constructor() { gpu.instances.push(this); }
   } };
@@ -111,7 +131,7 @@ vi.mock('three', async (original) => {
 describe('silk renderer lifecycle', () => {
   let frames: Map<number, FrameRequestCallback>;
   let serial: number;
-  let doc: EventTarget & { hidden: boolean; documentElement: { dataset: { artStyle: string } }; fonts: { ready: Promise<void> }; createElement: ReturnType<typeof vi.fn> };
+  let doc: EventTarget & { hidden: boolean; documentElement: { dataset: { artStyle: string } }; fonts: { ready: Promise<void>; load: ReturnType<typeof vi.fn> }; createElement: ReturnType<typeof vi.fn> };
   let win: EventTarget;
   let visible: IntersectionObserverCallback;
   let mutation: MutationCallback;
@@ -119,10 +139,10 @@ describe('silk renderer lifecycle', () => {
   let context: { font: string; fillStyle: string; strokeStyle: string; lineWidth: number; textBaseline: string; measureText: ReturnType<typeof vi.fn>; fillText: ReturnType<typeof vi.fn>; strokeText: ReturnType<typeof vi.fn>; clearRect: ReturnType<typeof vi.fn> };
   const tick = (time: number) => { const pending = [...frames.values()]; frames.clear(); pending.forEach((fn) => fn(time)); };
   beforeEach(() => {
-    frames = new Map(); serial = 0; gpu.instances.length = 0;
+    frames = new Map(); serial = 0; gpu.instances.length = 0; gpu.failConstruction = false;
     styles = { ...WORLD_PACKS[0].colors, '--font-display': '"Patrick Hand", cursive' };
     context = { font: '', fillStyle: '', strokeStyle: '', lineWidth: 0, textBaseline: '', measureText: vi.fn((s: string) => ({ width: s.length * 30 })), fillText: vi.fn(), strokeText: vi.fn(), clearRect: vi.fn() };
-    doc = Object.assign(new EventTarget(), { hidden: false, documentElement: { dataset: { artStyle: 'illustration' } }, fonts: { ready: Promise.resolve() }, createElement: vi.fn(() => ({ getContext: () => context, width: 0, height: 0 })) });
+    doc = Object.assign(new EventTarget(), { hidden: false, documentElement: { dataset: { artStyle: 'illustration' } }, fonts: { ready: Promise.resolve(), load: vi.fn().mockResolvedValue([]) }, createElement: vi.fn(() => ({ getContext: () => context, width: 0, height: 0 })) });
     win = new EventTarget();
     vi.stubGlobal('document', doc); vi.stubGlobal('window', win);
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => styles[name] ?? '' }));
@@ -135,12 +155,12 @@ describe('silk renderer lifecycle', () => {
     vi.stubGlobal('innerWidth', 375);
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
   });
-  afterEach(() => vi.unstubAllGlobals());
-  async function start(onFallback = vi.fn()) {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  async function start(onFallback = vi.fn(), overrides: Partial<import('@/components/silk/silk-renderer').SilkRendererOptions> = {}) {
     const { createSilkRenderer } = await import('@/components/silk/silk-renderer');
     const canvas = Object.assign(new EventTarget(), { clientWidth: 375, clientHeight: 200, getBoundingClientRect: () => ({ width: 375, height: 200 }) }) as unknown as HTMLCanvasElement;
-    const controller = createSilkRenderer(canvas, { points: [[0, 100, 0], [375, 100, 0]], ribbonText: 'Thương nhau', width: 40, twist: 1, segments: 400, onFallback });
-    await Promise.resolve();
+    const controller = createSilkRenderer(canvas, { points: [[0, 100, 0], [375, 100, 0]], ribbonText: 'Thương nhau', width: 40, twist: 1, segments: 400, onFallback, ...overrides });
+    for (let i = 0; i < 4; i++) await Promise.resolve();
     return { controller, canvas };
   }
   it('caps DPR, updates the existing mesh through the handle, and releases every GPU resource', async () => {
@@ -152,10 +172,22 @@ describe('silk renderer lifecycle', () => {
     const mesh = scene.children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
     expect(mesh.geometry.getAttribute('position').count).toBeLessThanOrEqual(322);
     expect(mesh.material.depthWrite).toBe(true);
+    const position = mesh.geometry.getAttribute('position');
+    const normal = mesh.geometry.getAttribute('normal');
+    const uv = mesh.geometry.getAttribute('uv');
+    const arrays = [position.array, normal.array, uv.array];
     controller.setPath([[0, 40, 0], [375, 40, 20]]);
     controller.setProgress(0.5);
     expect(mesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(20);
     expect(mesh.material.uniforms.uProgress.value).toBe(0.5);
+    expect(mesh.geometry.getAttribute('position')).toBe(position);
+    expect(mesh.geometry.getAttribute('normal')).toBe(normal);
+    expect(mesh.geometry.getAttribute('uv')).toBe(uv);
+    expect(position.array).toBe(arrays[0]);
+    expect(normal.array).toBe(arrays[1]);
+    expect(uv.array).toBe(arrays[2]);
+    expect((position as import('three').BufferAttribute).version).toBeGreaterThan(0);
+    expect(mesh.material.uniforms.uRepeat.value).toBeGreaterThan(0);
     const geometry = vi.spyOn(mesh.geometry, 'dispose');
     const material = vi.spyOn(mesh.material, 'dispose');
     const edgeMaterial = vi.spyOn((scene.children[1] as typeof mesh).material, 'dispose');
@@ -169,7 +201,7 @@ describe('silk renderer lifecycle', () => {
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
     expect(frames.size).toBe(0);
   });
-  it('stops scheduling while hidden, offscreen or scrolling, then resumes without counting idle time', async () => {
+  it('stops scheduling while hidden or offscreen and keeps scrolling by default', async () => {
     const { controller } = await start();
     tick(0);
     doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange'));
@@ -183,8 +215,50 @@ describe('silk renderer lifecycle', () => {
     expect(frames.size).toBe(1);
     controller.setPaused(true); expect(frames.size).toBe(0);
     controller.setPaused(false); expect(frames.size).toBe(1);
-    win.dispatchEvent(new Event('scroll')); expect(frames.size).toBe(0);
+    win.dispatchEvent(new Event('scroll')); expect(frames.size).toBe(1);
     controller.dispose();
+  });
+  it('opts into scroll pause and draws the latest path on the very first resumed frame', async () => {
+    vi.useFakeTimers();
+    const { controller } = await start(vi.fn(), { pauseWhileScrolling: true });
+    tick(0);
+    const renderer = gpu.instances[0];
+    win.dispatchEvent(new Event('scroll')); expect(frames.size).toBe(0);
+    controller.setPath([[0, 60, 0], [375, 60, 0]]);
+    controller.setPath([[0, 80, 0], [375, 80, 0]]);
+    vi.advanceTimersByTime(179); expect(frames.size).toBe(0);
+    vi.advanceTimersByTime(1); tick(180);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    const scene = renderer.render.mock.calls[1][0] as import('three').Scene;
+    const mesh = scene.children[0] as import('three').Mesh;
+    expect(mesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(60);
+    controller.dispose();
+  });
+  it.each(([[], [[1, 2, 3]], [[NaN, 0, 0], [1, 0, 0]]] as [number, number, number][][]).map((points) => ({ points })))('accepts a pending/invalid initial path $points and recovers without fallback', async ({ points }) => {
+    const fallback = vi.fn();
+    const { controller } = await start(fallback, { points });
+    tick(0); expect(gpu.instances[0].render).not.toHaveBeenCalled();
+    controller.setPath([[0, 40, 0], [375, 40, 0]]); tick(16);
+    expect(gpu.instances[0].render).toHaveBeenCalledOnce();
+    controller.setPath([]); tick(64);
+    expect(gpu.instances[0].render).toHaveBeenCalledTimes(2);
+    const scene = gpu.instances[0].render.mock.calls[1][0] as import('three').Scene;
+    expect((scene.children[0] as import('three').Mesh).geometry.drawRange.count).toBe(0);
+    controller.setPath([[0, 80, 0], [375, 80, 0]]); tick(80);
+    expect(fallback).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+  it('releases the renderer and partial resources if mesh construction throws', async () => {
+    gpu.failConstruction = true;
+    const THREE = await import('three');
+    const geometry = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    const material = vi.spyOn(THREE.ShaderMaterial.prototype, 'dispose');
+    await expect(start()).rejects.toThrow('Mesh allocation failed');
+    expect(gpu.instances[0].dispose).toHaveBeenCalledOnce();
+    expect(gpu.instances[0].forceContextLoss).toHaveBeenCalledOnce();
+    expect(geometry).toHaveBeenCalledOnce();
+    expect(material).toHaveBeenCalledOnce();
+    geometry.mockRestore(); material.mockRestore();
   });
   it('falls back once after slow active frames in the first second and after context loss', async () => {
     const fallback = vi.fn();
@@ -235,6 +309,7 @@ describe('silk renderer lifecycle', () => {
     const THREE = await import('three');
     expect(mesh.material.transparent).toBe(true);
     expect(mesh.material.depthWrite).toBe(false);
+    expect(mesh.material.premultipliedAlpha).toBe(true);
     expect(edges.visible).toBe(true);
     expect(edges.material.blending).toBe(THREE.AdditiveBlending);
     controller.dispose();
@@ -244,7 +319,7 @@ describe('silk renderer lifecycle', () => {
     doc.fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
     const { controller } = await start();
     expect(context.fillText).not.toHaveBeenCalled();
-    ready(); await Promise.resolve(); tick(0);
+    ready(); for (let i = 0; i < 4; i++) await Promise.resolve(); tick(0);
     expect(context.font).toContain('Patrick Hand');
     expect(context.fillText).toHaveBeenCalledWith('Thương nhau', expect.any(Number), expect.any(Number));
     const scene = gpu.instances[0].render.mock.calls[0][0] as import('three').Scene;
@@ -253,7 +328,8 @@ describe('silk renderer lifecycle', () => {
     const old = vi.spyOn(mesh.material.uniforms.uText.value, 'dispose');
     styles = { ...WORLD_PACKS[5].colors, '--hot': '#a12255', '--font-display': 'Tiny5' };
     doc.documentElement.dataset.artStyle = 'pixel';
-    mutation([], {} as MutationObserver); await Promise.resolve();
+    mutation([], {} as MutationObserver); tick(16);
+    for (let i = 0; i < 4; i++) await Promise.resolve();
     const THREE = await import('three');
     expect(old).toHaveBeenCalledOnce();
     expect(mesh.material.uniforms.uText.value.magFilter).toBe(THREE.NearestFilter);
@@ -262,11 +338,44 @@ describe('silk renderer lifecycle', () => {
     expect(context.font).toContain('Tiny5');
     controller.dispose();
   });
+  it('coalesces theme mutations and skips identical resolved colours and fonts', async () => {
+    const { controller } = await start(); tick(0);
+    const initialDraws = context.fillText.mock.calls.length;
+    for (let i = 0; i < 10; i++) mutation([], {} as MutationObserver);
+    tick(16); for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(context.fillText).toHaveBeenCalledTimes(initialDraws);
+    styles['--hot'] = '#a12255';
+    for (let i = 0; i < 10; i++) mutation([], {} as MutationObserver);
+    tick(32); for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(context.fillText).toHaveBeenCalledTimes(initialDraws + 1);
+    controller.dispose();
+  });
+  it('explicitly loads the display font with the ribbon text before measuring or drawing', async () => {
+    let loaded!: () => void;
+    doc.fonts.load.mockReturnValue(new Promise<void>((resolve) => { loaded = resolve; }));
+    const { controller } = await start();
+    expect(doc.fonts.load).toHaveBeenCalledWith('64px "Patrick Hand", cursive', 'Thương nhau');
+    expect(context.measureText).not.toHaveBeenCalled();
+    loaded(); for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(context.fillText).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
   it('does not allocate textures after disposal while fonts are pending', async () => {
     let ready!: () => void;
     doc.fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
     const { controller } = await start(); controller.dispose();
     ready(); await Promise.resolve();
     expect(context.fillText).not.toHaveBeenCalled();
+  });
+  it('cancels a queued theme refresh and ignores a pending explicit font load after disposal', async () => {
+    let loaded!: () => void;
+    doc.fonts.load.mockReturnValue(new Promise<void>((resolve) => { loaded = resolve; }));
+    const { controller } = await start();
+    mutation([], {} as MutationObserver);
+    controller.dispose();
+    expect(frames.size).toBe(0);
+    loaded(); for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(context.fillText).not.toHaveBeenCalled();
+    expect(doc.createElement).not.toHaveBeenCalled();
   });
 });
