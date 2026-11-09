@@ -10,7 +10,7 @@ export const pixelWorld: WorldPack = {
   },
   tokens: { '--motion-ease': 'steps(4)', '--motion-ease-pop': 'steps(4)', '--motion-dur-fast': '120ms', '--motion-dur-base': '200ms', '--motion-dur-slow': '400ms', '--motion-steps': '4', '--motion-curve-1': 'var(--motion-ease-pop)', '--motion-curve-2': 'var(--motion-ease)', '--motion-curve-3': 'var(--motion-ease)', '--motion-curve-4': 'var(--motion-ease-pop)', '--motion-curve-5': 'var(--motion-ease)', '--motion-curve-6': 'var(--motion-ease)', '--motion-curve-7': 'var(--motion-ease)', '--motion-curve-8': 'var(--motion-ease-pop)', '--motion-curve-9': 'var(--motion-ease-pop)', '--motion-curve-10': 'var(--motion-ease)', '--motion-curve-11': 'var(--motion-ease-pop)', '--font-body-scale': '1.15', '--world-pattern': 'linear-gradient(color-mix(in srgb, var(--earth) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--earth) 7%, transparent) 1px, transparent 1px)',
     '--world-pattern-size': '16px 16px', '--world-card-radius': '4px', '--world-sign-radius': '4px',
-    '--world-button-radius': '4px', '--world-display-tracking': '-0.03em' , '--font-display': "var(--ff-tiny5), 'Tiny5', var(--ff-vt323), 'VT323', monospace", '--font-sans': "var(--ff-vt323), 'VT323', monospace" },
+    '--world-button-radius': '4px', '--world-display-tracking': '-0.03em' , '--font-display': "'Tiny5', var(--ff-vt323), monospace", '--font-sans': "var(--ff-vt323), 'VT323', monospace" },
   readableToggle: true,
   mascots: 'pack',
   mascotSize: 512,
