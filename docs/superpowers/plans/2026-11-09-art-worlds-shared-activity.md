@@ -104,7 +104,7 @@
 - [x] Run taste checker against the local private application; report infrastructure errors honestly and waive only requirements conflicting with the approved illustrative app/layout.
 - [x] Fresh whole-branch review with focus list above; fix consequential findings and verify affected tests plus full suite.
 - [x] Inspect source diff and asset weights, commit only project changes; preserve unrelated metadata files.
-- [ ] Deploy through the already-authorized GitHub/Vercel flow when data migration and required push environment configuration are concrete and available. If external access is blocked, finish all local work and report exact remaining deployment step without claiming live success.
+- [x] Deploy through the already-authorized GitHub/Vercel flow when data migration and required push environment configuration are concrete and available. If external access is blocked, finish all local work and report exact remaining deployment step without claiming live success.
 
 ## Execution record
 

@@ -30,3 +30,5 @@ One independent whole-feature review found four Important issues. All were fixed
 - Native computer-use initialization failed (`failed to write kernel assets`), including the supported fallback runtime. Local QA used its own headless browser/profile, not the user's private browser session.
 
 Deployment status is recorded after the GitHub/Vercel release, not inferred from local build success.
+
+Released code353b9ea via GitHub main. Vercel deployment dpl_3Zh1g9vuFUnq4WpiL9VkxBLGLeZV reached READY with production alias https://couple-date-board.vercel.app. Public home, worker, manifest and new art assets returned200; authenticated endpoints returned401 without a session, as intended. No authenticated production mutation was performed.

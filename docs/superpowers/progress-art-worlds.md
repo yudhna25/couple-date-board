@@ -7,7 +7,7 @@ Task 3: implementation complete — service-only atomic RPC, field comparisons, 
 Task 4: implementation complete —4s visible-only cursor polling, history/read state, dedupe, notifications. Resume-gap issue fixed below.
 Task 5: implementation complete —SW + manifest/icons, validated subscriptions, leased push jobs. Vercel team grant renewed by user. Three WEB_PUSH_* variables successfully added to production/preview; no existing PIN/session keys changed. Physical-phone permission/delivery not tested.
 Task 6: integrated and passed 72 Chrome functional checks in BOTH dev and optimized production before final review fixes. Widths320/390/768/1024/1440; all tabs/styles, server theme save, two-session hug, relationship save, memory delete/countdown/restore, intro replay/skip/reduced. Final post-review production run:74/74passed, including retryable500restore and stale ribbon/threshold.
-Task 7: in progress —fresh review completed; four Important findings below fixed in ONE pass, tests218/218,tsc andfinalbuildpass. Browser74/74passed. Needcommit andauthorizedGitHub/Vercel deployment.
+Task 7: in progress —fresh review completed; four Important findings below fixed in ONE pass, tests218/218,tsc andfinalbuildpass. Browser74/74passed. Release complete: code353b9ea pushedmain, Verceldeploymentdpl_3Zh1g9vuFUnq4WpiL9VkxBLGLeZV READY withproductionalias.
 
 Final review findings / fixes:
 - Older theme draft overwrites unrelated remote field: editor now rebases clean fields, preserves original dirty expectations, submits only changed fields, API checks expectations. retry-and-drafts RED→GREEN.
@@ -23,6 +23,6 @@ Ruling: Physical-phone push cannot be proven from unit tests/headless Chrome —
 Ruling: CUA and node_repl initialization failed with 'failed to write kernel assets'; no browser state available. Used isolated headless local Chrome for QA, not private user profiles. User asked asynchronously to run exact tested additive migration in Supabase SQL Editor. No production SQL or destructive test executed.
 
 External: user requested guidance then explicitly confirmed “success rồi”; migration requirement satisfied.
-Vercel project prj_oyj1vQZV2SB1IF4pTRxh5NLWvhbg, team_WWrFcYIHlXwQTzxJP6j6oo4O. Correct access established; metadata only read (decrypt=false). Existingproduction70ac409, no new deploy yet.
-Servers: prod local session59716 on127.0.0.1:3008, isolated memory/test secret. Stop before rebuilding same .next directory.
+Vercel project prj_oyj1vQZV2SB1IF4pTRxh5NLWvhbg, team_WWrFcYIHlXwQTzxJP6j6oo4O. Correct access established; metadata only read (decrypt=false). Production353b9ea READY. Publichome/newworker/manifest/fiveworldassets200; privateactivity/push/theme401withoutsession, asintended.
+Localtestserver22485 stopped afterfinalQA; no userdevelopmentserver was stopped.
 Unrelated two *.metadata.json untracked files must remain uncommitted.
