@@ -1,4 +1,5 @@
 import type { WorldUi } from '../ui';
+import { icons } from './icons';
 
-const ui: WorldUi = {};
+const ui: WorldUi = { icons };
 export default ui;

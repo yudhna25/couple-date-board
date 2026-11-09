@@ -1,1 +1,73 @@
-/* retro world skin */
+/* CRT glass is shaded only at the edge; the stripe occupies its own space. */
+:root[data-art-style='retro'] .tactile-card,
+:root[data-art-style='retro'] .sign,
+:root[data-art-style='retro'] .mini-sign,
+:root[data-art-style='retro'] .sheet-modal,
+:root[data-art-style='retro'] .notification-sheet,
+:root[data-art-style='retro'] .notification-toast,
+:root[data-art-style='retro'] .undo-bar,
+:root[data-art-style='retro'] .tabbar-track,
+:root[data-art-style='retro'] .event-card,
+:root[data-art-style='retro'] .st,
+:root[data-art-style='retro'] .pin-gate {
+  border-radius: 18px / 22px;
+  background-image: none;
+  box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--ink) 8%, transparent), 0 3px 0 var(--border);
+}
+:root[data-art-style='retro'] .tactile-card::before {
+  content: ''; display: block; height: 6px; margin-bottom: 10px;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, var(--hot) 0 2px, var(--sun) 2px 4px, var(--water) 4px 6px);
+  pointer-events: none;
+}
+:root[data-art-style='retro'] .tactile-btn,
+:root[data-art-style='retro'] .chip,
+:root[data-art-style='retro'] .tool-btn,
+:root[data-art-style='retro'] .sheet-close,
+:root[data-art-style='retro'] .notification-bell,
+:root[data-art-style='retro'] .partner-switch,
+:root[data-art-style='retro'] .partner-chip { border-radius: 10px; box-shadow: var(--world-press-shadow); }
+:root[data-art-style='retro'] .tactile-btn:active:not(:disabled),
+:root[data-art-style='retro'] .chip:active:not(:disabled),
+:root[data-art-style='retro'] .tool-btn:active:not(:disabled),
+:root[data-art-style='retro'] .sheet-close:active:not(:disabled),
+:root[data-art-style='retro'] .notification-bell:active:not(:disabled),
+:root[data-art-style='retro'] .partner-switch:active:not(:disabled),
+:root[data-art-style='retro'] .partner-chip:active:not(:disabled) { transform: translateY(var(--world-press-offset)); box-shadow: none; }
+:root[data-art-style='retro'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
+:root[data-art-style='retro'] select,
+:root[data-art-style='retro'] textarea { border-radius: 10px; max-width: 100%; box-shadow: inset 0 0 0 1px var(--border); }
+:root[data-art-style='retro'] input:not([type='radio']):not([type='checkbox']):not([type='file']):focus-visible,
+:root[data-art-style='retro'] select:focus-visible,
+:root[data-art-style='retro'] textarea:focus-visible { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 5px var(--focus, var(--violet)); }
+:root[data-art-style='retro'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+:root[data-art-style='retro'] select[aria-invalid='true'],
+:root[data-art-style='retro'] textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 4px var(--danger-ink); }
+:root[data-art-style='retro'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true']:focus-visible,
+:root[data-art-style='retro'] select[aria-invalid='true']:focus-visible,
+:root[data-art-style='retro'] textarea[aria-invalid='true']:focus-visible { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 4px var(--danger-ink), 0 0 0 7px var(--focus, var(--violet)); }
+:root[data-art-style='retro'] .pin-input { letter-spacing: .3em; }
+:root[data-art-style='retro'] .tabbar-pill { border-radius: 12px; box-shadow: inset 0 -3px var(--border); }
+:root[data-art-style='retro'] .tabbar-btn { border-radius: 12px; }
+:root[data-art-style='retro'] .st-node,
+:root[data-art-style='retro'] .pin { border-radius: 10px; box-shadow: 0 3px 0 var(--border); }
+:root[data-art-style='retro'] .book,
+:root[data-art-style='retro'] .book-left-base,
+:root[data-art-style='retro'] .leaf-face { border-radius: 18px / 22px; }
+:root[data-art-style='retro'] .book-left-base,
+:root[data-art-style='retro'] .leaf-face { box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-art-style='retro'] .ui-icon { stroke-width: 3; }
+:root[data-art-style='retro'] .theme-live-preview { background-image: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='retro'] .tactile-card::before { animation: retro-roll 900ms var(--motion-ease) 1; }
+  @keyframes retro-roll { from { transform: scaleX(.9); opacity: .5; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='retro'] .tactile-btn:active:not(:disabled),
+  :root[data-art-style='retro'] .chip:active:not(:disabled),
+  :root[data-art-style='retro'] .tool-btn:active:not(:disabled),
+  :root[data-art-style='retro'] .sheet-close:active:not(:disabled),
+  :root[data-art-style='retro'] .notification-bell:active:not(:disabled),
+  :root[data-art-style='retro'] .partner-switch:active:not(:disabled),
+  :root[data-art-style='retro'] .partner-chip:active:not(:disabled) { transform: none; }
+}
