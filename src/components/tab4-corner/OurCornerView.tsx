@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CoupleArt } from '@/components/CoupleArt';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
+import { Sheet } from '@/components/Sheet';
 import { ProfileSheet } from '@/components/tab4-corner/ProfileSheet';
 import { burstHearts, flyHearts } from '@/lib/hearts';
 import { computeCoupleStats } from '@/lib/ratings';
+import { daysTogether, validateRelationshipDate } from '@/lib/relationship';
 import {
   DatePlan,
   DateRating,
@@ -25,6 +27,94 @@ interface OurCornerViewProps {
   onChangeThreshold: (value: number) => Promise<void>;
   onResolveNote: (dateId: string, ratingId: string) => Promise<void>;
   onSaveProfile: (partnerId: PartnerId, patch: Partial<PartnerProfile>) => Promise<void>;
+  onSaveRelationship: (startDate: string) => Promise<void>;
+  onInteraction: (kind: 'hug' | 'poke', targetId: PartnerId) => Promise<void>;
+}
+
+const GMT7_MS = 7 * 60 * 60 * 1000;
+const INTERACTION_COOLDOWN_MS = 5_000;
+
+function calendarInput(value: string, nowMs: number): string {
+  if (validateRelationshipDate(value, nowMs).ok) return value;
+  if (daysTogether(value, nowMs) === 0) return '';
+  return new Date(Date.parse(value) + GMT7_MS).toISOString().slice(0, 10);
+}
+
+function RelationshipSheet({ start, nowMs, onSave, onClose, onSaved }: {
+  start: string;
+  nowMs: number;
+  onSave: (startDate: string) => Promise<void>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState(() => calendarInput(start, nowMs));
+  const [saving, setSaving] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const validation = validateRelationshipDate(draft, nowMs);
+  const validationError = !validation.ok && (attempted || draft !== '') ? validation.error : null;
+  const today = new Date(nowMs + GMT7_MS).toISOString().slice(0, 10);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (inFlight.current) return;
+    setAttempted(true);
+    if (!validation.ok) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(validation.startDate);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : 'Chưa lưu được ngày bắt đầu. Thử lại nhé.');
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Sheet title="Ngày bắt đầu của hai đứa" onClose={saving ? undefined : onClose} maxWidth={460} className="couple-details-sheet relationship-sheet">
+      <form className="date-form relationship-form" onSubmit={submit} noValidate aria-busy={saving}>
+        <div className="field">
+          <label className="field-label" htmlFor="relationship-start">Ngày bắt đầu</label>
+          <input
+            id="relationship-start"
+            className="text-input"
+            type="date"
+            min="0001-01-01"
+            max={today}
+            value={draft}
+            required
+            disabled={saving}
+            data-autofocus
+            aria-invalid={validationError ? true : undefined}
+            aria-describedby={`relationship-date-hint${validationError ? ' relationship-date-error' : ''}`}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setAttempted(true);
+              setError(null);
+            }}
+          />
+          <p id="relationship-date-hint" className="field-hint">Tính theo ngày lịch GMT+7. Ngày bắt đầu là ngày thứ 1.</p>
+          {validationError && <p id="relationship-date-error" className="form-error" role="alert">{validationError}</p>}
+        </div>
+        <div className="relationship-preview" role="status" aria-live="polite" aria-atomic="true">
+          <span>Số ngày bên nhau đến hôm nay</span>
+          <strong className="display-title tabular-nums">{validation.ok ? `${daysTogether(validation.startDate, nowMs)} ngày` : '—'}</strong>
+        </div>
+        {error && <p className="form-error couple-details-error" role="alert">{error}</p>}
+        <div className="sheet-actions">
+          <button type="button" className="tactile-btn ghost" disabled={saving} onClick={onClose}>Để sau</button>
+          <button type="submit" className="tactile-btn hot" disabled={saving || !validation.ok}>
+            {saving ? 'Đang lưu…' : 'Lưu ngày bắt đầu'}
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
 }
 
 export function OurCornerView({
@@ -38,12 +128,45 @@ export function OurCornerView({
   onChangeThreshold,
   onResolveNote,
   onSaveProfile,
+  onSaveRelationship,
+  onInteraction,
 }: OurCornerViewProps) {
   const [boingPartner, setBoingPartner] = useState<PartnerId | null>(null);
   const [editingOwn, setEditingOwn] = useState(false);
   const [nickDraft, setNickDraft] = useState<Record<PartnerId, string>>({ partner_a: '', partner_b: '' });
-  const [hugging, setHugging] = useState(false);
+  const [editingRelationship, setEditingRelationship] = useState(false);
+  const [relationshipSaved, setRelationshipSaved] = useState(false);
+  const [interactionPending, setInteractionPending] = useState<'hug' | 'poke' | null>(null);
+  const [interactionError, setInteractionError] = useState<string | null>(null);
+  const [interactionMessage, setInteractionMessage] = useState<string | null>(null);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [interactionClock, setInteractionClock] = useState(0);
+  const [savingAction, setSavingAction] = useState<string | null>(null);
+  const [cornerError, setCornerError] = useState<string | null>(null);
+  const interactionInFlight = useRef(false);
+  const interactionDeadline = useRef(0);
+  const actionInFlight = useRef(false);
+  const boingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
   const avatarRefs = useRef<Record<PartnerId, HTMLSpanElement | null>>({ partner_a: null, partner_b: null });
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (boingTimer.current) clearTimeout(boingTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const timer = setInterval(() => {
+      const time = Date.now();
+      setInteractionClock(time);
+      if (time >= cooldownUntil) clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [cooldownUntil]);
 
   const archivedDates = dates.filter(
     (d) => d.status === 'archived' || d.status === 'pending_rating'
@@ -56,32 +179,83 @@ export function OurCornerView({
     threshold
   );
   const other: PartnerId = viewerId === 'partner_a' ? 'partner_b' : 'partner_a';
+  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - interactionClock) / 1000));
+  const interactionDisabled = interactionPending !== null || cooldownSeconds > 0;
 
   function triggerBuddyBoing(pid: PartnerId) {
+    if (boingTimer.current) clearTimeout(boingTimer.current);
     setBoingPartner(pid);
-    setTimeout(() => setBoingPartner((cur) => (cur === pid ? null : cur)), 650);
+    boingTimer.current = setTimeout(() => setBoingPartner(null), 650);
   }
 
-  async function sendHug() {
-    const from = avatarRefs.current[viewerId];
-    const to = avatarRefs.current[other];
-    if (!from || !to || hugging) return;
-    setHugging(true);
-    await flyHearts(from, to, 10);
+  async function sendInteraction(kind: 'hug' | 'poke', point?: { x: number; y: number }) {
+    const time = Date.now();
+    if (interactionInFlight.current || time < interactionDeadline.current) return;
+    interactionInFlight.current = true;
+    interactionDeadline.current = time + INTERACTION_COOLDOWN_MS;
+    setCooldownUntil(interactionDeadline.current);
+    setInteractionClock(time);
+    setInteractionPending(kind);
+    setInteractionError(null);
+    setInteractionMessage(null);
+    try {
+      await onInteraction(kind, other);
+    } catch (cause) {
+      if (mounted.current) {
+        setInteractionError(cause instanceof Error && cause.message ? cause.message : 'Chưa gửi được. Thử lại sau vài giây nhé.');
+      }
+      return;
+    } finally {
+      interactionDeadline.current = Date.now() + INTERACTION_COOLDOWN_MS;
+      interactionInFlight.current = false;
+      if (mounted.current) {
+        setInteractionClock(Date.now());
+        setCooldownUntil(interactionDeadline.current);
+        setInteractionPending(null);
+      }
+    }
+    if (!mounted.current) return;
+    // Celebrate only after the shared server command has succeeded.
+    setInteractionMessage(kind === 'hug' ? `Đã gửi một cái ôm cho ${partners[other].displayName}.` : `Đã chọc yêu ${partners[other].displayName}.`);
     triggerBuddyBoing(other);
-    setHugging(false);
+    try {
+      const from = avatarRefs.current[viewerId];
+      const to = avatarRefs.current[other];
+      if (kind === 'hug' && from && to) await flyHearts(from, to, 10);
+      if (kind === 'poke' && point) burstHearts(point.x, point.y, 8);
+    } catch {
+      // Animation failure must not turn an already-saved interaction into a failed send.
+    }
+  }
+
+  async function saveCornerChange(key: string, action: () => Promise<void>): Promise<boolean> {
+    if (actionInFlight.current) return false;
+    actionInFlight.current = true;
+    setSavingAction(key);
+    setCornerError(null);
+    try {
+      await action();
+      return true;
+    } catch (cause) {
+      setCornerError(cause instanceof Error && cause.message ? cause.message : 'Chưa lưu được thay đổi. Thử lại nhé.');
+      return false;
+    } finally {
+      actionInFlight.current = false;
+      setSavingAction(null);
+    }
   }
 
   async function addNick(pid: PartnerId) {
     const n = nickDraft[pid].trim();
     const list = partners[pid].nicknames || [];
     if (!n || list.includes(n)) return;
-    await onSaveProfile(pid, { nicknames: [...list, n] });
-    setNickDraft((d) => ({ ...d, [pid]: '' }));
+    if (await saveCornerChange(`nick-${pid}`, () => onSaveProfile(pid, { nicknames: [...list, n] }))) {
+      setNickDraft((d) => ({ ...d, [pid]: '' }));
+    }
   }
 
   return (
-    <section aria-labelledby="corner-heading">
+    <section aria-labelledby="corner-heading" className="couple-details corner-details">
       <div className="page-head">
         <h2 id="corner-heading" className="display-title page-title">
           Góc đôi mình
@@ -102,11 +276,20 @@ export function OurCornerView({
               <button
                 type="button"
                 className="buddy-face"
+                disabled={!isMe && interactionDisabled}
+                aria-busy={!isMe && interactionPending === 'poke'}
                 onClick={(e) => {
-                  triggerBuddyBoing(pid);
-                  burstHearts(e.clientX || e.currentTarget.getBoundingClientRect().left + 48, e.clientY || e.currentTarget.getBoundingClientRect().top + 48, 8);
+                  if (isMe) {
+                    setEditingOwn(true);
+                    return;
+                  }
+                  const bounds = e.currentTarget.getBoundingClientRect();
+                  void sendInteraction('poke', {
+                    x: e.clientX || bounds.left + bounds.width / 2,
+                    y: e.clientY || bounds.top + bounds.height / 2,
+                  });
                 }}
-                aria-label={`Chọc ${p.displayName}`}
+                aria-label={isMe ? 'Sửa hồ sơ của bạn' : `Chọc yêu ${p.displayName}${cooldownSeconds ? `, đợi ${cooldownSeconds} giây` : ''}`}
               >
                 <PartnerAvatar partner={p} size={96} ref={(el) => { avatarRefs.current[pid] = el; }} />
               </button>
@@ -134,14 +317,14 @@ export function OurCornerView({
                   </button>
                 ) : (
                   <>
-                    <button type="button" className="tactile-btn hot" onClick={sendHug} disabled={hugging}>
-                      {hugging ? 'Đang gửi…' : 'Gửi một cái ôm'}
+                    <button type="button" className="tactile-btn hot" onClick={() => void sendInteraction('hug')} disabled={interactionDisabled} aria-busy={interactionPending === 'hug'}>
+                      {interactionPending ? 'Đang gửi…' : cooldownSeconds ? `Đợi ${cooldownSeconds}s` : 'Gửi một cái ôm'}
                     </button>
                     <form
                       className="todo-add nick-add"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        addNick(pid);
+                        void addNick(pid);
                       }}
                     >
                       <label htmlFor={`nick-${pid}`} className="visually-hidden">
@@ -153,10 +336,11 @@ export function OurCornerView({
                         maxLength={24}
                         placeholder={`Biệt danh mới cho ${p.displayName}`}
                         value={nickDraft[pid]}
+                        disabled={savingAction !== null}
                         onChange={(e) => setNickDraft((d) => ({ ...d, [pid]: e.target.value }))}
                       />
-                      <button type="submit" className="tactile-btn ghost">
-                        Thêm
+                      <button type="submit" className="tactile-btn ghost" disabled={savingAction !== null || !nickDraft[pid].trim()}>
+                        {savingAction === `nick-${pid}` ? 'Đang lưu…' : 'Thêm'}
                       </button>
                     </form>
                   </>
@@ -167,6 +351,12 @@ export function OurCornerView({
         })}
       </div>
 
+      <div className="corner-feedback">
+        {interactionError && <p className="form-error" role="alert">{interactionError}</p>}
+        <p className="field-hint" role="status" aria-live="polite">{interactionMessage || (interactionPending ? 'Đang gửi đến người ấy…' : '')}</p>
+        {cornerError && <p className="form-error" role="alert">{cornerError}</p>}
+      </div>
+
       {editingOwn && (
         <ProfileSheet
           profile={partners[viewerId]}
@@ -175,22 +365,35 @@ export function OurCornerView({
         />
       )}
 
+      {editingRelationship && (
+        <RelationshipSheet
+          start={relationshipStartIso}
+          nowMs={nowMs}
+          onSave={onSaveRelationship}
+          onClose={() => setEditingRelationship(false)}
+          onSaved={() => {
+            setEditingRelationship(false);
+            setRelationshipSaved(true);
+          }}
+        />
+      )}
+
       {/* Love Statistics Dashboard */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="couple-stats-grid">
         <div className="tactile-card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--muted)' }}>
             SỐ NGÀY BÊN NHAU
           </div>
           <div className="display-title tabular-nums" style={{ fontSize: '2.4rem', color: 'var(--hot)' }}>
-            {stats.daysTogether} ngày
+            {stats.daysTogether > 0 ? `${stats.daysTogether} ngày` : '—'}
           </div>
+          <button type="button" className="tactile-btn ghost relationship-edit" onClick={() => {
+            setRelationshipSaved(false);
+            setEditingRelationship(true);
+          }}>
+            Sửa ngày bắt đầu
+          </button>
+          {relationshipSaved && <p className="field-hint relationship-saved" role="status">Đã lưu ngày bắt đầu của hai đứa.</p>}
         </div>
 
         <div className="tactile-card" style={{ textAlign: 'center' }}>
@@ -237,7 +440,11 @@ export function OurCornerView({
             id="threshold-select"
             className="text-input threshold-select"
             value={threshold}
-            onChange={(e) => onChangeThreshold(Number(e.target.value))}
+            disabled={savingAction !== null}
+            onChange={(e) => {
+              const value = Number(e.target.value);
+              void saveCornerChange('threshold', () => onChangeThreshold(value));
+            }}
           >
             {[4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8].map((v) => (
               <option key={v} value={v}>
@@ -262,9 +469,10 @@ export function OurCornerView({
                 <button
                   type="button"
                   className="tactile-btn ghost letter-done"
-                  onClick={() => onResolveNote(note.dateId, note.ratingId)}
+                  disabled={savingAction !== null}
+                  onClick={() => void saveCornerChange(note.ratingId, () => onResolveNote(note.dateId, note.ratingId))}
                 >
-                  Đã nói chuyện rồi
+                  {savingAction === note.ratingId ? 'Đang cất…' : 'Đã nói chuyện rồi'}
                 </button>
               </div>
             ))}

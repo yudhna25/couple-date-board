@@ -1,0 +1,78 @@
+{
+  "style": "lollipop",
+  "source": "exec-c358b4bf-95db-4921-bf2b-8ed5eae3aab8.png",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 512,
+      "height": 512,
+      "bytes": 107548
+    },
+    {
+      "art": "love",
+      "width": 512,
+      "height": 512,
+      "bytes": 109164
+    },
+    {
+      "art": "shy",
+      "width": 512,
+      "height": 512,
+      "bytes": 117810
+    },
+    {
+      "art": "sulk",
+      "width": 512,
+      "height": 512,
+      "bytes": 111498
+    },
+    {
+      "art": "hug",
+      "width": 512,
+      "height": 512,
+      "bytes": 133088
+    },
+    {
+      "art": "selfie",
+      "width": 512,
+      "height": 512,
+      "bytes": 115064
+    },
+    {
+      "art": "cheers",
+      "width": 512,
+      "height": 512,
+      "bytes": 116958
+    },
+    {
+      "art": "adventure",
+      "width": 512,
+      "height": 512,
+      "bytes": 136322
+    },
+    {
+      "art": "boy",
+      "width": 512,
+      "height": 512,
+      "bytes": 83018
+    },
+    {
+      "art": "girl",
+      "width": 512,
+      "height": 512,
+      "bytes": 82600
+    },
+    {
+      "art": "boyFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 96526
+    },
+    {
+      "art": "girlFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 98964
+    }
+  ]
+}

@@ -1,153 +1,233 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { FONT_PAIRS, PALETTE_PRESETS } from '@/lib/theme';
-import { ApplyScope, FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ART_STYLES, getArtWorld, resolveArtStyle } from '@/lib/art-worlds';
+import {
+  CUSTOM_COLOR_KEYS, FONT_PAIRS, getPalettePresets, normalizeCustomColor,
+  resolveThemeVariables, themesEqual,
+} from '@/lib/theme';
+import { CoupleArt } from '@/components/CoupleArt';
+import { rebaseThemeEdit } from '@/lib/theme-edit';
+import type { ApplyScope, ArtStyle, FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
 
-interface ThemeStudioViewProps {
+export interface ThemeStudioViewProps {
   theme: ThemeConfig;
-  onSaveTheme: (nextTheme: ThemeConfig) => Promise<void>;
-  /** Paints a draft onto the page without saving it. */
+  onSaveTheme: (nextTheme: ThemeConfig, baseline?: ThemeConfig) => Promise<void>;
+  /** Paints a draft locally; this callback must not persist or emit activity. */
   onPreviewTheme: (draft: ThemeConfig) => void;
+  onReplayIntro?: () => void;
 }
 
-const CUSTOM_FIELDS: Array<{ key: '--bg' | '--card' | '--sun' | '--hot' | '--violet'; label: string }> = [
-  { key: '--bg', label: 'Nền' },
-  { key: '--card', label: 'Thẻ' },
-  { key: '--sun', label: 'Bảng hiệu' },
-  { key: '--hot', label: 'Ruy-băng' },
-  { key: '--violet', label: 'Điểm nhấn' },
-];
+const COLOR_LABELS = {
+  '--bg': 'Nền', '--card': 'Thẻ', '--sun': 'Bảng hiệu', '--hot': 'Ruy-băng', '--violet': 'Điểm nhấn',
+} as const;
 
-export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme }: ThemeStudioViewProps) {
+export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIntro }: ThemeStudioViewProps) {
   const [draft, setDraft] = useState<ThemeConfig>(theme);
+  const [saved, setSaved] = useState<ThemeConfig>(theme);
   const [saving, setSaving] = useState(false);
-  const savedRef = useRef<ThemeConfig>(theme);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const savedRef = useRef(theme);
+  const editBaseRef = useRef(theme);
+  const draftRef = useRef(draft);
   const previewRef = useRef(onPreviewTheme);
+  const mountedRef = useRef(false);
+  const savingRef = useRef(false);
+  const id = useId();
   previewRef.current = onPreviewTheme;
+  draftRef.current = draft;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(savedRef.current);
+  const dirty = !themesEqual(draft, saved);
+  const style = resolveArtStyle(draft.artStyle);
+  const world = getArtWorld(style);
+  const vars = resolveThemeVariables(draft);
+  const palettes = getPalettePresets(style);
+  const adjustedCard = draft.palettePreset === 'custom'
+    && normalizeCustomColor(draft.customVars?.['--card']) !== undefined
+    && normalizeCustomColor(draft.customVars?.['--card']) !== vars['--card'];
 
-  // Preview every change live; leaving the tab without saving puts the saved look back.
+  // Board refreshes can bring a newer saved theme while this tab is open.
   useEffect(() => {
-    previewRef.current(draft);
-  }, [draft]);
-  useEffect(() => () => previewRef.current(savedRef.current), []);
+    const previous = savedRef.current;
+    if (themesEqual(previous, theme)) return;
+    const edit = rebaseThemeEdit(draftRef.current, editBaseRef.current, theme);
+    const nextDraft = edit.draft;
+    editBaseRef.current = edit.baseline;
+    savedRef.current = theme;
+    setSaved(theme);
+    setDraft(nextDraft);
+    if (!themesEqual(nextDraft, theme)) {
+      setNotice('Giao diện đã được cập nhật ở nơi khác. Bản nháp của bạn vẫn được giữ; Hoàn tác để xem bản mới.');
+    } else {
+      setNotice(null);
+    }
+  }, [theme]);
 
-  async function handleApply(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      previewRef.current(savedRef.current);
+    };
+  }, []);
+
+  useEffect(() => { previewRef.current(draft); }, [draft, theme]);
+
+  function edit(change: (current: ThemeConfig) => ThemeConfig) {
+    setError(null);
+    setDraft(change);
+  }
+
+  function selectWorld(artStyle: ArtStyle) {
+    edit((current) => ({
+      ...current, artStyle, palettePreset: 'warm_sun', customVars: {},
+      fontPair: getArtWorld(artStyle).fontPair,
+    }));
+  }
+
+  function selectCustom() {
+    edit((current) => {
+      const colors = resolveThemeVariables(current.customVars ? { ...current, palettePreset: 'custom' } : current);
+      const customVars = Object.fromEntries(CUSTOM_COLOR_KEYS.map((key) => [key, colors[key]]));
+      return { ...current, palettePreset: 'custom', customVars };
+    });
+  }
+
+  function cancel() {
+    if (savingRef.current) return;
+    setDraft(savedRef.current);
+    editBaseRef.current = savedRef.current;
+    setError(null);
+    setNotice(null);
+  }
+
+  async function handleApply(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingRef.current || themesEqual(draftRef.current, savedRef.current)) return;
+    const submitted = draftRef.current;
+    const beforeSave = savedRef.current;
+    savingRef.current = true;
     setSaving(true);
+    setError(null);
     try {
-      await onSaveTheme(draft);
-      savedRef.current = draft;
+      await onSaveTheme(submitted, editBaseRef.current);
+      if (!mountedRef.current) return;
+      // A response may arrive after a newer parent update. Do not roll its baseline back.
+      if (themesEqual(savedRef.current, beforeSave) || themesEqual(savedRef.current, submitted)) {
+        savedRef.current = submitted;
+        editBaseRef.current = submitted;
+        setSaved(submitted);
+        setNotice(null);
+      } else {
+        setNotice('Có cập nhật mới trong lúc lưu. Bản nháp vẫn được giữ; Hoàn tác để xem giao diện mới.');
+      }
+    } catch (cause) {
+      if (mountedRef.current) {
+        setError(cause instanceof Error ? cause.message : 'Chưa lưu được giao diện. Bạn thử lại nhé.');
+      }
     } finally {
-      setSaving(false);
+      savingRef.current = false;
+      if (mountedRef.current) setSaving(false);
     }
   }
 
-  const presetKeys = Object.keys(PALETTE_PRESETS) as Array<Exclude<PalettePreset, 'custom'>>;
-
   return (
-    <section aria-labelledby="theme-heading">
+    <section className="theme-studio" aria-labelledby={`${id}-heading`}>
       <div className="page-head">
-        <h2 id="theme-heading" className="display-title page-title">
-          Giao diện
-        </h2>
-        <p className="page-lead">Đổi màu, phông chữ và dòng chữ trên ruy-băng. Bạn thấy ngay khi chọn, bấm Lưu để giữ lại.</p>
+        <h2 id={`${id}-heading`} className="display-title page-title">Giao diện</h2>
+        <p className="page-lead">Chọn thế giới của hai đứa, rồi pha chút màu riêng. Xem ngay khi chọn, Lưu để giữ lại.</p>
+        {onReplayIntro ? <button type="button" className="tactile-btn ghost theme-replay" onClick={onReplayIntro}>Xem lại intro</button> : null}
       </div>
 
-      <form onSubmit={handleApply} className="theme-form">
-        <fieldset className="tactile-card">
+      <form onSubmit={handleApply} className="theme-form" aria-busy={saving} aria-describedby={error ? `${id}-error` : undefined}>
+        <fieldset className="tactile-card" disabled={saving}>
+          <legend className="display-title card-title">Thế giới của hai đứa</legend>
+          <div className="art-world-grid">
+            {ART_STYLES.map((key) => {
+              const option = getArtWorld(key);
+              const previewVars = resolveThemeVariables({ ...draft, artStyle: key, palettePreset: 'warm_sun', customVars: undefined, fontPair: option.fontPair });
+              return (
+                <label key={key} className={`art-world-card ${style === key ? 'is-on' : ''}`} data-art-style={key} style={previewVars as React.CSSProperties}>
+                  <input type="radio" name="art-world" value={key} className="visually-hidden" checked={style === key}
+                    aria-describedby={`${id}-${key}-description`} onChange={() => selectWorld(key)} />
+                  <span className="art-world-scene" aria-hidden="true">
+                    <span className="art-world-mini-sign">Hẹn hò nhé</span>
+                    <CoupleArt art="love" artStyle={key} decorative loading="lazy" />
+                  </span>
+                  <span className="art-world-label"><span>{option.label}</span><span className="art-world-check" aria-hidden="true">{style === key ? '✓' : '○'}</span></span>
+                  <span id={`${id}-${key}-description`} className="art-world-description">{option.description}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="theme-live-preview" data-art-style={style} style={vars as React.CSSProperties} aria-label={`Xem trước ${world.label}`}>
+          <div className="theme-preview-sign">
+            <span className="theme-preview-eyebrow">{world.label}</span>
+            <span className="display-title theme-preview-title">Our Date Board</span>
+            <span className="theme-preview-ribbon">{draft.ribbonText || 'Dòng chữ của hai đứa'}</span>
+          </div>
+          <CoupleArt art="greet" artStyle={style} decorative className="theme-preview-couple" />
+          <p className="theme-preview-note">{dirty ? 'Bản xem trước · chưa lưu' : 'Giao diện đang dùng'}</p>
+        </div>
+
+        <fieldset className="tactile-card" disabled={saving}>
           <legend className="display-title card-title">Bảng màu</legend>
           <div className="palette-grid">
-            {presetKeys.map((key) => {
-              const p = PALETTE_PRESETS[key];
-              const on = draft.palettePreset === key;
+            {(Object.keys(palettes) as Array<Exclude<PalettePreset, 'custom'>>).map((key) => {
+              const colors = resolveThemeVariables({ ...draft, palettePreset: key });
               return (
-                <label key={key} className={`palette-card ${on ? 'is-on' : ''}`} style={{ background: p.vars['--bg'], color: p.vars['--ink'] }}>
-                  <input
-                    type="radio"
-                    name="palette"
-                    className="visually-hidden"
-                    checked={on}
-                    onChange={() => setDraft({ ...draft, palettePreset: key })}
-                  />
-                  <span
-                    className="palette-sign"
-                    aria-hidden="true"
-                    style={{ background: p.vars['--sun'], borderColor: p.vars['--border'] }}
-                  >
-                    <span className="palette-ribbon" style={{ background: p.vars['--hot'] }} />
-                    <span className="palette-dot" style={{ background: p.vars['--violet'] }} />
+                <label key={key} className={`palette-card ${draft.palettePreset === key ? 'is-on' : ''}`}
+                  style={{ background: colors['--bg'], color: colors['--ink'], borderColor: colors['--border'] }}>
+                  <input type="radio" name="palette" value={key} className="visually-hidden" checked={draft.palettePreset === key}
+                    onChange={() => edit((current) => ({ ...current, palettePreset: key }))} />
+                  <span className="palette-sign" aria-hidden="true" style={{ background: colors['--sun'], borderColor: colors['--border'] }}>
+                    <span className="palette-ribbon" style={{ background: colors['--hot'], borderColor: colors['--border'] }} />
+                    <span className="palette-dot" style={{ background: colors['--violet'], borderColor: colors['--border'] }} />
                   </span>
-                  <span className="palette-name">{p.label}</span>
+                  <span className="palette-name">{palettes[key].label}</span>
                 </label>
               );
             })}
             <label className={`palette-card is-custom ${draft.palettePreset === 'custom' ? 'is-on' : ''}`}>
-              <input
-                type="radio"
-                name="palette"
-                className="visually-hidden"
-                checked={draft.palettePreset === 'custom'}
-                onChange={() =>
-                  setDraft({
-                    ...draft,
-                    palettePreset: 'custom',
-                    customVars: draft.customVars || {
-                      '--bg': '#FFF0F5',
-                      '--card': '#FFFFFF',
-                      '--sun': '#FFD366',
-                      '--hot': '#FC322A',
-                      '--violet': '#7F5BFD',
-                    },
-                  })
-                }
-              />
-              <span className="palette-sign custom" aria-hidden="true" />
-              <span className="palette-name">Tự pha màu</span>
+              <input type="radio" name="palette" value="custom" className="visually-hidden" checked={draft.palettePreset === 'custom'} onChange={selectCustom} />
+              <span className="palette-sign custom" aria-hidden="true" /><span className="palette-name">Tự pha màu</span>
             </label>
           </div>
-
-          {draft.palettePreset === 'custom' && (
-            <div className="custom-colors">
-              {CUSTOM_FIELDS.map((f) => (
-                <label key={f.key} className="color-field">
-                  <input
-                    type="color"
-                    value={draft.customVars?.[f.key] || '#FFD366'}
-                    onChange={(e) =>
-                      setDraft({ ...draft, customVars: { ...draft.customVars, [f.key]: e.target.value } })
-                    }
-                  />
-                  <span>{f.label}</span>
-                </label>
-              ))}
-            </div>
-          )}
+          {draft.palettePreset === 'custom' ? (
+            <>
+              <div className="custom-colors">
+                {CUSTOM_COLOR_KEYS.map((key) => (
+                  <label key={key} className="color-field">
+                    <input type="color" value={normalizeCustomColor(draft.customVars?.[key]) || vars[key]}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        edit((current) => ({ ...current, customVars: { ...current.customVars, [key]: value } }));
+                      }} />
+                    <span>{COLOR_LABELS[key]}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="theme-color-help">Màu chữ tự cân để dễ đọc trên nền và thẻ.</p>
+              {adjustedCard ? <p className="theme-color-help" role="status">Màu thẻ đang dùng màu nền để giữ chữ rõ. Chọn hai màu nền gần nhau để pha riêng màu thẻ.</p> : null}
+            </>
+          ) : null}
         </fieldset>
 
-        <fieldset className="tactile-card">
+        <fieldset className="tactile-card" disabled={saving}>
           <legend className="display-title card-title">Phông chữ</legend>
           <div className="font-grid">
-            {(Object.keys(FONT_PAIRS) as FontPair[]).map((fk) => {
-              const f = FONT_PAIRS[fk];
-              const on = draft.fontPair === fk;
+            {(Object.keys(FONT_PAIRS) as FontPair[]).map((key) => {
+              const fonts = FONT_PAIRS[key];
+              const fontVars = resolveThemeVariables({ ...draft, fontPair: key });
               return (
-                <label key={fk} className={`font-card ${on ? 'is-on' : ''}`}>
-                  <input
-                    type="radio"
-                    name="font"
-                    className="visually-hidden"
-                    checked={on}
-                    onChange={() => setDraft({ ...draft, fontPair: fk })}
-                  />
-                  <span className="font-sample" style={{ fontFamily: f.display }}>
-                    Hẹn hò nhé
-                  </span>
-                  <span className="font-name" style={{ fontFamily: f.sans }}>
-                    {f.label}
-                  </span>
+                <label key={key} className={`font-card ${draft.fontPair === key ? 'is-on' : ''}`}>
+                  <input type="radio" name="font" value={key} className="visually-hidden" checked={draft.fontPair === key}
+                    onChange={() => edit((current) => ({ ...current, fontPair: key }))} />
+                  <span className="font-sample" style={{ fontFamily: fontVars['--font-display'] }}>Hẹn hò nhé</span>
+                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `Theo thế giới · ${fonts.label}` : fonts.label}</span>
                 </label>
               );
             })}
@@ -155,48 +235,28 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme }: ThemeStu
         </fieldset>
 
         <div className="tactile-card">
-          <label htmlFor="theme-ribbon" className="display-title card-title">
-            Chữ trên ruy-băng
-          </label>
-          <input
-            id="theme-ribbon"
-            type="text"
-            className="text-input"
-            maxLength={48}
-            value={draft.ribbonText}
-            onChange={(e) => setDraft({ ...draft, ribbonText: e.target.value })}
-          />
+          <label htmlFor={`${id}-ribbon`} className="display-title card-title">Chữ trên ruy-băng</label>
+          <input id={`${id}-ribbon`} type="text" className="text-input" maxLength={48} value={draft.ribbonText} disabled={saving}
+            onChange={(event) => { const value = event.target.value; edit((current) => ({ ...current, ribbonText: value })); }} />
         </div>
 
-        <fieldset className="tactile-card">
+        <fieldset className="tactile-card" disabled={saving}>
           <legend className="display-title card-title">Áp dụng cho</legend>
           <div className="chip-group">
-            {(
-              [
-                { v: 'self', l: 'Chỉ máy của mình' },
-                { v: 'both', l: 'Cả hai đứa' },
-              ] as Array<{ v: ApplyScope; l: string }>
-            ).map((o) => (
-              <label key={o.v} className={`chip ${draft.applyScope === o.v ? 'is-on' : ''}`}>
-                <input
-                  type="radio"
-                  name="scope"
-                  className="visually-hidden"
-                  checked={draft.applyScope === o.v}
-                  onChange={() => setDraft({ ...draft, applyScope: o.v })}
-                />
-                {o.l}
+            {([{ value: 'self', label: 'Chỉ máy của mình' }, { value: 'both', label: 'Cả hai đứa' }] as Array<{ value: ApplyScope; label: string }>).map((option) => (
+              <label key={option.value} className={`chip ${draft.applyScope === option.value ? 'is-on' : ''}`}>
+                <input type="radio" name="scope" value={option.value} className="visually-hidden" checked={draft.applyScope === option.value}
+                  onChange={() => edit((current) => ({ ...current, applyScope: option.value }))} />
+                {option.label}
               </label>
             ))}
           </div>
         </fieldset>
 
+        {notice ? <p className="theme-notice" role="status">{notice}</p> : null}
+        {error ? <p id={`${id}-error`} className="form-error theme-save-error" role="alert">{error}</p> : null}
         <div className="theme-actions">
-          {dirty && (
-            <button type="button" className="tactile-btn ghost" onClick={() => setDraft(savedRef.current)}>
-              Hoàn tác
-            </button>
-          )}
+          {dirty ? <button type="button" className="tactile-btn ghost" disabled={saving} onClick={cancel}>Hoàn tác</button> : null}
           <button type="submit" disabled={saving || !dirty} className="tactile-btn hot">
             {saving ? 'Đang lưu…' : dirty ? 'Lưu giao diện' : 'Đã lưu'}
           </button>

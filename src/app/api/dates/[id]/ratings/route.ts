@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore } from '@/lib/store';
+import { activityFor } from '@/lib/activity';
+import { commitBoard } from '@/lib/mutation';
+import { sanitizeDateForViewer } from '@/lib/secret-guard';
+import { resolveDateState } from '@/lib/time';
 import { summarizeDateRatings, validateRatingInput } from '@/lib/ratings';
-import { DateRating, PartnerId } from '@/types/domain';
+import { DateRating } from '@/types/domain';
 
 export async function POST(
   req: NextRequest,
@@ -26,6 +30,10 @@ export async function POST(
   }
 
   const threshold = store.theme.lowScoreThreshold || 6.0;
+  const state = resolveDateState(date, partnerId, Date.now());
+  if (state.isSecretLocked) return NextResponse.json({ error: 'Buổi hẹn này còn đang bí mật.' }, { status: 403 });
+  if (state.phase !== 'after') return NextResponse.json({ error: 'Hai bạn chấm điểm sau khi buổi hẹn kết thúc nhé.' }, { status: 409 });
+  const draft = activityFor(req, partnerId, 'rating.saved', date);
   const validation = validateRatingInput({ score, comment, lowScoreReason }, threshold);
   if (!validation.valid) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
@@ -35,7 +43,7 @@ export async function POST(
     (r) => r.dateId === id && r.partnerId === partnerId
   );
   const newRating: DateRating = {
-    id: existingIdx >= 0 ? store.ratings[existingIdx].id : `rat-${Date.now()}`,
+    id: existingIdx >= 0 ? store.ratings[existingIdx].id : `rat-${draft.requestId}`,
     dateId: id,
     partnerId,
     score,
@@ -60,7 +68,8 @@ export async function POST(
   } else {
     date.status = 'pending_rating';
   }
-  await saveStore(store);
+  const error = await commitBoard(store, draft);
+  if (error) return error;
 
   return NextResponse.json({
     rating: newRating,
@@ -74,16 +83,21 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  if (!getSessionViewer(req)) return unauthorized();
+  const viewer = getSessionViewer(req);
+  if (!viewer) return unauthorized();
   const { id } = await context.params;
   const body = await req.json();
   const ratingId = String(body.ratingId || '');
   const store = await loadStore();
+  const date = store.dates.find((d) => d.id === id);
+  if (!date) return NextResponse.json({ error: 'Không tìm thấy buổi hẹn.' }, { status: 404 });
+  if (sanitizeDateForViewer(date, viewer).isLockedSecret) return NextResponse.json({ error: 'Buổi hẹn này còn đang bí mật.' }, { status: 403 });
   const rating = store.ratings.find((r) => r.dateId === id && r.id === ratingId);
   if (!rating) {
     return NextResponse.json({ error: 'Không tìm thấy lời góp ý này' }, { status: 404 });
   }
   rating.resolvedAt = body.resolved === false ? null : new Date().toISOString();
-  await saveStore(store);
+  const error = await commitBoard(store, activityFor(req, viewer, 'rating.resolved', date));
+  if (error) return error;
   return NextResponse.json({ rating });
 }

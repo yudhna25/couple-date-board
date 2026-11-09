@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore } from '@/lib/store';
+import { commitBoard } from '@/lib/mutation';
+import { activityFor } from '@/lib/activity';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
 import { purgeExpiredTrash, trashForViewer } from '@/lib/trash';
 import { privatePartner } from '@/lib/profile';
 import { pageWithPhotoLinks } from '@/lib/media';
 import { isDataImage, logMediaPath } from '@/lib/store';
-import { CreateDateInput, DatePlan, PartnerId } from '@/types/domain';
+import { CreateDateInput, DatePlan } from '@/types/domain';
 
 export async function GET(req: NextRequest) {
   const viewerId = getSessionViewer(req);
@@ -16,7 +18,10 @@ export async function GET(req: NextRequest) {
   const nowMs = Date.now();
   const store = await loadStore({ scrapbook: true });
   // Expired undo windows are cleaned up lazily, on the next read.
-  if (purgeExpiredTrash(store, nowMs).length) await saveStore(store);
+  if (purgeExpiredTrash(store, nowMs).length) {
+    const error = await commitBoard(store);
+    if (error) return error;
+  }
 
   const sanitizedDates = store.dates.map((d) =>
     sanitizeDateForViewer(d, viewerId, nowMs)
@@ -31,7 +36,7 @@ export async function GET(req: NextRequest) {
   );
 
   // Logs and ratings of a date in the trash stay stored (so undo restores them) but are not shown.
-  const live = new Set(store.dates.map((d) => d.id));
+  const live = visible;
 
   // Everything the board needs in one response, so a refresh is a single round trip.
   return NextResponse.json({
@@ -63,7 +68,8 @@ export async function POST(req: NextRequest) {
   }
 
   const store = await loadStore();
-  const dateId = `date-${Date.now()}`;
+  const draft = activityFor(req, viewerId, 'date.created');
+  const dateId = `date-${draft.requestId}`;
   const creatorId = viewerId;
   const nowIso = new Date().toISOString();
 
@@ -98,15 +104,12 @@ export async function POST(req: NextRequest) {
   };
 
   store.dates.unshift(newDate);
-  await saveStore(store);
-
-  const recipientId: PartnerId = creatorId === 'partner_a' ? 'partner_b' : 'partner_a';
-  const recipientEmail = store.partners[recipientId].email;
+  const error = await commitBoard(store, { ...draft, dateId, secret: newDate.visibility === 'secret' });
+  if (error) return error;
 
   return NextResponse.json(
     {
       date: sanitizeDateForViewer(newDate, viewerId),
-      emailDispatchedTo: recipientEmail,
     },
     { status: 201 }
   );

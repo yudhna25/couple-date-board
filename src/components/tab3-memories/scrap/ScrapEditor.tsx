@@ -2,7 +2,7 @@
 
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { COUPLE_ART, CoupleArtKey } from '@/components/CoupleArt';
+import { COUPLE_ART, CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 import { fileToDataUrl } from '@/lib/image';
 import { newItemId } from '@/lib/scrapbook';
 import { ScrapItem, ScrapPage, ScrapPaper } from '@/types/domain';
@@ -256,7 +256,7 @@ export function ScrapEditor({ title, initial, fallback, onCancel, onSave }: Scra
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={COUPLE_ART[k].src} alt="" />
+                  <CoupleArt art={k} decorative loading="lazy" />
                 </button>
               ))}
             </div>

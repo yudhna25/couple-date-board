@@ -1,0 +1,78 @@
+{
+  "style": "anime",
+  "source": "exec-134d70e2-319b-4102-b134-6c46e28837c7.png",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 512,
+      "height": 512,
+      "bytes": 96506
+    },
+    {
+      "art": "love",
+      "width": 512,
+      "height": 512,
+      "bytes": 95040
+    },
+    {
+      "art": "shy",
+      "width": 512,
+      "height": 512,
+      "bytes": 88448
+    },
+    {
+      "art": "sulk",
+      "width": 512,
+      "height": 512,
+      "bytes": 92046
+    },
+    {
+      "art": "hug",
+      "width": 512,
+      "height": 512,
+      "bytes": 76622
+    },
+    {
+      "art": "selfie",
+      "width": 512,
+      "height": 512,
+      "bytes": 90794
+    },
+    {
+      "art": "cheers",
+      "width": 512,
+      "height": 512,
+      "bytes": 106984
+    },
+    {
+      "art": "adventure",
+      "width": 512,
+      "height": 512,
+      "bytes": 109306
+    },
+    {
+      "art": "boy",
+      "width": 512,
+      "height": 512,
+      "bytes": 54528
+    },
+    {
+      "art": "girl",
+      "width": 512,
+      "height": 512,
+      "bytes": 68568
+    },
+    {
+      "art": "boyFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 76830
+    },
+    {
+      "art": "girlFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 91904
+    }
+  ]
+}

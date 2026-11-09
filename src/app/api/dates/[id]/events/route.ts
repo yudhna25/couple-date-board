@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore, logMediaPath } from '@/lib/store';
+import { activityFor } from '@/lib/activity';
+import { recordActivity } from '@/lib/activity-store';
+import { commitBoard, mutationError, schedulePush } from '@/lib/mutation';
 import { getSessionViewer, unauthorized } from '@/lib/session';
 import { resolveDateState } from '@/lib/time';
 import { eventPoolFor, pickRandomEvent } from '@/lib/random-events';
@@ -30,6 +33,11 @@ export async function POST(
     return NextResponse.json({ error: 'Không tìm thấy lịch hẹn' }, { status: 404 });
   }
 
+  const state = resolveDateState(date, viewerId, Date.now());
+  if (state.isSecretLocked || (state.phase !== 'during' && state.phase !== 'gap')) {
+    return NextResponse.json({ error: 'Thẻ thử thách chỉ mở trong lúc buổi hẹn đang diễn ra.' }, { status: 409 });
+  }
+
   if (action === 'draw') {
     // Challenge cards belong to the date itself: not before it starts, and never while it is still secret.
     const state = resolveDateState(date, viewerId, Date.now());
@@ -56,6 +64,10 @@ export async function POST(
     });
     const used = new Set([...alreadyDrawnIds, card.id]);
     const pool = eventPoolFor(store.eventBank, level);
+    try {
+      await recordActivity(activityFor(req, viewerId, 'card.drawn', date));
+      schedulePush();
+    } catch (error) { return mutationError(error); }
     return NextResponse.json({
       card,
       remaining: pool.filter((c) => !used.has(c.id)).length,
@@ -64,19 +76,23 @@ export async function POST(
   }
 
   if (action === 'complete') {
+    const card = eventPoolFor(store.eventBank, date.vibe || 'serious').find((c) => c.id === body.eventId);
+    if (!card) return NextResponse.json({ error: 'Thẻ sự kiện không thuộc bộ của buổi hẹn này.' }, { status: 400 });
+    const draft = activityFor(req, viewerId, 'card.completed', date);
     const newLog: DateEventLog = {
-      id: `evlog-${Date.now()}`,
+      id: `evlog-${draft.requestId}`,
       dateId: id,
       eventId: String(body.eventId || 'custom'),
-      type: body.type || 'challenge',
-      promptText: String(body.promptText || ''),
+      type: card.type,
+      promptText: card.promptText,
       mediaUrl: validPhoto(body.mediaUrl),
-      answerText: body.answerText ? String(body.answerText) : undefined,
+      answerText: body.answerText ? String(body.answerText).slice(0, 3000) : undefined,
       completedAt: new Date().toISOString(),
     };
     store.eventLogs.push(newLog);
-    await saveStore(store);
-    return NextResponse.json({ log: newLog }, { status: 201 });
+    const error = await commitBoard(store, draft);
+    if (error) return error;
+    return NextResponse.json({ log: { ...newLog, mediaUrl: newLog.mediaUrl ? logMediaPath(newLog.id) : undefined } }, { status: 201 });
   }
 
   return NextResponse.json({ error: 'Hành động không hợp lệ' }, { status: 400 });

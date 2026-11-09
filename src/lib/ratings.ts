@@ -5,6 +5,7 @@ import {
   IntimacyLevel,
   PartnerId,
 } from '@/types/domain';
+import { daysTogether as relationshipDaysTogether } from '@/lib/relationship';
 
 export function validateRatingInput(
   input: { score: number; comment: string; lowScoreReason?: string | null },
@@ -101,8 +102,7 @@ export function computeCoupleStats(
   nowMs: number = Date.now(),
   threshold: number = DEFAULT_LOW_SCORE_THRESHOLD
 ): CoupleStatsSummary {
-  const startMs = Date.parse(relationshipStartIso);
-  const daysTogether = Math.max(1, Math.floor((nowMs - startMs) / 86400000));
+  const daysTogether = relationshipDaysTogether(relationshipStartIso, nowMs);
   const completedDatesCount = archivedDates.length;
 
   const vibeCounter: Partial<Record<IntimacyLevel, number>> = {};

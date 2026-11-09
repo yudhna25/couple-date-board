@@ -1,0 +1,78 @@
+{
+  "style": "cyberpunk",
+  "source": "exec-915bd4e2-d519-474b-99dc-b274234d52bb.png",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 512,
+      "height": 512,
+      "bytes": 97906
+    },
+    {
+      "art": "love",
+      "width": 512,
+      "height": 512,
+      "bytes": 96092
+    },
+    {
+      "art": "shy",
+      "width": 512,
+      "height": 512,
+      "bytes": 106896
+    },
+    {
+      "art": "sulk",
+      "width": 512,
+      "height": 512,
+      "bytes": 100416
+    },
+    {
+      "art": "hug",
+      "width": 512,
+      "height": 512,
+      "bytes": 100950
+    },
+    {
+      "art": "selfie",
+      "width": 512,
+      "height": 512,
+      "bytes": 99072
+    },
+    {
+      "art": "cheers",
+      "width": 512,
+      "height": 512,
+      "bytes": 112820
+    },
+    {
+      "art": "adventure",
+      "width": 512,
+      "height": 512,
+      "bytes": 107480
+    },
+    {
+      "art": "boy",
+      "width": 512,
+      "height": 512,
+      "bytes": 53666
+    },
+    {
+      "art": "girl",
+      "width": 512,
+      "height": 512,
+      "bytes": 61566
+    },
+    {
+      "art": "boyFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 78936
+    },
+    {
+      "art": "girlFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 93994
+    }
+  ]
+}

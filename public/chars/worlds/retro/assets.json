@@ -1,0 +1,78 @@
+{
+  "style": "retro",
+  "source": "exec-82c07f29-8f11-4251-9e9f-bc56f7665751.png",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 512,
+      "height": 512,
+      "bytes": 87776
+    },
+    {
+      "art": "love",
+      "width": 512,
+      "height": 512,
+      "bytes": 78542
+    },
+    {
+      "art": "shy",
+      "width": 512,
+      "height": 512,
+      "bytes": 75954
+    },
+    {
+      "art": "sulk",
+      "width": 512,
+      "height": 512,
+      "bytes": 88902
+    },
+    {
+      "art": "hug",
+      "width": 512,
+      "height": 512,
+      "bytes": 98290
+    },
+    {
+      "art": "selfie",
+      "width": 512,
+      "height": 512,
+      "bytes": 89770
+    },
+    {
+      "art": "cheers",
+      "width": 512,
+      "height": 512,
+      "bytes": 88856
+    },
+    {
+      "art": "adventure",
+      "width": 512,
+      "height": 512,
+      "bytes": 105260
+    },
+    {
+      "art": "boy",
+      "width": 512,
+      "height": 512,
+      "bytes": 69610
+    },
+    {
+      "art": "girl",
+      "width": 512,
+      "height": 512,
+      "bytes": 68226
+    },
+    {
+      "art": "boyFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 72774
+    },
+    {
+      "art": "girlFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 74114
+    }
+  ]
+}

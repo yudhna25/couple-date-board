@@ -4,6 +4,29 @@ type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = {};
 // Simulates a database where the undo migration (deleted_at / deleted_by) has not run yet.
 let rejectTrashColumns = false;
+let rpcRequests = new Set<string>();
+
+async function rpc(name: string, args: { p_changes: import('@/lib/store-changes').RowChange[]; p_request_id: string }) {
+  if (name !== 'cdb_apply_changes') throw new Error('Unexpected RPC');
+  if (rpcRequests.has(args.p_request_id)) return { data: { duplicate: true }, error: null };
+  if (rejectTrashColumns && args.p_changes.some((c) => c.table === 'dates' && ('deleted_at' in (c.after || {})))) {
+    return { data: null, error: { message: 'missing deleted_at column' } };
+  }
+  const normalize = (row: Row | null): Row | null => row && Object.fromEntries(Object.entries(row).map(([k, v]) =>
+    [k, k.endsWith('_at') && typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : v]));
+  const { applyRowChanges } = await import('@/lib/store-changes');
+  try {
+    const normalized = Object.fromEntries(Object.entries(tables).map(([k, rows]) => [k, rows.map((r) => normalize(r)!)]));
+    const next = applyRowChanges(normalized, args.p_changes.map((c) => ({ ...c, before: normalize(c.before), after: normalize(c.after) })));
+    const alive = new Set(next.dates?.map((r) => r.id));
+    for (const child of ['date_stages', 'date_event_logs', 'date_ratings', 'scrapbook_pages']) {
+      next[child] = (next[child] || []).filter((r) => alive.has(r.date_id));
+    }
+    for (const [key, rows] of Object.entries(next)) tables[key] = rows;
+    rpcRequests.add(args.p_request_id);
+    return { data: { duplicate: false }, error: null };
+  } catch { return { data: null, error: { message: 'CDB_CONFLICT' } }; }
+}
 
 // Minimal stand-in for the supabase-js query builder: just the calls store.ts makes.
 function builder(name: string) {
@@ -14,7 +37,7 @@ function builder(name: string) {
   const result = () => {
     let out = rows().filter((r) => filters.every((f) => f(r)));
     if (limitN !== null) out = out.slice(0, limitN);
-    const pick = (r: Row) => (columns ? Object.fromEntries(columns.map((c) => [c, r[c] ?? null])) : { ...r });
+    const pick = (r: Row) => structuredClone(columns ? Object.fromEntries(columns.map((c) => [c, r[c] ?? null])) : r);
     return { data: out.map(pick), error: null };
   };
   const q: Record<string, unknown> = {
@@ -73,15 +96,16 @@ function builder(name: string) {
 }
 
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ from: (name: string) => builder(name) }),
+  createClient: () => ({ from: (name: string) => builder(name), rpc }),
 }));
 
 function seedTables() {
   rejectTrashColumns = false;
+  rpcRequests = new Set();
   for (const k of Object.keys(tables)) delete tables[k];
   tables.partners = [
-    { id: 'partner_a', display_name: 'Anh Yêu', email: 'a@x', avatar_url: '', catchphrase: 'hi', pin_hash: null },
-    { id: 'partner_b', display_name: 'Em Yêu', email: 'b@x', avatar_url: '', catchphrase: 'yo', pin_hash: null },
+    { id: 'partner_a', display_name: 'Anh Yêu', email: 'a@x', avatar_url: '', catchphrase: 'hi', pin_hash: null, nicknames: [], gender: null },
+    { id: 'partner_b', display_name: 'Em Yêu', email: 'b@x', avatar_url: '', catchphrase: 'yo', pin_hash: null, nicknames: [], gender: null },
   ];
   tables.dates = [
     { id: 'd1', creator_id: 'partner_a', title: 'Chủ Nhật', visibility: 'public', reveal_at: null, vibe: 'relax', status: 'scheduled', created_at: '2026-11-07T15:00:00+00:00' },
@@ -94,7 +118,7 @@ function seedTables() {
   tables.date_ratings = [];
   tables.scrapbook_pages = [];
   tables.theme_settings = [
-    { id: 'global', palette_preset: 'romantic_rose', custom_vars: {}, mascot_pack: 'elements', ribbon_text: 'minthuw ♥ jue', font_pair: 'editorial', apply_scope: 'both', low_score_threshold: '6.0' },
+    { id: 'global', art_style: 'illustration', relationship_start: '2024-02-14', palette_preset: 'romantic_rose', custom_vars: {}, mascot_pack: 'elements', ribbon_text: 'minthuw ♥ jue', font_pair: 'editorial', apply_scope: 'both', low_score_threshold: 6 },
   ];
 }
 
@@ -251,7 +275,7 @@ describe('Supabase-backed store', () => {
     expect(tables.date_ratings).toHaveLength(0);
   });
 
-  it('still saves, and deletes for good, before the undo migration has run', async () => {
+  it('fails closed when undo columns are missing and never permanently deletes the date', async () => {
     rejectTrashColumns = true;
     const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
     const { moveToTrash } = await import('@/lib/trash');
@@ -260,8 +284,21 @@ describe('Supabase-backed store', () => {
     await saveStore(store);
     expect(tables.dates[0].title).toBe('Đổi tên');
     moveToTrash(store, 'd1', 'partner_a', Date.now());
-    await saveStore(store);
-    expect(tables.dates).toHaveLength(0);
+    await expect(saveStore(store)).rejects.toThrow('deleted_at');
+    expect(tables.dates).toHaveLength(1);
+    expect(tables.date_stages).toHaveLength(2);
+  });
+
+  it('persists art style and relationship date without overwriting concurrent theme fields', async () => {
+    const { loadStore, saveStore } = await freshStoreModule({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' });
+    const a = await loadStore(), b = await loadStore();
+    a.theme = { ...a.theme, artStyle: 'pixel' };
+    b.relationshipStartIso = '2025-02-28';
+    await saveStore(a);
+    await saveStore(b);
+    const reloaded = await loadStore();
+    expect(reloaded.theme.artStyle).toBe('pixel');
+    expect(reloaded.relationshipStartIso).toBe('2025-02-28');
   });
 
   it('falls back to the in-process store when Supabase is not configured', async () => {

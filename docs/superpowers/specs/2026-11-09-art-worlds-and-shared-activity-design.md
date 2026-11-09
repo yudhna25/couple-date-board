@@ -1,7 +1,7 @@
 # Our Date Board: sáu bộ giao diện và hoạt động chung
 
 **Ngày:** 2026-11-09  
-**Trạng thái:** Bản thiết kế chờ người dùng duyệt; chưa thay code sản phẩm.  
+**Trạng thái:** Người dùng đã duyệt ngày 2026-11-09: “ok duyệt”.
 **Loại:** Ứng dụng riêng tư cho hai người, giữ bố cục và chất minh họa/tương tác Designathon.  
 **Mốc nền:** `70ac409` — một request tải bảng, ảnh đi qua đường dẫn riêng, hero nhẹ trên điện thoại. Kiểm tra nền hiện có: 51/51 test pass.
 
@@ -38,13 +38,13 @@ Các lựa chọn do người xây dựng đề xuất dưới đây là một p
 | Bộ | Thế giới và cặp nhân vật | Bảng màu/bề mặt |
 |---|---|---|
 | Illustration | Giữ cặp minh họa gốc, nét mực vui nhộn | Giấy kem, màu tươi, nét viền gọn |
-| Ghibli / anime-manga | Cặp nhân vật mới, truyện tranh và hoạt hình vẽ tay, biểu cảm rõ | Giấy ngà, xanh lá dịu, ánh ấm, nét vẽ mềm |
+| Anime / Manga | Nagumo × Osaragi theo bốn ảnh người dùng bổ sung: tóc đen, suit/cà vạt và váy ren/khăn voan; nét manga có biểu cảm | Giấy ngà, mực than, đỏ trầm làm điểm nhấn |
 | Cyberpunk | Cặp nhân vật tương lai với phụ kiện riêng | Mực đậm, cyan/sắc nóng làm điểm nhấn, không phủ glow liên tục |
 | Retro 80s | Cặp nhân vật thời trang thập niên 80 | Kem, cam, teal, chi tiết in/vintage vừa phải |
 | Lollipop | Cặp nhân vật kẹo ngọt mới | Hồng, mint, vàng kem; hình dáng tròn, chi tiết kẹo |
 | Pixel | Cặp nhân vật dạng sprite | Pixel-art rõ khối, viền và biểu tượng phù hợp, không làm chữ nội dung khó đọc |
 
-Đây là nhân vật gốc cho từng thế giới, không dùng nhân vật có sẵn từ phim/game.
+Các bộ mới dùng cặp nhân vật gốc, riêng Anime dùng Nagumo × Osaragi theo yêu cầu bổ sung của người dùng ngày 2026-11-09. Bộ anime mẫu tóc nâu/khăn đỏ được bỏ, không dùng làm asset sản phẩm.
 
 - Mỗi bộ có ít nhất tám trạng thái/cảnh dùng thật: chào, yêu, ngại, dỗi, ôm, selfie, cụng ly, đi chơi; kèm chân dung và tư thế đứng riêng cho từng nhân vật. Bộ Illustration có thể tái dùng hình sẵn có phù hợp.
 - Nét mặt và hành động khác nhau thật, không chỉ xoay/lật một ảnh. Trên web, mood thay theo ngữ cảnh buổi hẹn, tương tác hoặc trạng thái popup; không chạy mọi animation cùng lúc.

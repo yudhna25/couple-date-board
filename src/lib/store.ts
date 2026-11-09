@@ -1,4 +1,8 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
+import { getServerDb as db } from '@/lib/server-db';
+import type { ActivityDraft } from '@/lib/activity';
+import { checkActivityDraft, recordMemoryActivity } from '@/lib/activity-memory';
+import { applyRowChanges, rowChanges, StoreConflictError, type RowChange } from '@/lib/store-changes';
 import { hashPin } from '@/lib/auth';
 import { getMemoryStore, MemoryStore } from '@/lib/supabase';
 import { SEED_THEME } from '@/lib/seed-data';
@@ -24,16 +28,6 @@ import {
  * The service-role key never reaches the browser; tables have RLS on with no policies, so the
  * public anon key cannot read them.
  */
-
-let client: SupabaseClient | null | undefined;
-
-function db(): SupabaseClient | null {
-  if (client !== undefined) return client;
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  client = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
-  return client;
-}
 
 export function isPersistent(): boolean {
   return db() !== null;
@@ -167,8 +161,6 @@ function allDates(s: Pick<MemoryStore, 'dates' | 'trash'>): DatePlan[] {
   ];
 }
 
-const missingTrashColumns = (msg: string) => /deleted_(at|by)/i.test(msg);
-
 function logFromRow(r: Row): DateEventLog {
   return {
     id: String(r.id),
@@ -226,6 +218,7 @@ function themeFromRow(r: Row | undefined): ThemeConfig {
   if (!r) return { ...SEED_THEME };
   return {
     palettePreset: r.palette_preset as ThemeConfig['palettePreset'],
+    artStyle: (r.art_style as ThemeConfig['artStyle']) || 'illustration',
     customVars: (r.custom_vars as ThemeConfig['customVars']) || undefined,
     mascotPack: r.mascot_pack as ThemeConfig['mascotPack'],
     ribbonText: String(r.ribbon_text),
@@ -239,6 +232,7 @@ function themeToRow(t: ThemeConfig): Row {
   return {
     id: 'global',
     palette_preset: t.palettePreset,
+    art_style: t.artStyle || 'illustration',
     custom_vars: t.customVars || {},
     mascot_pack: t.mascotPack,
     ribbon_text: t.ribbonText,
@@ -277,7 +271,15 @@ export interface LoadOptions {
 
 export async function loadStore(opts: LoadOptions = {}): Promise<MemoryStore> {
   const sb = db();
-  if (!sb) return getMemoryStore();
+  if (!sb) {
+    const base = getMemoryStore();
+    const store: MemoryStore = structuredClone({ ...base, scrapbook: opts.scrapbook ? base.scrapbook : {}, eventBank: [] });
+    store.eventBank = base.eventBank;
+    store.eventLogs = store.eventLogs.map((l) => isDataImage(l.mediaUrl) ? { ...l, mediaUrl: logMediaPath(l.id) } : l);
+    snapshots.set(store, JSON.stringify(store));
+    if (opts.scrapbook) withPages.add(store);
+    return store;
+  }
 
   const base = getMemoryStore(); // event bank and relationship start still come from code
   // Event photos stay in the database: each log only learns *whether* it has one.
@@ -327,7 +329,7 @@ export async function loadStore(opts: LoadOptions = {}): Promise<MemoryStore> {
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   const store: MemoryStore = {
-    relationshipStartIso: base.relationshipStartIso,
+    relationshipStartIso: String(check<Row[]>(theme, 'load theme')[0]?.relationship_start || base.relationshipStartIso),
     eventBank: base.eventBank,
     partners: partnerMap,
     dates: allRows.filter((d) => !d.deletedAt),
@@ -368,75 +370,72 @@ export async function loadScrapPage(dateId: string): Promise<ScrapPage | null> {
   return { paper: data.paper || 'cream', items: Array.isArray(data.items) ? data.items : [], updatedAt: toIso(row.updated_at) };
 }
 
-function diffById<T extends { id: string }>(before: T[], after: T[]) {
-  const prev = new Map(before.map((x) => [x.id, JSON.stringify(x)]));
-  const changed = after.filter((x) => prev.get(x.id) !== JSON.stringify(x));
-  const keep = new Set(after.map((x) => x.id));
-  const removed = before.filter((x) => !keep.has(x.id)).map((x) => x.id);
-  return { changed, removed };
+/** Mappings used by both the database transaction and the local adapter. */
+function storeTables(store: MemoryStore): Record<string, Row[]> {
+  return {
+    partners: Object.values(store.partners).map(partnerToRow),
+    theme_settings: [{ ...themeToRow(store.theme), relationship_start: store.relationshipStartIso.slice(0, 10) }],
+    dates: allDates(store).map(dateToRow),
+    date_stages: allDates(store).flatMap((d) => d.stages.map(stageToRow)),
+    date_event_logs: store.eventLogs.map(logToRow),
+    date_ratings: store.ratings.map(ratingToRow),
+    scrapbook_pages: Object.entries(store.scrapbook).map(([date_id, page]) => ({ date_id, data: { paper: page.paper, items: page.items } })),
+  };
 }
 
-export async function saveStore(store: MemoryStore): Promise<void> {
-  const sb = db();
-  if (!sb) return; // memory store was mutated in place
+function changesFor(before: MemoryStore, store: MemoryStore): RowChange[] {
+  const old = storeTables(before), next = storeTables(store);
+  const dates = rowChanges('dates', 'id', old.dates, next.dates);
+  return [
+    ...rowChanges('partners', 'id', old.partners, next.partners),
+    ...rowChanges('theme_settings', 'id', old.theme_settings, next.theme_settings),
+    ...dates.filter((c) => c.after !== null),
+    ...rowChanges('date_stages', 'id', old.date_stages, next.date_stages),
+    ...rowChanges('date_event_logs', 'id', old.date_event_logs, next.date_event_logs),
+    ...rowChanges('date_ratings', 'id', old.date_ratings, next.date_ratings),
+    ...(withPages.has(store) ? rowChanges('scrapbook_pages', 'date_id', old.scrapbook_pages, next.scrapbook_pages) : []),
+    ...dates.filter((c) => c.after === null),
+  ];
+}
+
+function applyMemory(store: MemoryStore, changes: RowChange[]): void {
+  const base = getMemoryStore();
+  const tables = applyRowChanges(storeTables(base), changes);
+  const alive = new Set(tables.dates.map((d) => String(d.id)));
+  const stages = tables.date_stages.filter((r) => alive.has(String(r.date_id))).map(stageFromRow);
+  const dates = tables.dates.map((r) => dateFromRow(r, stages.filter((s) => s.dateId === r.id).sort((a, b) => a.sortOrder - b.sortOrder)));
+  base.partners = Object.fromEntries(tables.partners.map((r) => [r.id, partnerFromRow(r)])) as MemoryStore['partners'];
+  base.theme = themeFromRow(tables.theme_settings[0]);
+  base.relationshipStartIso = String(tables.theme_settings[0]?.relationship_start || base.relationshipStartIso);
+  base.dates = dates.filter((d) => !d.deletedAt).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  base.trash = dates.filter((d) => d.deletedAt);
+  base.eventLogs = tables.date_event_logs.filter((r) => alive.has(String(r.date_id))).map(logFromRow);
+  base.ratings = tables.date_ratings.filter((r) => alive.has(String(r.date_id))).map(ratingFromRow);
+  base.scrapbook = Object.fromEntries(tables.scrapbook_pages.filter((r) => alive.has(String(r.date_id))).map((r) => [String(r.date_id), r.data as ScrapPage]));
+}
+
+/** Changes, activity and the push outbox commit together; missing schema never falls back to hard delete. */
+export async function saveStore(store: MemoryStore, activity?: ActivityDraft): Promise<void> {
   const snap = snapshots.get(store);
   if (!snap) throw new Error('saveStore called with a store that was not loaded by loadStore');
   const before = JSON.parse(snap) as MemoryStore;
-
-  // Partners and theme
-  const changedPartners = (Object.keys(store.partners) as PartnerId[]).filter(
-    (id) => JSON.stringify(store.partners[id]) !== JSON.stringify(before.partners[id])
-  );
-  if (changedPartners.length) {
-    check(await sb.from('partners').upsert(changedPartners.map((id) => partnerToRow(store.partners[id]))), 'save partners');
-  }
-  if (JSON.stringify(store.theme) !== JSON.stringify(before.theme)) {
-    check(await sb.from('theme_settings').upsert(themeToRow(store.theme)), 'save theme');
-  }
-
-  // Dates first (parents), then their stages, logs and ratings.
-  const prevAll = allDates(before);
-  const dates = diffById(prevAll, allDates(store));
-  if (dates.changed.length) {
-    const res = await sb.from('dates').upsert(dates.changed.map(dateToRow));
-    if (res.error && missingTrashColumns(res.error.message)) {
-      // The undo migration has not run yet: save without the trash columns and delete trashed dates for good.
-      const rows = dates.changed.map(dateToRow).map(({ deleted_at, deleted_by, ...rest }) => rest);
-      check(await sb.from('dates').upsert(rows), 'save dates');
-      for (const d of dates.changed) if (d.deletedAt) dates.removed.push(d.id);
-    } else check(res, 'save dates');
-    for (const d of dates.changed) {
-      const prevDate = prevAll.find((x) => x.id === d.id);
-      const keepIds = new Set(d.stages.map((s) => s.id));
-      const gone = (prevDate?.stages || []).map((s) => s.id).filter((id) => !keepIds.has(id));
-      if (gone.length) check(await sb.from('date_stages').delete().in('id', gone), 'remove stages');
-      if (d.stages.length) check(await sb.from('date_stages').upsert(d.stages.map(stageToRow)), 'save stages');
+  const changes = changesFor(before, store);
+  if (!changes.length && !activity) return;
+  // Saving an unchanged form is not a new interaction. Draws/hugs use recordActivity instead.
+  if (!changes.length && activity && !/^(card\.drawn|hug\.sent|poke\.sent)$/.test(activity.action)) return;
+  const sb = db();
+  if (sb) {
+    const res = await sb.rpc('cdb_apply_changes', {
+      p_changes: changes, p_activity: activity || null, p_request_id: activity?.requestId || randomUUID(),
+    });
+    if (res.error) {
+      if (/CDB_CONFLICT/.test(res.error.message)) throw new StoreConflictError();
+      throw new Error(`Database save failed: ${res.error.message}`);
     }
+  } else {
+    if (activity && checkActivityDraft(activity) === 'duplicate') return;
+    applyMemory(store, changes);
+    if (activity) recordMemoryActivity(activity);
   }
-
-  const logs = diffById(before.eventLogs, store.eventLogs);
-  if (logs.changed.length) check(await sb.from('date_event_logs').upsert(logs.changed.map(logToRow)), 'save event logs');
-  if (logs.removed.length) check(await sb.from('date_event_logs').delete().in('id', logs.removed), 'remove event logs');
-
-  const ratings = diffById(before.ratings, store.ratings);
-  if (ratings.changed.length) check(await sb.from('date_ratings').upsert(ratings.changed.map(ratingToRow)), 'save ratings');
-  if (ratings.removed.length) check(await sb.from('date_ratings').delete().in('id', ratings.removed), 'remove ratings');
-
-  const pageIds = new Set(!withPages.has(store) ? [] : [...Object.keys(before.scrapbook || {}), ...Object.keys(store.scrapbook || {})]);
-  const changedPages: Row[] = [];
-  const removedPages: string[] = [];
-  for (const id of pageIds) {
-    const now = store.scrapbook?.[id];
-    if (!now) removedPages.push(id);
-    else if (JSON.stringify(now) !== JSON.stringify(before.scrapbook?.[id])) {
-      changedPages.push({ date_id: id, data: { paper: now.paper, items: now.items }, updated_at: new Date().toISOString() });
-    }
-  }
-  if (changedPages.length) check(await sb.from('scrapbook_pages').upsert(changedPages, { onConflict: 'date_id' }), 'save scrapbook');
-  if (removedPages.length) check(await sb.from('scrapbook_pages').delete().in('date_id', removedPages), 'remove scrapbook');
-
-  // Deleting a date cascades to its stages, logs, ratings and scrapbook page.
-  if (dates.removed.length) check(await sb.from('dates').delete().in('id', dates.removed), 'remove dates');
-
   snapshots.set(store, JSON.stringify(store));
 }

@@ -67,5 +67,6 @@ export function trashForViewer(store: MemoryStore, viewerId: PartnerId, nowMs: n
       deletedAt: d.deletedAt as string,
       deletedBy: d.deletedBy ?? null,
       remainingMs: remaining(d, nowMs),
+      kind: d.status === 'archived' || d.status === 'pending_rating' ? 'memory' : 'date',
     }));
 }

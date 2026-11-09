@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore } from '@/lib/store';
+import { activityFor } from '@/lib/activity';
+import { commitBoard } from '@/lib/mutation';
 import { applyProfilePatch, privatePartner, validateProfilePatch } from '@/lib/profile';
 import { PartnerId } from '@/types/domain';
 
@@ -15,6 +17,7 @@ export async function PATCH(req: NextRequest) {
 
   const store = await loadStore();
   store.partners[target] = applyProfilePatch(store.partners[target], result.patch);
-  await saveStore(store);
+  const error = await commitBoard(store, activityFor(req, viewer, 'profile.updated'));
+  if (error) return error;
   return NextResponse.json({ profile: privatePartner(store.partners[target]) });
 }

@@ -48,10 +48,32 @@ export function restorePhotoLinks(dateId: string, input: unknown, stored: ScrapP
     items: raw.items.map((it: Record<string, unknown>) => {
       const src = typeof it?.src === 'string' ? it.src : '';
       if (it?.kind !== 'photo' || !src.startsWith(prefix)) return it;
-      const storedId = decodeURIComponent(src.slice(prefix.length).split('?')[0]);
+      let storedId = '';
+      try { storedId = decodeURIComponent(src.slice(prefix.length).split('?')[0]); } catch { /* invalid link is dropped */ }
       return { ...it, src: byId.get(storedId)?.src || '' };
     }),
   };
+}
+
+/** Auto pages also contain challenge-photo links. Resolve only a photo belonging to this date. */
+export async function restoreEventPhotoLinks(
+  dateId: string, input: unknown,
+  load: (logId: string) => Promise<{ dateId: string; media: string } | null>
+): Promise<unknown> {
+  const raw = (input || {}) as { items?: unknown };
+  if (!Array.isArray(raw.items)) return input;
+  const cache = new Map<string, Promise<{ dateId: string; media: string } | null>>();
+  const items = await Promise.all(raw.items.slice(0, 60).map(async (item: Record<string, unknown>) => {
+    if (item?.kind !== 'photo' || typeof item.src !== 'string') return item;
+    const match = /^\/api\/media\/log\/([^/?#]+)$/.exec(item.src);
+    if (!match) return item;
+    let id: string;
+    try { id = decodeURIComponent(match[1]); } catch { return { ...item, src: '' }; }
+    if (!cache.has(id)) cache.set(id, load(id));
+    const photo = await cache.get(id);
+    return { ...item, src: photo?.dateId === dateId ? photo.media : '' };
+  }));
+  return { ...raw, items };
 }
 
 /** Turns a stored data URL into an image response the browser can keep for good. */

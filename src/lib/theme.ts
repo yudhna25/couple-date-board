@@ -1,4 +1,5 @@
-import { FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
+import type { FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
+import { ART_STYLES, getArtWorld, softShadows } from '@/lib/art-worlds';
 
 /**
  * Every preset defines the full token set. A partial set lets the OS dark-mode fallback leak in
@@ -19,11 +20,7 @@ export type ThemeToken =
   | '--shadow-md'
   | '--shadow-lg';
 
-const lightShadows = (ink: string) => ({
-  '--shadow-sm': `0 3px 0 ${ink}`,
-  '--shadow-md': `0 6px 0 ${ink}, 0 12px 24px rgba(90, 50, 10, 0.10)`,
-  '--shadow-lg': `0 10px 0 ${ink}, 0 20px 36px rgba(90, 50, 10, 0.16)`,
-});
+const lightShadows = softShadows;
 
 export const PALETTE_PRESETS: Record<
   Exclude<PalettePreset, 'custom'>,
@@ -71,9 +68,7 @@ export const PALETTE_PRESETS: Record<
       '--border': '#4A3759',
       '--danger': '#C8211B',
       '--danger-ink': '#FF8A84',
-      '--shadow-sm': '0 3px 0 #0E0812',
-      '--shadow-md': '0 6px 0 #0E0812, 0 12px 28px rgba(0, 0, 0, 0.45)',
-      '--shadow-lg': '0 10px 0 #0E0812, 0 22px 42px rgba(0, 0, 0, 0.6)',
+      ...softShadows('#000000'),
       '--bg': '#1A1220',
       '--card': '#271C30',
       '--ink': '#F8F3EB',
@@ -121,31 +116,155 @@ export const FONT_PAIRS: Record<
   },
 };
 
-export function resolveThemeVariables(
-  config: ThemeConfig
-): Record<string, string> {
-  const basePreset =
-    config.palettePreset === 'custom'
-      ? PALETTE_PRESETS.warm_sun.vars
-      : PALETTE_PRESETS[config.palettePreset]?.vars || PALETTE_PRESETS.warm_sun.vars;
+export const CUSTOM_COLOR_KEYS = ['--bg', '--card', '--sun', '--hot', '--violet'] as const;
+export type CustomColorKey = typeof CUSTOM_COLOR_KEYS[number];
 
-  const mergedColors: Record<string, string> = {
-    ...basePreset,
+/** Deliberately excludes names, alpha, var(), URLs and any CSS syntax. */
+export function normalizeCustomColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const hex = value.trim();
+  if (/^#[\da-f]{6}$/i.test(hex)) return hex.toUpperCase();
+  if (/^#[\da-f]{3}$/i.test(hex)) return `#${hex.slice(1).split('').map((v) => v + v).join('')}`.toUpperCase();
+  return undefined;
+}
+
+function luminance(hex: string): number {
+  const channel = (offset: number) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
 
-  if (config.palettePreset === 'custom' && config.customVars) {
-    for (const [k, v] of Object.entries(config.customVars)) {
-      if (v) {
-        mergedColors[k] = v;
-      }
+export function contrastRatio(a: string, b: string): number {
+  const first = luminance(a);
+  const second = luminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+function readableColor(candidates: string[], surfaces: string[], minimum = 4.5): string | undefined {
+  return candidates.find((color) => surfaces.every((surface) => contrastRatio(color, surface) >= minimum));
+}
+
+/** warm_sun is the existing default key; with artStyle it means that world's default. */
+export function getPalettePresets(artStyle?: unknown): typeof PALETTE_PRESETS {
+  const world = getArtWorld(artStyle);
+  return { ...PALETTE_PRESETS, warm_sun: { label: world.paletteLabel, vars: world.vars } };
+}
+
+export function resolveThemeVariables(config: ThemeConfig): Record<string, string> {
+  const world = getArtWorld(config.artStyle);
+  const presets = getPalettePresets(config.artStyle);
+  const key = config.palettePreset;
+  const preset = key !== 'custom' && Object.hasOwn(presets, key) ? presets[key] : presets.warm_sun;
+  const vars: Record<string, string> = { ...world.vars, ...preset.vars };
+
+  if (key === 'custom') {
+    for (const name of CUSTOM_COLOR_KEYS) {
+      const color = normalizeCustomColor(config.customVars?.[name]);
+      if (color) vars[name] = color;
     }
   }
 
-  const fonts = FONT_PAIRS[config.fontPair] || FONT_PAIRS.playful;
+  const textChoices = [vars['--ink'], '#221429', '#FFFFFF', '#000000'];
+  let surfaces = [vars['--bg'], vars['--card']];
+  let ink = readableColor(textChoices, surfaces);
+  if (!ink) {
+    // Opposite light/dark surfaces cannot share legible text. Keep the chosen page color
+    // and bring the card onto it, rather than accepting an unreadable custom palette.
+    vars['--card'] = vars['--bg'];
+    surfaces = [vars['--bg']];
+    ink = readableColor(textChoices, surfaces)!;
+  }
+  vars['--ink'] = ink;
+  vars['--muted'] = readableColor([vars['--muted'], ink], surfaces)!;
+  vars['--danger-ink'] = readableColor([vars['--danger-ink'], '#B01A15', '#FF8A84', ink], surfaces)!;
+  if (key === 'custom') vars['--border'] = readableColor([vars['--border'], ink], surfaces, 3)!;
 
-  return {
-    ...mergedColors,
-    '--font-display': fonts.display,
-    '--font-sans': fonts.sans,
-  };
+  for (const fill of ['sun', 'hot', 'violet', 'danger']) {
+    // --danger-ink is existing error text on cards; a filled danger button needs its own token.
+    const token = fill === 'danger' ? '--danger-on' : `--${fill}-ink`;
+    vars[token] = readableColor(['#221429', '#FFFFFF', '#000000'], [vars[`--${fill}`]])!;
+  }
+  vars['--focus'] = readableColor([vars['--violet'], ink], surfaces, 3)!;
+  vars['--world-color-scheme'] = luminance(vars['--bg']) < 0.18 ? 'dark' : 'light';
+
+  const fontKey = Object.hasOwn(FONT_PAIRS, config.fontPair) ? config.fontPair : world.fontPair;
+  if (fontKey !== world.fontPair) {
+    vars['--font-display'] = FONT_PAIRS[fontKey].display;
+    vars['--font-sans'] = FONT_PAIRS[fontKey].sans;
+  }
+  return vars;
+}
+
+/** Stable field comparison also ignores the insertion order of custom color properties. */
+export function themesEqual(a: ThemeConfig, b: ThemeConfig): boolean {
+  const fields = (theme: ThemeConfig) => [theme.artStyle, theme.palettePreset, theme.mascotPack,
+    theme.ribbonText, theme.fontPair, theme.applyScope, theme.lowScoreThreshold,
+    ...CUSTOM_COLOR_KEYS.map((key) => normalizeCustomColor(theme.customVars?.[key]) ?? theme.customVars?.[key])];
+  return JSON.stringify(fields(a)) === JSON.stringify(fields(b));
+}
+
+export type ThemePatchResult = { ok: true; theme: ThemeConfig } | { ok: false; error: string };
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** A pure write boundary: no coercion, arbitrary CSS or fields outside ThemeConfig. */
+export function validateThemePatch(input: unknown, current: ThemeConfig): ThemePatchResult {
+  if (!isPlainRecord(input)) return { ok: false, error: 'Giao diện phải là một đối tượng hợp lệ.' };
+  const allowed = ['artStyle', 'palettePreset', 'customVars', 'mascotPack', 'ribbonText', 'fontPair', 'applyScope', 'lowScoreThreshold'];
+  if (Reflect.ownKeys(input).some((key) => typeof key !== 'string' || !allowed.includes(key))) {
+    return { ok: false, error: 'Giao diện có trường không được hỗ trợ.' };
+  }
+
+  const next = { ...current };
+  const enums = {
+    artStyle: ART_STYLES,
+    palettePreset: ['warm_sun', 'romantic_rose', 'midnight_cocktail', 'ocean_breeze', 'custom'],
+    mascotPack: ['elements', 'pets', 'tarot'],
+    fontPair: ['playful', 'editorial', 'rounded'],
+    applyScope: ['self', 'both'],
+  } as const;
+  for (const key of Object.keys(enums) as Array<keyof typeof enums>) {
+    if (!Object.hasOwn(input, key)) continue;
+    const value = input[key];
+    if (typeof value !== 'string' || !(enums[key] as readonly string[]).includes(value)) {
+      return { ok: false, error: `Lựa chọn ${key} không hợp lệ.` };
+    }
+  }
+
+  if (Object.hasOwn(input, 'ribbonText') && (typeof input.ribbonText !== 'string' || input.ribbonText.length > 48)) {
+    return { ok: false, error: 'Chữ trên ruy-băng phải là văn bản tối đa 48 ký tự.' };
+  }
+  if (Object.hasOwn(input, 'lowScoreThreshold')) {
+    const value = input.lowScoreThreshold;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 1 || value > 9.5) {
+      return { ok: false, error: 'Ngưỡng điểm phải là số từ 1 đến 9.5.' };
+    }
+  }
+
+  let customVars: ThemeConfig['customVars'];
+  if (Object.hasOwn(input, 'customVars')) {
+    if (!isPlainRecord(input.customVars)) return { ok: false, error: 'Màu tùy chỉnh không hợp lệ.' };
+    customVars = {};
+    for (const key of Reflect.ownKeys(input.customVars)) {
+      if (typeof key !== 'string' || !(CUSTOM_COLOR_KEYS as readonly string[]).includes(key)) {
+        return { ok: false, error: 'Chỉ được đổi màu nền, thẻ, bảng hiệu, ruy-băng và điểm nhấn.' };
+      }
+      const color = normalizeCustomColor(input.customVars[key]);
+      if (!color) return { ok: false, error: 'Mỗi màu phải có dạng #RGB hoặc #RRGGBB, không có độ trong suốt.' };
+      customVars[key as CustomColorKey] = color;
+    }
+  }
+
+  // Every copied field above has been checked. Copy only owned fields, preserving omitted legacy data.
+  for (const key of allowed as Array<keyof ThemeConfig>) {
+    if (key !== 'customVars' && Object.hasOwn(input, key)) Object.assign(next, { [key]: input[key] });
+  }
+  if (customVars !== undefined) next.customVars = customVars;
+  return { ok: true, theme: next };
 }

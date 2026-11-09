@@ -9,6 +9,7 @@ export type PalettePreset = 'warm_sun' | 'romantic_rose' | 'midnight_cocktail' |
 export type MascotPack = 'elements' | 'pets' | 'tarot';
 export type FontPair = 'playful' | 'editorial' | 'rounded';
 export type ApplyScope = 'self' | 'both';
+export type ArtStyle = 'illustration' | 'anime' | 'cyberpunk' | 'retro' | 'lollipop' | 'pixel';
 
 export const INTIMACY_LABELS: Record<IntimacyLevel, string> = {
   serious: 'Date nghiêm túc',
@@ -117,6 +118,7 @@ export interface DatePlan {
 export interface TrashedDate {
   id: string;
   title: string;
+  kind?: 'date' | 'memory';
   deletedAt: string;
   deletedBy: PartnerId | null;
   /** Milliseconds left in the undo window, measured on the server so client clocks do not matter. */
@@ -180,6 +182,8 @@ export interface DateRating {
 }
 
 export interface ThemeConfig {
+  /** Older saved themes use the original Illustration world. */
+  artStyle?: ArtStyle;
   palettePreset: PalettePreset;
   customVars?: Partial<Record<'--bg' | '--card' | '--sun' | '--hot' | '--violet', string>>;
   mascotPack: MascotPack;

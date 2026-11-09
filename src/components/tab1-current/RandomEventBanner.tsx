@@ -9,6 +9,7 @@ import {
   RandomEventCard,
 } from '@/types/domain';
 import { fileToDataUrl } from '@/lib/image';
+import { requestMutation as fetch } from '@/lib/request';
 
 const FLAVOR_LABELS: Record<EventFlavor, string> = {
   pick: 'Chọn 1 trong 2',

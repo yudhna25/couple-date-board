@@ -77,6 +77,7 @@ interface NavigationShellProps {
   currentPartner: PartnerProfile;
   onSwitchPartnerClick: () => void;
   onCreateDateClick: () => void;
+  notificationSlot?: React.ReactNode;
 }
 
 export function NavigationShell({
@@ -85,6 +86,7 @@ export function NavigationShell({
   currentPartner,
   onSwitchPartnerClick,
   onCreateDateClick,
+  notificationSlot,
 }: NavigationShellProps) {
   const navRef = useRef<HTMLDivElement | null>(null);
   const pillRef = useRef<HTMLSpanElement | null>(null);
@@ -164,6 +166,8 @@ export function NavigationShell({
         <PartnerAvatar partner={currentPartner} size={34} />
         <span className="partner-switch-name">{currentPartner.displayName}</span>
       </button>
+
+      {notificationSlot}
 
       <nav className="tabbar" aria-label="Điều hướng chính">
         <div ref={navRef} className="tabbar-track" onKeyDown={handleKeyDown}>

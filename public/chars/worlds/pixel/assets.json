@@ -1,0 +1,78 @@
+{
+  "style": "pixel",
+  "source": "exec-7ca67a46-e1a4-4a21-9395-3dd9446c0e53.png",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 512,
+      "height": 512,
+      "bytes": 129216
+    },
+    {
+      "art": "love",
+      "width": 512,
+      "height": 512,
+      "bytes": 125576
+    },
+    {
+      "art": "shy",
+      "width": 512,
+      "height": 512,
+      "bytes": 138124
+    },
+    {
+      "art": "sulk",
+      "width": 512,
+      "height": 512,
+      "bytes": 124248
+    },
+    {
+      "art": "hug",
+      "width": 512,
+      "height": 512,
+      "bytes": 139084
+    },
+    {
+      "art": "selfie",
+      "width": 512,
+      "height": 512,
+      "bytes": 118678
+    },
+    {
+      "art": "cheers",
+      "width": 512,
+      "height": 512,
+      "bytes": 117712
+    },
+    {
+      "art": "adventure",
+      "width": 512,
+      "height": 512,
+      "bytes": 153692
+    },
+    {
+      "art": "boy",
+      "width": 512,
+      "height": 512,
+      "bytes": 78730
+    },
+    {
+      "art": "girl",
+      "width": 512,
+      "height": 512,
+      "bytes": 99378
+    },
+    {
+      "art": "boyFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 96702
+    },
+    {
+      "art": "girlFace",
+      "width": 512,
+      "height": 512,
+      "bytes": 121002
+    }
+  ]
+}

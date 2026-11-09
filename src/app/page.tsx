@@ -15,12 +15,17 @@ import { PostDateRatingSheet } from '@/components/tab3-memories/PostDateRatingSh
 import { UndoDeleteBar } from '@/components/UndoDeleteBar';
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
+import { ArtWorldProvider } from '@/components/ArtWorldProvider';
+import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { requestMutation, readMutationData, setMutationViewer } from '@/lib/request';
+import { themeEditPatch } from '@/lib/theme-edit';
 import { resolveThemeVariables } from '@/lib/theme';
 import { SEED_THEME } from '@/lib/seed-data';
 import { burstHearts } from '@/lib/hearts';
 import { resolveDateState, selectHeroDates } from '@/lib/time';
 import {
   CreateDateInput,
+  ArtStyle,
   DateEventLog,
   DatePlan,
   DateRating,
@@ -37,6 +42,8 @@ export default function CoupleDateBoardApp() {
   const [authState, setAuthState] = useState<'checking' | 'guest' | 'authed'>('checking');
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
+  const [introKey, setIntroKey] = useState(0);
+  const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(SEED_THEME.artStyle);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
   const [tabDir, setTabDir] = useState(0);
   const selectTab = useCallback(
@@ -76,6 +83,8 @@ export default function CoupleDateBoardApp() {
   const [scrapbook, setScrapbook] = useState<Record<string, ScrapPage>>({});
   const [trash, setTrash] = useState<{ items: TrashedDate[]; receivedAt: number }>({ items: [], receivedAt: 0 });
   const [theme, setTheme] = useState<ThemeConfig>(SEED_THEME);
+  const [sharedTheme, setSharedTheme] = useState<ThemeConfig>(SEED_THEME);
+  useEffect(() => { setMutationViewer(`${authState}:${viewerId}`); }, [authState, viewerId]);
 
   const [selectedHeroDateId, setSelectedHeroDateId] = useState<string>('');
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
@@ -83,6 +92,11 @@ export default function CoupleDateBoardApp() {
   const [ratingTargetDate, setRatingTargetDate] = useState<DatePlan | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (['tab1','tab2','tab3','tab4','tab5'].includes(tab || '')) setActiveTab(tab as TabKey);
+  }, []);
 
   function showToast(msg: string) {
     setToastMessage(msg);
@@ -95,6 +109,7 @@ export default function CoupleDateBoardApp() {
     for (const [k, v] of Object.entries(vars)) {
       document.documentElement.style.setProperty(k, v);
     }
+    setPreviewStyle(cfg.artStyle);
   }, []);
 
   /** Puts one /api/dates response on screen. Returns false when the session has expired. */
@@ -109,9 +124,10 @@ export default function CoupleDateBoardApp() {
       setTrash({ items: (dData.trash as TrashedDate[]) || [], receivedAt: Date.now() });
 
       let next = dData.theme as ThemeConfig | undefined;
+      if (next) setSharedTheme(next);
       try {
         const localThemeRaw = localStorage.getItem('cdb-local-theme');
-        if (localThemeRaw) next = JSON.parse(localThemeRaw) as ThemeConfig;
+        if (localThemeRaw) next = { ...JSON.parse(localThemeRaw) as ThemeConfig, lowScoreThreshold: next?.lowScoreThreshold ?? DEFAULT_LOW_SCORE_THRESHOLD };
       } catch {
         // ignore an invalid or unreadable local theme
       }
@@ -218,7 +234,7 @@ export default function CoupleDateBoardApp() {
     const url = editingId ? `/api/dates/${editingId}` : '/api/dates';
     const method = editingId ? 'PATCH' : 'POST';
 
-    const res = await fetch(url, {
+    const res = await requestMutation(url, {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -240,7 +256,7 @@ export default function CoupleDateBoardApp() {
   }
 
   async function handleDeleteDate(dateId: string) {
-    const res = await fetch(`/api/dates/${dateId}`, {
+    const res = await requestMutation(`/api/dates/${dateId}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -249,20 +265,18 @@ export default function CoupleDateBoardApp() {
     } else {
       const err = await res.json();
       showToast(err.error || 'Chưa xóa được lịch hẹn. Thử lại nhé.');
+      throw new Error(err.error || 'Chưa xóa được lịch hẹn.');
     }
   }
 
   async function handleUndoDelete(dateId: string) {
     const title = trash.items.find((t) => t.id === dateId)?.title;
-    const res = await fetch(`/api/dates/${dateId}/restore`, { method: 'POST' });
-    const data = await res.json().catch(() => ({}));
+    const res = await requestMutation(`/api/dates/${dateId}/restore`, { method: 'POST' });
+    try { await readMutationData(res, 'Chưa lấy lại được lịch hẹn. Thử lại nhé.'); }
+    catch (error) { await fetchBoardData(viewerId); throw error; }
     await fetchBoardData(viewerId);
-    if (res.ok) {
-      showToast(title ? `Đã lấy lại “${title}”.` : 'Đã lấy lại lịch hẹn.');
-      burstHearts(window.innerWidth / 2, window.innerHeight - 140, 12);
-    } else {
-      showToast(data.error || 'Chưa lấy lại được lịch hẹn. Thử lại nhé.');
-    }
+    showToast(title ? `Đã lấy lại “${title}”.` : 'Đã lấy lại lịch hẹn.');
+    burstHearts(window.innerWidth / 2, window.innerHeight - 140, 12);
   }
 
   async function handleToggleTodo(dateId: string, stageId: string, todoId: string) {
@@ -291,7 +305,7 @@ export default function CoupleDateBoardApp() {
       );
     setDates(flip);
     try {
-      const res = await fetch(`/api/dates/${dateId}/stages/${stageId}`, {
+      const res = await requestMutation(`/api/dates/${dateId}/stages/${stageId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ todoId }),
@@ -308,26 +322,31 @@ export default function CoupleDateBoardApp() {
     }
   }
 
-  async function handleSaveTheme(nextTheme: ThemeConfig) {
-    setTheme(nextTheme);
-    applyThemeToDom(nextTheme);
-
+  async function handleSaveTheme(nextTheme: ThemeConfig, baseline: ThemeConfig = theme) {
     if (nextTheme.applyScope === 'self') {
       if (typeof window !== 'undefined') {
         localStorage.setItem('cdb-local-theme', JSON.stringify(nextTheme));
       }
+      setTheme(nextTheme);
+      applyThemeToDom(nextTheme);
       showToast('Đã lưu giao diện riêng cho thiết bị của bạn!');
       return;
     }
 
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('cdb-local-theme');
-    }
-    await fetch('/api/theme', {
+    const change = baseline.applyScope === 'self'
+      ? themeEditPatch(sharedTheme, { ...nextTheme, lowScoreThreshold: sharedTheme.lowScoreThreshold })
+      : themeEditPatch(baseline, nextTheme);
+    const res = await requestMutation('/api/theme', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nextTheme),
+      body: JSON.stringify({ ...change.patch, expected: change.expected }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Chưa lưu được giao diện chung.');
+    localStorage.removeItem('cdb-local-theme');
+    setTheme(data.theme || nextTheme);
+    setSharedTheme(data.theme || nextTheme);
+    applyThemeToDom(data.theme || nextTheme);
     showToast('Đã đồng bộ giao diện mới cho cả hai bạn!');
   }
 
@@ -336,16 +355,19 @@ export default function CoupleDateBoardApp() {
     : null;
 
   return (
+    <ArtWorldProvider artStyle={previewStyle}>
     <div id="app" style={{ paddingBottom: 92 }}>
       {!preloaderDone && (
         <Preloader
+          key={introKey}
+          replay={introKey > 0}
           mascotPack={theme.mascotPack}
           ribbonText={theme.ribbonText}
           onComplete={handlePreloaderComplete}
         />
       )}
 
-      {(authState === 'guest' || showAuthModal) && (
+      {preloaderDone && (authState === 'guest' || showAuthModal) && (
         <AuthPinGate
           partners={partners}
           initialPartner={viewerId}
@@ -370,6 +392,13 @@ export default function CoupleDateBoardApp() {
           setEditingDate(null);
           setShowCreateModal(true);
         }}
+        notificationSlot={<NotificationCenter
+          key={viewerId}
+          viewerId={viewerId}
+          partners={partners}
+          onBoardChange={fetchBoardData}
+          onNavigate={(tab, dateId) => { selectTab(tab); if (dateId) setSelectedHeroDateId(dateId); }}
+        />}
       />
 
       {authState === 'authed' && (
@@ -484,9 +513,10 @@ export default function CoupleDateBoardApp() {
             viewerId={viewerId}
             threshold={theme.lowScoreThreshold}
             scrapbook={scrapbook}
+            onDeleteDate={handleDeleteDate}
             onRateDateClick={(d) => setRatingTargetDate(d)}
             onSavePage={async (dateId, page) => {
-              const res = await fetch(`/api/dates/${dateId}/scrapbook`, {
+              const res = await requestMutation(`/api/dates/${dateId}/scrapbook`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(page),
@@ -508,27 +538,47 @@ export default function CoupleDateBoardApp() {
             nowMs={nowMs}
             threshold={theme.lowScoreThreshold}
             viewerId={viewerId}
+            onSaveRelationship={async (startDate) => {
+              const res = await requestMutation('/api/relationship', {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || 'Chưa lưu được ngày bắt đầu.');
+              setRelationshipStartIso(data.relationshipStartIso);
+              showToast('Đã lưu ngày bắt đầu của đôi mình.');
+            }}
+            onInteraction={async (kind, targetId) => {
+              const res = await requestMutation('/api/interactions', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, targetId }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || 'Chưa gửi được tương tác.');
+            }}
             onChangeThreshold={async (value) => {
               const next = { ...theme, lowScoreThreshold: value };
-              setTheme(next);
-              await fetch('/api/theme', {
+              const res = await requestMutation('/api/theme', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ lowScoreThreshold: value }),
               });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) { showToast(data.error || 'Chưa lưu được ngưỡng điểm.'); return; }
+              setTheme(next);
+              if (data.theme) setSharedTheme(data.theme);
               showToast(`Từ giờ, dưới ${value.toFixed(1)} điểm thì viết lời nhắn cho lần sau.`);
             }}
             onResolveNote={async (dateId, ratingId) => {
-              await fetch(`/api/dates/${dateId}/ratings`, {
+              const res = await requestMutation(`/api/dates/${dateId}/ratings`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ratingId }),
               });
+              if (!res.ok) { const data = await res.json().catch(() => ({})); showToast(data.error || 'Chưa cất được lời nhắn.'); return; }
               await fetchBoardData(viewerId);
               showToast('Đã cất lời nhắn này vào kỷ niệm.');
             }}
             onSaveProfile={async (pid, patch) => {
-              const res = await fetch('/api/profile', {
+              const res = await requestMutation('/api/profile', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ partnerId: pid, ...patch }),
@@ -542,7 +592,8 @@ export default function CoupleDateBoardApp() {
         )}
 
         {activeTab === 'tab5' && (
-          <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom} />
+          <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom}
+            onReplayIntro={() => { setIntroKey((n) => n + 1); setPreloaderDone(false); }} />
         )}
         </div>
       </main>
@@ -576,5 +627,6 @@ export default function CoupleDateBoardApp() {
       </>
       )}
     </div>
+    </ArtWorldProvider>
   );
 }

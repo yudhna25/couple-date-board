@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { COUPLE_ART, CoupleArtKey } from '@/components/CoupleArt';
+import { COUPLE_ART, CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 import { Doodle } from './Doodle';
 import { ScrapItem, ScrapPage } from '@/types/domain';
 
@@ -60,7 +60,7 @@ function ScrapItemBody({ item }: { item: ScrapItem }) {
       const art = COUPLE_ART[item.src as CoupleArtKey];
       if (!art) return null;
       // eslint-disable-next-line @next/next/no-img-element
-      return <img className="scrap-sticker" src={art.src} alt="" draggable={false} />;
+      return <CoupleArt className="scrap-sticker" art={item.src as CoupleArtKey} decorative />;
     }
     case 'doodle':
       return (

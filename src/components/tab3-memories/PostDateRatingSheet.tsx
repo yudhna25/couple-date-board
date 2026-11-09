@@ -6,6 +6,7 @@ import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 import { DatePlan, DateRating, PartnerId } from '@/types/domain';
 import { validateRatingInput } from '@/lib/ratings';
 import { burstHearts } from '@/lib/hearts';
+import { requestMutation as fetch } from '@/lib/request';
 
 interface PostDateRatingSheetProps {
   date: DatePlan;

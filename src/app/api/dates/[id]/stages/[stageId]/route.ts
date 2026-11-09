@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore } from '@/lib/store';
+import { activityFor } from '@/lib/activity';
+import { commitBoard } from '@/lib/mutation';
 import { sanitizeDateForViewer } from '@/lib/secret-guard';
-import { PartnerId } from '@/types/domain';
 
 export async function PATCH(
   req: NextRequest,
@@ -40,7 +41,8 @@ export async function PATCH(
   } else {
     todo.doneByB = !todo.doneByB;
   }
-  await saveStore(store);
+  const error = await commitBoard(store, activityFor(req, actorId, 'todo.toggled', date));
+  if (error) return error;
 
   return NextResponse.json({
     date: sanitizeDateForViewer(date, actorId),

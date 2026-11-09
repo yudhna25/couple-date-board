@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/Sheet';
 import { CoupleArt } from '@/components/CoupleArt';
 import { burstHearts } from '@/lib/hearts';
@@ -22,6 +22,7 @@ interface ScrapbookViewProps {
   scrapbook: Record<string, ScrapPage>;
   onRateDateClick: (date: DatePlan) => void;
   onSavePage: (dateId: string, page: ScrapPage) => Promise<void>;
+  onDeleteDate: (dateId: string) => Promise<void>;
 }
 
 export function ScrapbookView({
@@ -34,10 +35,15 @@ export function ScrapbookView({
   scrapbook,
   onRateDateClick,
   onSavePage,
+  onDeleteDate,
 }: ScrapbookViewProps) {
   const [bookAt, setBookAt] = useState<number | null | undefined>(null); // null closed, undefined = cover
   const [editing, setEditing] = useState<DatePlan | null>(null);
   const [journal, setJournal] = useState<DatePlan | null>(null);
+  const [deleting, setDeleting] = useState<DatePlan | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteInFlight = useRef(false);
 
   const memoryDates = scrapbookDates(dates);
   const pages = useMemo(
@@ -50,8 +56,28 @@ export function ScrapbookView({
   );
   const names: [string, string] = [partners.partner_a.displayName, partners.partner_b.displayName];
 
+  async function deleteMemory() {
+    if (!deleting || deleteInFlight.current) return;
+    const dateId = deleting.id;
+    deleteInFlight.current = true;
+    setDeletePending(true);
+    setDeleteError(null);
+    try {
+      await onDeleteDate(dateId);
+      setDeleting(null);
+      setBookAt(null);
+      setEditing((current) => current?.id === dateId ? null : current);
+      setJournal((current) => current?.id === dateId ? null : current);
+    } catch (error) {
+      setDeleteError(error instanceof Error && error.message ? error.message : 'Chưa xóa được kỷ niệm. Thử lại nhé.');
+    } finally {
+      deleteInFlight.current = false;
+      setDeletePending(false);
+    }
+  }
+
   return (
-    <section aria-labelledby="scrap-heading">
+    <section aria-labelledby="scrap-heading" className="couple-details scrapbook-details">
       <div className="page-head scrap-head">
         <div>
           <h2 id="scrap-heading" className="display-title page-title">
@@ -115,11 +141,48 @@ export function ScrapbookView({
                   <button type="button" className="tactile-btn ghost" onClick={() => onRateDateClick(date)}>
                     {mine ? 'Sửa điểm' : 'Chấm điểm'}
                   </button>
+                  <button
+                    type="button"
+                    className="tactile-btn ghost danger-text memory-delete"
+                    disabled={deletePending}
+                    aria-label={`Xóa kỷ niệm ${date.title}`}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleting(date);
+                    }}
+                  >
+                    Xóa kỷ niệm
+                  </button>
                 </div>
               </article>
             );
           })}
         </div>
+      )}
+
+      {deleting && (
+        <Sheet
+          title="Xóa kỷ niệm này?"
+          onClose={deletePending ? undefined : () => setDeleting(null)}
+          maxWidth={440}
+          className="couple-details-sheet memory-delete-sheet"
+        >
+          <div className="confirm-body">
+            <p>
+              Xóa toàn bộ buổi hẹn <strong>“{deleting.title}”</strong>, gồm ảnh, thử thách, điểm đánh giá và trang trí.
+            </p>
+            <p className="field-hint">Cả hai có thể lấy lại nguyên vẹn bằng nút Hoàn tác trong 5 phút.</p>
+          </div>
+          {deleteError && <p className="form-error couple-details-error" role="alert">{deleteError}</p>}
+          <div className="sheet-actions" aria-busy={deletePending}>
+            <button type="button" className="tactile-btn ghost" data-autofocus disabled={deletePending} onClick={() => setDeleting(null)}>
+              Giữ kỷ niệm
+            </button>
+            <button type="button" className="tactile-btn danger" disabled={deletePending} onClick={deleteMemory}>
+              {deletePending ? 'Đang xóa…' : 'Xóa kỷ niệm'}
+            </button>
+          </div>
+        </Sheet>
       )}
 
       {bookAt !== null && (

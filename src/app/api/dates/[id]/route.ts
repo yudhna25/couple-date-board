@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionViewer, unauthorized } from '@/lib/session';
-import { loadStore, saveStore } from '@/lib/store';
+import { loadStore } from '@/lib/store';
+import { activityFor } from '@/lib/activity';
+import { commitBoard } from '@/lib/mutation';
 import { canMutateDate, sanitizeDateForViewer } from '@/lib/secret-guard';
 import { validateDatePayload } from '@/lib/validation';
-import { moveToTrash, purgeExpiredTrash, trashForViewer } from '@/lib/trash';
-import { CreateDateInput, PartnerId } from '@/types/domain';
+import { moveToTrash, trashForViewer } from '@/lib/trash';
+import { CreateDateInput } from '@/types/domain';
 
 export async function GET(
   req: NextRequest,
@@ -92,7 +94,8 @@ export async function PATCH(
   };
 
   store.dates[idx] = updated;
-  await saveStore(store);
+  const error = await commitBoard(store, activityFor(req, actorId, 'date.updated', updated));
+  if (error) return error;
   return NextResponse.json({
     date: sanitizeDateForViewer(updated, actorId),
   });
@@ -122,8 +125,10 @@ export async function DELETE(
 
   // Soft delete: the date waits in the trash for UNDO_WINDOW_MS so either partner can bring it back.
   const nowMs = Date.now();
-  purgeExpiredTrash(store, nowMs);
+  // Unrelated expired trash is cleaned up separately by the next board read.
   moveToTrash(store, id, actorId, nowMs);
-  await saveStore(store);
+  const isMemory = existing.status === 'archived' || existing.status === 'pending_rating';
+  const error = await commitBoard(store, activityFor(req, actorId, isMemory ? 'memory.deleted' : 'date.deleted', existing));
+  if (error) return error;
   return NextResponse.json({ deletedId: id, trash: trashForViewer(store, actorId, nowMs) });
 }
