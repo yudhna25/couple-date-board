@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PartnerProfile } from '@/types/domain';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
+import { Icon } from '@/components/Icon';
+import type { IconName } from '@/worlds/ui';
 
 export type TabKey = 'tab1' | 'tab2' | 'tab3' | 'tab4' | 'tab5';
 
@@ -14,62 +16,13 @@ export const TAB_ITEMS: Array<{ key: TabKey; label: string; shortLabel: string }
   { key: 'tab5', label: 'Giao diện', shortLabel: 'Giao diện' },
 ];
 
-/** One drawn icon set: 24px grid, 2.2 stroke, round caps. */
-function TabIcon({ tab }: { tab: TabKey }) {
-  const common = {
-    width: 22,
-    height: 22,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2.2,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-  switch (tab) {
-    case 'tab1':
-      return (
-        <svg {...common}>
-          <path d="M8 3v5M16 3v5" />
-          <rect x="3" y="8" width="18" height="11" rx="3.5" />
-          <path d="M8 13.5h8" />
-        </svg>
-      );
-    case 'tab2':
-      return (
-        <svg {...common}>
-          <rect x="3.5" y="5" width="17" height="15" rx="3" />
-          <path d="M3.5 10h17M8 3v4M16 3v4" />
-          <path d="M8 14h3" />
-        </svg>
-      );
-    case 'tab3':
-      return (
-        <svg {...common}>
-          <rect x="4" y="3.5" width="16" height="17" rx="2.5" transform="rotate(-4 12 12)" />
-          <path d="M6.5 15.5l3.5-4 3 3 2-2 2.5 3" />
-          <circle cx="15" cy="8.5" r="1.4" />
-        </svg>
-      );
-    case 'tab4':
-      return (
-        <svg {...common}>
-          <path d="M9 19s-6-3.6-6-8.2A3.3 3.3 0 0 1 9 9a3.3 3.3 0 0 1 6 1.8" />
-          <path d="M16 20.5s-5-3-5-6.8A2.8 2.8 0 0 1 16 12a2.8 2.8 0 0 1 5 1.7c0 3.8-5 6.8-5 6.8z" />
-        </svg>
-      );
-    case 'tab5':
-      return (
-        <svg {...common}>
-          <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 1.6-2.1-.5-1.3.3-2.4 1.7-2.4H18a2.5 2.5 0 0 0 2.5-2.5A8.5 8.5 0 0 0 12 3.5z" />
-          <circle cx="7.8" cy="11" r="1.1" />
-          <circle cx="10.5" cy="7.4" r="1.1" />
-          <circle cx="15" cy="7.8" r="1.1" />
-        </svg>
-      );
-  }
-}
+const TAB_ICONS: Record<TabKey, IconName> = {
+  tab1: 'tab-now',
+  tab2: 'tab-calendar',
+  tab3: 'tab-scrapbook',
+  tab4: 'tab-couple',
+  tab5: 'tab-theme',
+};
 
 interface NavigationShellProps {
   activeTab: TabKey;
@@ -148,12 +101,7 @@ export function NavigationShell({
   return (
     <header className="app-header">
       <div className="brand" aria-label="Couple Date Board">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            d="M12 20.5S3.5 15.6 3.5 9.6A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.6c0 6-8.5 10.9-8.5 10.9z"
-            fill="currentColor"
-          />
-        </svg>
+        <Icon name="heart" size={18} />
         <span>Date Board</span>
       </div>
 
@@ -187,7 +135,7 @@ export function NavigationShell({
                 onClick={() => onSelectTab(item.key)}
                 title={item.label}
               >
-                <TabIcon tab={item.key} />
+                <Icon name={TAB_ICONS[item.key]} size={22} />
                 <span className="tabbar-label">{item.shortLabel}</span>
               </button>
             );
@@ -196,9 +144,7 @@ export function NavigationShell({
       </nav>
 
       <button type="button" onClick={onCreateDateClick} className="tactile-btn hot create-btn">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-        </svg>
+        <Icon name="plus" size={18} />
         <span className="create-label">Tạo lịch hẹn</span>
       </button>
     </header>

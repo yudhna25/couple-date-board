@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { CoupleArt } from '@/components/CoupleArt';
 
 import React, { useState } from 'react';
@@ -67,7 +68,7 @@ export function LiveTimeline({
         return (
           <div key={st.id} className={`st ${isNow ? 'now' : isPast ? 'past' : 'next'}`}>
             {isNow ? (
-              <div className="pin" title="Đang diễn ra"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="currentColor" /><circle cx="12" cy="10" r="2.4" fill="var(--hot)" /></svg></div>
+              <div className="pin" title="Đang diễn ra"><Icon name="pin" size={14} /></div>
             ) : (
               <div
                 className="st-node"

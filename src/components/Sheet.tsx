@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
@@ -113,9 +114,7 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
           {aside}
           {onClose && (
             <button type="button" className="sheet-close" onClick={requestClose} aria-label="Đóng">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              </svg>
+              <Icon name="close" size={18} />
             </button>
           )}
         </div>

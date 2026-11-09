@@ -5,6 +5,7 @@ import { Sheet } from '@/components/Sheet';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { fileToDataUrl } from '@/lib/image';
 import { Gender, PartnerProfile } from '@/types/domain';
+import { Icon } from '@/components/Icon';
 
 interface ProfileSheetProps {
   profile: PartnerProfile;
@@ -128,9 +129,7 @@ export function ProfileSheet({ profile, onClose, onSave }: ProfileSheetProps) {
                 <li key={n} className="nick-chip">
                   {n}
                   <button type="button" aria-label={`Bỏ biệt danh ${n}`} onClick={() => setNicknames(nicknames.filter((x) => x !== n))}>
-                    <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-                      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="close" size={12} />
                   </button>
                 </li>
               ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
@@ -142,9 +143,7 @@ export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewe
           {label}
         </span>
         <button type="button" className="sheet-close" onClick={onClose} aria-label="Đóng sách">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-          </svg>
+          <Icon name="close" size={18} />
         </button>
       </header>
 

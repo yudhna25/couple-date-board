@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Portal } from '@/components/Portal';
 import { PartnerId, PartnerProfile, TrashedDate } from '@/types/domain';
@@ -142,9 +143,7 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
                 disabled={busy.has(key)}
                 onClick={() => setHidden((prev) => new Set(prev).add(key))}
               >
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                </svg>
+                <Icon name="close" size={14} />
               </button>
               {errors[key] && <p className="undo-error" role="alert">{errors[key]}</p>}
               <span

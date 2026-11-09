@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import React, { useEffect, useState } from 'react';
 import { Portal } from '@/components/Portal';
 import { formatActivityTimestamp } from '@/lib/activity-client';
@@ -53,8 +54,7 @@ function Toast({ event, remaining, partners, paused, onDismiss, onOpen }: Omit<A
             </div>
           </div>
           <button type="button" className="notification-close" aria-label="Đóng thông báo" onClick={() => onDismiss(event.id)}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
-              strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            <Icon name="close" size={16} />
           </button>
         </div>
       </aside>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/Icon';
 import React, { useId, useRef, useState } from 'react';
 import { Sheet } from '@/components/Sheet';
 import {
@@ -270,10 +271,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                   <span className="mini-eye" />
                   <span className="mini-eye r" />
                   {c.value === 'secret' ? (
-                    <svg viewBox="0 0 24 24" width="22" height="22">
-                      <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" />
-                      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
-                    </svg>
+                    <Icon name="lock" size={22} />
                   ) : (
                     <span className="mini-digits">06:11</span>
                   )}
@@ -361,9 +359,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                       disabled={idx === 0}
                       aria-label={`Đưa chặng ${idx + 1} lên trước`}
                     >
-                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                        <path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="arrow-up" size={18} />
                     </button>
                     <button
                       type="button"
@@ -372,9 +368,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                       disabled={idx === stages.length - 1}
                       aria-label={`Đưa chặng ${idx + 1} xuống sau`}
                     >
-                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                        <path d="M6 10l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="arrow-down" size={18} />
                     </button>
                     {stages.length > 1 && (
                       <button
@@ -383,9 +377,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                         onClick={() => setStages((prev) => prev.filter((_, i) => i !== idx))}
                         aria-label={`Bỏ chặng ${idx + 1}`}
                       >
-                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                        </svg>
+                        <Icon name="close" size={18} />
                       </button>
                     )}
                   </div>
@@ -488,9 +480,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                             aria-label={`Bỏ việc: ${t}`}
                             onClick={() => patchStage(idx, { todos: st.todos.filter((_, k) => k !== ti) })}
                           >
-                            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                            </svg>
+                            <Icon name="close" size={14} />
                           </button>
                         </li>
                       ))}
@@ -564,9 +554,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
           </ol>
 
           <button type="button" onClick={addStage} className="tactile-btn ghost add-stage">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
+            <Icon name="plus" size={18} />
             Thêm chặng tiếp theo
           </button>
         </div>
