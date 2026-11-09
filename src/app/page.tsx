@@ -127,7 +127,11 @@ export default function CoupleDateBoardApp() {
     (dData: Record<string, unknown>) => {
       boardLoaded.current = true;
       if (dData.partners) setPartners(dData.partners as Record<PartnerId, PartnerProfile>);
-      if (typeof dData.relationshipStartIso === 'string') setRelationshipStartIso(dData.relationshipStartIso);
+      let startIso = typeof dData.relationshipStartIso === 'string' ? dData.relationshipStartIso : relationshipStartIso;
+      if (typeof dData.relationshipStartIso !== 'string') {
+        try { startIso = parseIntroMemory(localStorage.getItem('cdb-intro'))?.startIso ?? startIso; } catch { /* storage unavailable */ }
+      }
+      setRelationshipStartIso(startIso);
       setDates((dData.dates as DatePlan[]) || []);
       setEventLogs((dData.eventLogs as DateEventLog[]) || []);
       setRatings((dData.ratings as DateRating[]) || []);
@@ -145,10 +149,10 @@ export default function CoupleDateBoardApp() {
       if (next) {
         setTheme(next);
         applyThemeToDom(next);
-        try { localStorage.setItem('cdb-intro', serializeIntroMemory(next, typeof dData.relationshipStartIso === 'string' ? dData.relationshipStartIso : null)); } catch { /* storage unavailable */ }
+        try { localStorage.setItem('cdb-intro', serializeIntroMemory(next, startIso)); } catch { /* storage unavailable */ }
       }
     },
-    [applyThemeToDom]
+    [applyThemeToDom, relationshipStartIso]
   );
 
   // The whole board (profiles, dates, logs, theme) arrives in one request.

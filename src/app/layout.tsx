@@ -25,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" data-theme-mode="auto" className={fontVariableClasses}>
+    <html lang="vi" data-theme-mode="auto" className={fontVariableClasses} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: `try{(${bootIntro.toString()})(document.documentElement,localStorage.getItem('cdb-intro'),${JSON.stringify(ART_STYLES)});if(localStorage.getItem('cdb-readable-body')==='1')document.documentElement.setAttribute('data-readable-body','1')}catch(e){}` }} /></head>
       <body>{children}</body>
     </html>
