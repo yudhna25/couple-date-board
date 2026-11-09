@@ -1,1 +1,85 @@
-/* cyberpunk world skin */
+:root[data-art-style='cyberpunk'] { --cut: 10px; }
+
+/* Cut the outer corners; inset light keeps the frame palette-driven. */
+:root[data-art-style='cyberpunk'] .tactile-card,
+:root[data-art-style='cyberpunk'] .sign,
+:root[data-art-style='cyberpunk'] .mini-sign,
+:root[data-art-style='cyberpunk'] .sheet-modal,
+:root[data-art-style='cyberpunk'] .notification-sheet,
+:root[data-art-style='cyberpunk'] .notification-toast,
+:root[data-art-style='cyberpunk'] .undo-bar,
+:root[data-art-style='cyberpunk'] .tabbar-track,
+:root[data-art-style='cyberpunk'] .event-card,
+:root[data-art-style='cyberpunk'] .st,
+:root[data-art-style='cyberpunk'] .pin-gate {
+  border-radius: 0;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  box-shadow: inset 0 0 0 1px var(--water);
+}
+:root[data-art-style='cyberpunk'] .tactile-card { position: relative; }
+:root[data-art-style='cyberpunk'] .tactile-card::before,
+:root[data-art-style='cyberpunk'] .tactile-card::after {
+  content: ''; position: absolute; width: 12px; height: 12px; pointer-events: none;
+}
+:root[data-art-style='cyberpunk'] .tactile-card::before { top: 3px; right: 3px; border-top: 1px solid var(--water); border-right: 1px solid var(--water); }
+:root[data-art-style='cyberpunk'] .tactile-card::after { bottom: 3px; left: 3px; border-bottom: 1px solid var(--water); border-left: 1px solid var(--water); }
+:root[data-art-style='cyberpunk'] .tactile-btn,
+:root[data-art-style='cyberpunk'] .chip,
+:root[data-art-style='cyberpunk'] .tool-btn,
+:root[data-art-style='cyberpunk'] .sheet-close,
+:root[data-art-style='cyberpunk'] .notification-bell,
+:root[data-art-style='cyberpunk'] .partner-switch,
+:root[data-art-style='cyberpunk'] .partner-chip {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  box-shadow: inset 0 0 0 1px var(--water), var(--world-press-shadow);
+}
+:root[data-art-style='cyberpunk'] .tactile-btn:active:not(:disabled),
+:root[data-art-style='cyberpunk'] .chip:active:not(:disabled),
+:root[data-art-style='cyberpunk'] .tool-btn:active:not(:disabled) { transform: translateY(var(--world-press-offset)); box-shadow: inset 0 0 0 1px var(--water); }
+:root[data-art-style='cyberpunk'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
+:root[data-art-style='cyberpunk'] select,
+:root[data-art-style='cyberpunk'] textarea { border-radius: 0; max-width: 100%; box-shadow: inset 0 0 0 1px var(--water); }
+:root[data-art-style='cyberpunk'] input:not([type='radio']):not([type='checkbox']):not([type='file']):focus-visible,
+:root[data-art-style='cyberpunk'] select:focus-visible,
+:root[data-art-style='cyberpunk'] textarea:focus-visible { box-shadow: inset 0 0 0 1px var(--water), 0 0 0 5px var(--focus, var(--violet)); }
+:root[data-art-style='cyberpunk'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+:root[data-art-style='cyberpunk'] select[aria-invalid='true'],
+:root[data-art-style='cyberpunk'] textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--water), 0 0 0 4px var(--danger-ink); }
+:root[data-art-style='cyberpunk'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true']:focus-visible,
+:root[data-art-style='cyberpunk'] select[aria-invalid='true']:focus-visible,
+:root[data-art-style='cyberpunk'] textarea[aria-invalid='true']:focus-visible { box-shadow: inset 0 0 0 1px var(--water), 0 0 0 4px var(--danger-ink), 0 0 0 7px var(--focus, var(--violet)); }
+:root[data-art-style='cyberpunk'] .tactile-btn:focus-visible,
+:root[data-art-style='cyberpunk'] .chip:focus-visible,
+:root[data-art-style='cyberpunk'] .tool-btn:focus-visible,
+:root[data-art-style='cyberpunk'] .sheet-close:focus-visible,
+:root[data-art-style='cyberpunk'] .notification-bell:focus-visible,
+:root[data-art-style='cyberpunk'] .partner-switch:focus-visible,
+:root[data-art-style='cyberpunk'] .partner-chip:focus-visible { clip-path: none; }
+:root[data-art-style='cyberpunk'] .pin-input { letter-spacing: .3em; }
+:root[data-art-style='cyberpunk'] .tabbar-pill { border-radius: 0; box-shadow: inset 0 -2px var(--water); }
+:root[data-art-style='cyberpunk'] .tabbar-btn { border-radius: 0; }
+:root[data-art-style='cyberpunk'] .st-node,
+:root[data-art-style='cyberpunk'] .pin { border-radius: 0; box-shadow: 0 0 0 1px var(--water); }
+:root[data-art-style='cyberpunk'] .book,
+:root[data-art-style='cyberpunk'] .book-left-base,
+:root[data-art-style='cyberpunk'] .leaf-face { border-radius: 0; }
+:root[data-art-style='cyberpunk'] .book-left-base,
+:root[data-art-style='cyberpunk'] .leaf-face { box-shadow: inset 0 0 0 1px var(--water); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='cyberpunk'] .tactile-btn:hover:not(:disabled) {
+    background-image: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--water) 35%, transparent) 50%, transparent 65%);
+    background-size: 250% 100%; background-position: 100% 0; animation: cyber-sweep 500ms linear 1;
+  }
+  :root[data-art-style='cyberpunk'] .chip.is-on,
+  :root[data-art-style='cyberpunk'] .tabbar-btn.is-active { animation: cyber-glitch 120ms steps(2, end) 1; }
+  @keyframes cyber-sweep { to { background-position: 0 0; } }
+  @keyframes cyber-glitch {
+    50% { transform: translateX(2px); clip-path: inset(0 0 35% 0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='cyberpunk'] .tactile-btn:active:not(:disabled),
+  :root[data-art-style='cyberpunk'] .chip:active:not(:disabled),
+  :root[data-art-style='cyberpunk'] .tool-btn:active:not(:disabled) { transform: none; }
+}
