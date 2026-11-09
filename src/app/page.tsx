@@ -94,6 +94,12 @@ export default function CoupleDateBoardApp() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
+    try {
+      if (localStorage.getItem('cdb-readable-body') === '1') document.documentElement.setAttribute('data-readable-body', '1');
+    } catch { /* storage unavailable */ }
+  }, []);
+
+  useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get('tab');
     if (['tab1','tab2','tab3','tab4','tab5'].includes(tab || '')) setActiveTab(tab as TabKey);
   }, []);

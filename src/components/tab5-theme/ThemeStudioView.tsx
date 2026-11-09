@@ -18,6 +18,8 @@ export interface ThemeStudioViewProps {
   onReplayIntro?: () => void;
 }
 
+export const READABLE_BODY_KEY = 'cdb-readable-body';
+
 const COLOR_LABELS = {
   '--bg': 'Nền', '--card': 'Thẻ', '--sun': 'Bảng hiệu', '--hot': 'Ruy-băng', '--violet': 'Điểm nhấn',
 } as const;
@@ -35,6 +37,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const mountedRef = useRef(false);
   const savingRef = useRef(false);
   const id = useId();
+  const [readable, setReadable] = useState(false);
   previewRef.current = onPreviewTheme;
   draftRef.current = draft;
 
@@ -73,6 +76,18 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   }, []);
 
   useEffect(() => { previewRef.current(draft); }, [draft, theme]);
+
+  useEffect(() => { setReadable(document.documentElement.dataset.readableBody === '1'); }, []);
+
+  function toggleReadable(on: boolean) {
+    setReadable(on);
+    if (on) document.documentElement.setAttribute('data-readable-body', '1');
+    else document.documentElement.removeAttribute('data-readable-body');
+    try {
+      if (on) localStorage.setItem(READABLE_BODY_KEY, '1');
+      else localStorage.removeItem(READABLE_BODY_KEY);
+    } catch { /* storage can be blocked; the attribute still applies for this visit */ }
+  }
 
   function edit(change: (current: ThemeConfig) => ThemeConfig) {
     setError(null);
@@ -219,7 +234,9 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         <fieldset className="tactile-card" disabled={saving}>
           <legend className="display-title card-title">Phông chữ</legend>
           <div className="font-grid">
-            {(Object.keys(FONT_PAIRS) as FontPair[]).map((key) => {
+            {(Object.keys(FONT_PAIRS) as FontPair[])
+              .sort((a, b) => Number(b === world.fontPair) - Number(a === world.fontPair))
+              .map((key) => {
               const fonts = FONT_PAIRS[key];
               const fontVars = resolveThemeVariables({ ...draft, fontPair: key });
               return (
@@ -227,11 +244,17 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   <input type="radio" name="font" value={key} className="visually-hidden" checked={draft.fontPair === key}
                     onChange={() => edit((current) => ({ ...current, fontPair: key }))} />
                   <span className="font-sample" style={{ fontFamily: fontVars['--font-display'] }}>Hẹn hò nhé</span>
-                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `Theo thế giới · ${fonts.label}` : fonts.label}</span>
+                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `Font của style · ${world.fonts.display}` : fonts.label}</span>
                 </label>
               );
             })}
           </div>
+          {world.readableToggle ? (
+            <label className="chip readable-toggle">
+              <input type="checkbox" checked={readable} onChange={(event) => toggleReadable(event.target.checked)} />
+              Chữ nội dung dễ đọc
+            </label>
+          ) : null}
         </fieldset>
 
         <div className="tactile-card">

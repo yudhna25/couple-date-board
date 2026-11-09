@@ -47,3 +47,16 @@ it('preserves the original mascot names in generated alt text', () => {
   expect(resolveArtAsset('anime', 'hug').alt).toBe('Nagumo và Osaragi ôm nhau bay lơ lửng · Anime / Manga');
   expect(resolveArtAsset('pixel', 'hug').alt).toBe('Cặp đôi ôm nhau bay lơ lửng · Pixel');
 });
+
+it('Pixel pairs Tiny5 with VT323 at body scale 1.15', () => {
+  expect(getWorldPack('pixel').fonts).toEqual({ display: 'Tiny5', body: 'VT323' });
+  expect(getArtWorld('pixel').vars['--font-body-scale']).toBe('1.15');
+});
+it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s font stacks go through self-hosted variables', (_id, w) => {
+  const vars = getArtWorld(w.id).vars;
+  for (const key of ['--font-display', '--font-sans'] as const)
+    expect(/var\(--ff-|'Nunito'/.test(vars[key]), `${w.id} ${key}: ${vars[key]}`).toBe(true);
+  expect(/var\(--ff-|'Nunito'/.test(vars['--font-hand'])).toBe(true);
+});
+it('readableToggle is set for Pixel only', () =>
+  expect(WORLD_PACKS.filter(w => w.readableToggle).map(w => w.id)).toEqual(['pixel']));

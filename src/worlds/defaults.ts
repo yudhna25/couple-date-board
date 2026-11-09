@@ -47,7 +47,7 @@ export const DEFAULT_TOKENS: Record<MaterialToken | '--font-display' | '--font-s
   '--shadow-detail-9': '0 0 0 0 transparent',
   '--world-radius-6px-14px-14px-6px': '6px 14px 14px 6px',
   '--shadow-detail-10': '0 6px 14px rgba(34, 20, 41, 0.22)',
-  '--font-hand': "'Patrick Hand', var(--font-display)",
+  '--font-hand': "var(--ff-patrick), 'Patrick Hand', var(--font-display)",
   '--world-radius-8px-22px-22px-8px': '8px 22px 22px 8px',
   '--shadow-detail-11': '8px 10px 0 #221429',
   '--world-radius-10px': '10px',
@@ -68,6 +68,6 @@ export const DEFAULT_TOKENS: Record<MaterialToken | '--font-display' | '--font-s
   '--world-card-radius': '24px', '--world-sign-radius': '28px', '--world-button-radius': '999px',
   '--world-border-width': '2px', '--world-border-style': 'solid',
   '--world-display-tracking': '0.02em', '--world-display-transform': 'none',
-  '--font-display': "'Patrick Hand', 'Fredoka', cursive, sans-serif",
-  '--font-sans': "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+  '--font-display': "var(--ff-patrick), 'Patrick Hand', cursive, sans-serif",
+  '--font-sans': "var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
 };

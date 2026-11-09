@@ -102,18 +102,18 @@ export const FONT_PAIRS: Record<
 > = {
   playful: {
     label: 'Viết tay vui nhộn',
-    display: "'Patrick Hand', 'Fredoka', cursive, sans-serif",
-    sans: "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+    display: "var(--ff-patrick), 'Patrick Hand', cursive, sans-serif",
+    sans: "var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
   },
   editorial: {
     label: 'Lãng mạn kiểu tạp chí',
-    display: "'Fraunces', Georgia, serif",
-    sans: "'Plus Jakarta Sans', -apple-system, sans-serif",
+    display: "var(--ff-fraunces), 'Fraunces', Georgia, serif",
+    sans: "var(--ff-jakarta), 'Plus Jakarta Sans', -apple-system, sans-serif",
   },
   rounded: {
     label: 'Tròn dễ thương',
-    display: "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
-    sans: "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+    display: "'Nunito', var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+    sans: "'Nunito', var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
   },
 };
 

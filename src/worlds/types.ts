@@ -27,5 +27,7 @@ export interface WorldPack {
   tokens?: Partial<Record<WorldTokenKey, string>>;
   mascots: 'illustration' | 'pack';
   mascotSize?: number;
+  /** Offers the device-local "readable body" switch in the Theme tab. */
+  readableToggle?: boolean;
   preloader?: Partial<PreloaderSkin>;
 }

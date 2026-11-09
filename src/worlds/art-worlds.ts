@@ -35,6 +35,8 @@ export interface ArtWorld {
   readonly description: string;
   readonly paletteLabel: string;
   readonly fontPair: FontPair;
+  readonly fonts: { readonly display: string; readonly body: string };
+  readonly readableToggle: boolean;
   readonly vars: Readonly<Record<WorldToken, string>>;
   readonly art: Readonly<Record<ArtKey, ArtAsset>>;
 }
@@ -61,7 +63,7 @@ function defineWorld(pack: (typeof WORLD_PACKS)[number]): ArtWorld {
   ) as Record<ArtKey, ArtAsset>;
   return {
     id: pack.id, label: pack.label, description: pack.description, paletteLabel: pack.paletteLabel,
-    fontPair: pack.fontPair, art,
+    fontPair: pack.fontPair, fonts: pack.fonts, readableToggle: pack.readableToggle === true, art,
     vars: { ...DEFAULT_TOKENS, ...pack.tokens, ...pack.colors,
       ...softShadows(pack.id === 'cyberpunk' ? '#000000' : pack.colors['--ink']),
       '--font-display': pack.tokens?.['--font-display'] ?? DEFAULT_TOKENS['--font-display'],

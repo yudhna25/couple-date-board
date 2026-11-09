@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { fontVariableClasses } from './fonts';
 import './globals.css';
 import '@/styles/fonts.css';
 import '@/styles/art-worlds.css';
@@ -22,19 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" data-theme-mode="auto">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Fredoka:wght@600;700&family=Manrope:wght@400;600;700;800&family=Patrick+Hand&family=Plus+Jakarta+Sans:wght@500;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="vi" data-theme-mode="auto" className={fontVariableClasses}>
       <body>{children}</body>
     </html>
   );

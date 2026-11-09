@@ -32,3 +32,11 @@ describe('Theme & Style Studio Resolver', () => {
     expect(vars['--font-display']).toContain('Fraunces');
   });
 });
+
+describe('FONT_PAIRS stacks', () => {
+  it('use self-hosted font variables', async () => {
+    const { FONT_PAIRS } = await import('@/lib/theme');
+    for (const pair of Object.values(FONT_PAIRS))
+      for (const stack of [pair.display, pair.sans]) expect(/var\(--ff-|'Nunito'/.test(stack), stack).toBe(true);
+  });
+});

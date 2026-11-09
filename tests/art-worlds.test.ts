@@ -211,6 +211,18 @@ describe('Studio drafts', () => {
     expect(html).toContain('Xem lại intro');
     expect(html).toContain('theme-live-preview');
   });
+
+  it('puts the world font first in the font picker, and shows the readable toggle for Pixel only', () => {
+    const render = (artStyle: string, fontPair: ThemeConfig['fontPair']) => renderToStaticMarkup(React.createElement(ThemeStudioView, {
+      theme: theme(artStyle, { fontPair }), onSaveTheme: async () => {}, onPreviewTheme: () => {},
+    }));
+    const pixel = render('pixel', getArtWorld('pixel').fontPair);
+    const firstCard = pixel.split('class="font-card')[1];
+    expect(firstCard).toContain('Font của style');
+    expect(firstCard).toContain('Tiny5');
+    expect(pixel).toContain('Chữ nội dung dễ đọc');
+    expect(render('illustration', 'playful')).not.toContain('Chữ nội dung dễ đọc');
+  });
 });
 
 describe('theme write validation', () => {

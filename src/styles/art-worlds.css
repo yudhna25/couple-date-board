@@ -243,3 +243,9 @@
   .art-world-card:hover,
   .theme-studio .tactile-btn:hover:not(:disabled) { transform: none; }
 }
+
+/* Device-local "readable body" (Pixel): body text falls back to Manrope at normal scale. */
+:root[data-readable-body='1'] {
+  --font-sans: var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  --font-body-scale: 1 !important;
+}
