@@ -7,7 +7,6 @@
 :root[data-art-style='pixel'] .tactile-card,
 :root[data-art-style='pixel'] .sign,
 :root[data-art-style='pixel'] .mini-sign,
-:root[data-art-style='pixel'] .sheet,
 :root[data-art-style='pixel'] .sheet-modal,
 :root[data-art-style='pixel'] .notification-sheet,
 :root[data-art-style='pixel'] .notification-toast,
@@ -28,18 +27,31 @@
 :root[data-art-style='pixel'] .tool-btn,
 :root[data-art-style='pixel'] .partner-chip,
 :root[data-art-style='pixel'] .notification-bell,
-:root[data-art-style='pixel'] .partner-switch {
+:root[data-art-style='pixel'] .partner-switch,
+:root[data-art-style='pixel'] .sheet-close {
   border-radius: 0;
   box-shadow: var(--world-press-shadow);
 }
+:root[data-art-style='pixel'] .tactile-btn,
+:root[data-art-style='pixel'] .sheet-close,
+:root[data-art-style='pixel'] .chip {
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border), var(--world-press-shadow);
+}
+:root[data-art-style='pixel'] .sheet-close:hover { transform: none; }
 :root[data-art-style='pixel'] .tactile-btn:active:not(:disabled),
 :root[data-art-style='pixel'] .chip:active:not(:disabled),
 :root[data-art-style='pixel'] .tool-btn:active:not(:disabled),
 :root[data-art-style='pixel'] .partner-chip:active:not(:disabled),
 :root[data-art-style='pixel'] .notification-bell:active:not(:disabled),
-:root[data-art-style='pixel'] .partner-switch:active:not(:disabled) {
+:root[data-art-style='pixel'] .partner-switch:active:not(:disabled),
+:root[data-art-style='pixel'] .sheet-close:active:not(:disabled) {
   transform: translate(var(--world-press-offset), var(--world-press-offset));
   box-shadow: none;
+}
+:root[data-art-style='pixel'] .tactile-btn:active:not(:disabled),
+:root[data-art-style='pixel'] .sheet-close:active:not(:disabled),
+:root[data-art-style='pixel'] .chip:active:not(:disabled) {
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border);
 }
 :root[data-art-style='pixel'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
 :root[data-art-style='pixel'] select,
@@ -47,6 +59,21 @@
   border-radius: 0;
   max-width: 100%;
   box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border);
+}
+:root[data-art-style='pixel'] input:not([type='radio']):not([type='checkbox']):not([type='file']):focus-visible,
+:root[data-art-style='pixel'] select:focus-visible,
+:root[data-art-style='pixel'] textarea:focus-visible {
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border), 0 0 0 5px var(--focus, var(--violet));
+}
+:root[data-art-style='pixel'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+:root[data-art-style='pixel'] select[aria-invalid='true'],
+:root[data-art-style='pixel'] textarea[aria-invalid='true'] {
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border), 0 0 0 4px var(--danger-ink);
+}
+:root[data-art-style='pixel'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true']:focus-visible,
+:root[data-art-style='pixel'] select[aria-invalid='true']:focus-visible,
+:root[data-art-style='pixel'] textarea[aria-invalid='true']:focus-visible {
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border), 0 0 0 4px var(--danger-ink), 0 0 0 7px var(--focus, var(--violet));
 }
 :root[data-art-style='pixel'] .tabbar-pill {
   border-radius: 0;
@@ -69,5 +96,5 @@
 :root[data-art-style='pixel'] .pixel-frame-accent { display: block; width: 4px; height: 4px; background: var(--border); box-shadow: 4px 0 var(--border), 0 4px var(--border); }
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='pixel'] *, :root[data-art-style='pixel'] *::before, :root[data-art-style='pixel'] *::after { animation: none !important; transition: none !important; }
-  :root[data-art-style='pixel'] .tactile-btn:active:not(:disabled), :root[data-art-style='pixel'] .chip:active:not(:disabled), :root[data-art-style='pixel'] .tool-btn:active:not(:disabled), :root[data-art-style='pixel'] .partner-chip:active:not(:disabled), :root[data-art-style='pixel'] .notification-bell:active:not(:disabled), :root[data-art-style='pixel'] .partner-switch:active:not(:disabled) { transform: none; }
+  :root[data-art-style='pixel'] .tactile-btn:active:not(:disabled), :root[data-art-style='pixel'] .chip:active:not(:disabled), :root[data-art-style='pixel'] .tool-btn:active:not(:disabled), :root[data-art-style='pixel'] .partner-chip:active:not(:disabled), :root[data-art-style='pixel'] .notification-bell:active:not(:disabled), :root[data-art-style='pixel'] .partner-switch:active:not(:disabled), :root[data-art-style='pixel'] .sheet-close:active:not(:disabled) { transform: none; }
 }
