@@ -1,4 +1,6 @@
-import type { WorldPack } from '../types';
+import { ARTWORLD_TOKEN_KEYS, type WorldPack } from '../types';
+
+const panelRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.includes('radius')).map((key) => [key, '2px']));
 
 export const animeWorld: WorldPack = {
   ...{ id: 'anime', label: 'Anime / Manga', description: 'Nagumo × Osaragi, giấy ngà và nét mực truyện tranh.', paletteLabel: 'Mực & đỏ rượu', fontPair: 'editorial' },
@@ -8,9 +10,9 @@ export const animeWorld: WorldPack = {
     '--sun': '#E7D8C8', '--hot': '#A63748', '--violet': '#764352', '--earth': '#6C5860',
     '--water': '#655963', '--border': '#5C4A4F', '--danger': '#B22D3D', '--danger-ink': '#A22D3B',
   },
-  tokens: { '--motion-ease': 'cubic-bezier(.16,1,.3,1)', '--motion-ease-pop': 'cubic-bezier(.7,0,.2,1)', '--motion-dur-fast': '90ms', '--motion-dur-base': '160ms', '--motion-dur-slow': '320ms', '--motion-steps': '0', '--motion-curve-1': 'var(--motion-ease-pop)', '--motion-curve-2': 'var(--motion-ease)', '--motion-curve-3': 'var(--motion-ease)', '--motion-curve-4': 'var(--motion-ease-pop)', '--motion-curve-5': 'var(--motion-ease)', '--motion-curve-6': 'var(--motion-ease)', '--motion-curve-7': 'var(--motion-ease)', '--motion-curve-8': 'var(--motion-ease-pop)', '--motion-curve-9': 'var(--motion-ease-pop)', '--motion-curve-10': 'var(--motion-ease)', '--motion-curve-11': 'var(--motion-ease-pop)', '--world-pattern': 'radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 0.65px, transparent 1px)',
-    '--world-pattern-size': '5px 5px', '--world-card-radius': '14px 18px 12px 16px',
-    '--world-sign-radius': '18px 14px 16px 12px', '--world-border-width': '1.5px', '--world-display-tracking': '0' , '--font-display': "var(--ff-dela), 'Dela Gothic One', sans-serif", '--font-sans': "var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
+  tokens: { ...panelRadii, '--world-corner': 'cut', '--world-press-offset': '2px', '--world-press-shadow': '3px 3px 0 var(--border)', '--shadow-sm': '2px 2px 0 var(--border)', '--shadow-md': '3px 3px 0 var(--border)', '--shadow-lg': '4px 4px 0 var(--border)', '--motion-ease': 'cubic-bezier(.16,1,.3,1)', '--motion-ease-pop': 'cubic-bezier(.7,0,.2,1)', '--motion-dur-fast': '90ms', '--motion-dur-base': '160ms', '--motion-dur-slow': '320ms', '--motion-steps': '0', '--motion-curve-1': 'var(--motion-ease-pop)', '--motion-curve-2': 'var(--motion-ease)', '--motion-curve-3': 'var(--motion-ease)', '--motion-curve-4': 'var(--motion-ease-pop)', '--motion-curve-5': 'var(--motion-ease)', '--motion-curve-6': 'var(--motion-ease)', '--motion-curve-7': 'var(--motion-ease)', '--motion-curve-8': 'var(--motion-ease-pop)', '--motion-curve-9': 'var(--motion-ease-pop)', '--motion-curve-10': 'var(--motion-ease)', '--motion-curve-11': 'var(--motion-ease-pop)', '--world-pattern': 'radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 0.65px, transparent 1px)',
+    '--world-pattern-size': '5px 5px', '--world-card-radius': '2px',
+    '--world-sign-radius': '2px', '--world-border-width': '3px', '--world-display-tracking': '0' , '--font-display': "var(--ff-dela), 'Dela Gothic One', sans-serif", '--font-sans': "var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
   mascots: 'pack',
   mascotSize: 640,
 };

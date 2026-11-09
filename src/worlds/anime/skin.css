@@ -1,1 +1,81 @@
-/* anime world skin */
+﻿/* Ink panels: the diagonal is painted separately so its edge stays stroked. */
+:root[data-art-style='anime'] { --manga-cut: 12px; }
+:root[data-art-style='anime'] .tactile-card {
+  border-radius: 2px;
+  border-width: 3px;
+  clip-path: polygon(0 0, calc(100% - var(--manga-cut)) 0, 100% var(--manga-cut), 100% 100%, 0 100%);
+  background-image: linear-gradient(45deg, transparent 7px, var(--border) 7px, var(--border) 10px, transparent 10px);
+  background-position: top right;
+  background-size: var(--manga-cut) var(--manga-cut);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+}
+:root[data-art-style='anime'] .tactile-card:focus-within { clip-path: none; }
+:root[data-art-style='anime'] .sign,
+:root[data-art-style='anime'] .mini-sign { background-image: none; border-width: 3px; }
+:root[data-art-style='anime'] .sheet-modal,
+:root[data-art-style='anime'] .notification-sheet,
+:root[data-art-style='anime'] .notification-toast,
+:root[data-art-style='anime'] .undo-bar,
+:root[data-art-style='anime'] .tabbar-track,
+:root[data-art-style='anime'] .event-card,
+:root[data-art-style='anime'] .st,
+:root[data-art-style='anime'] .pin-gate { border-radius: 2px; border-width: 3px; box-shadow: 3px 3px 0 var(--border); }
+:root[data-art-style='anime'] .tactile-btn,
+:root[data-art-style='anime'] .chip,
+:root[data-art-style='anime'] .tool-btn,
+:root[data-art-style='anime'] .sheet-close,
+:root[data-art-style='anime'] .notification-bell,
+:root[data-art-style='anime'] .partner-switch,
+:root[data-art-style='anime'] .partner-chip { border-radius: 2px; border-width: 3px; box-shadow: var(--world-press-shadow); }
+:root[data-art-style='anime'] .tactile-btn { position: relative; }
+:root[data-art-style='anime'] .tactile-btn:active:not(:disabled),
+:root[data-art-style='anime'] .chip:active:not(:disabled),
+:root[data-art-style='anime'] .tool-btn:active:not(:disabled) { transform: translateY(var(--world-press-offset)); box-shadow: none; }
+:root[data-art-style='anime'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
+:root[data-art-style='anime'] select,
+:root[data-art-style='anime'] textarea { border-radius: 2px; max-width: 100%; box-shadow: inset 0 0 0 1px var(--border); }
+:root[data-art-style='anime'] input:not([type='radio']):not([type='checkbox']):not([type='file']):focus-visible,
+:root[data-art-style='anime'] select:focus-visible,
+:root[data-art-style='anime'] textarea:focus-visible { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 5px var(--focus, var(--violet)); }
+:root[data-art-style='anime'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true'],
+:root[data-art-style='anime'] select[aria-invalid='true'],
+:root[data-art-style='anime'] textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 4px var(--danger-ink); }
+:root[data-art-style='anime'] input:not([type='radio']):not([type='checkbox']):not([type='file'])[aria-invalid='true']:focus-visible,
+:root[data-art-style='anime'] select[aria-invalid='true']:focus-visible,
+:root[data-art-style='anime'] textarea[aria-invalid='true']:focus-visible { box-shadow: inset 0 0 0 1px var(--border), 0 0 0 4px var(--danger-ink), 0 0 0 7px var(--focus, var(--violet)); }
+:root[data-art-style='anime'] .pin-input { letter-spacing: .3em; }
+:root[data-art-style='anime'] .tabbar-pill { border-radius: 2px; box-shadow: inset 0 -3px var(--border); }
+:root[data-art-style='anime'] .tabbar-btn { border-radius: 2px; }
+:root[data-art-style='anime'] .st-node,
+:root[data-art-style='anime'] .pin { border-radius: 2px; box-shadow: 2px 2px 0 var(--border); }
+:root[data-art-style='anime'] .book,
+:root[data-art-style='anime'] .book-left-base,
+:root[data-art-style='anime'] .leaf-face { border-radius: 2px; }
+:root[data-art-style='anime'] .book-left-base,
+:root[data-art-style='anime'] .leaf-face { box-shadow: inset 0 0 0 2px var(--border); }
+:root[data-art-style='anime'] .theme-live-preview { background-image: none; }
+/* Screentone appears only in a tiny corner ornament, away from text. */
+:root[data-art-style='anime'] .tactile-card { position: relative; }
+:root[data-art-style='anime'] .tactile-card::before {
+  content: ''; position: absolute; top: 3px; right: 3px; width: 22px; height: 8px;
+  background-image: var(--world-pattern); background-size: var(--world-pattern-size); pointer-events: none;
+}
+:root[data-art-style='anime'] .world-frame { z-index: 0; }
+:root[data-art-style='anime'] .anime-frame-accent { display: block; width: 12px; height: 6px; background: var(--world-pattern); background-size: var(--world-pattern-size); }
+:root[data-art-style='anime'] .anime-speech-bubble { display: block; width: 19px; height: 11px; border: 2px solid var(--border); border-radius: 50%; }
+:root[data-art-style='anime'] .anime-speech-bubble::after { content: ''; position: absolute; left: 3px; bottom: -3px; width: 5px; height: 5px; border-left: 2px solid var(--border); transform: skew(-35deg); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='anime'] .tactile-btn:active:not(:disabled)::after {
+    content: ''; position: absolute; inset: -6px; pointer-events: none;
+    background: repeating-conic-gradient(from 0deg, var(--ink) 0deg 5deg, transparent 5deg 20deg);
+    mask: radial-gradient(ellipse, transparent 55%, black 72%); opacity: 0;
+    animation: anime-burst 160ms ease-out 1 both;
+  }
+  @keyframes anime-burst { from { opacity: .25; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='anime'] .tactile-btn:active:not(:disabled),
+  :root[data-art-style='anime'] .chip:active:not(:disabled),
+  :root[data-art-style='anime'] .tool-btn:active:not(:disabled) { transform: none; }
+}

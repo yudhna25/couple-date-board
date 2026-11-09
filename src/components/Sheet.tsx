@@ -1,5 +1,6 @@
 'use client';
 
+import { WorldFrame } from '@/components/WorldFrame';
 import { Icon } from '@/components/Icon';
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -107,7 +108,8 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
         tabIndex={-1}
         style={{ maxWidth }}
       >
-        <div className="sheet-head">
+        <div className="sheet-head" style={{ position: 'relative' }}>
+          <WorldFrame part="sheet-head" />
           <h2 id={titleId} className="display-title sheet-title">
             {title}
           </h2>

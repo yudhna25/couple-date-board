@@ -17,6 +17,7 @@ import {
   resolveDateState,
 } from '@/lib/time';
 import { DatePlan, INTIMACY_LABELS, PartnerId } from '@/types/domain';
+import { WorldFrame } from '@/components/WorldFrame';
 import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
 import { burstHearts } from '@/lib/hearts';
 
@@ -473,6 +474,7 @@ export function HangingSignsHero({
           <span className="static-string l" aria-hidden="true" />
           <span className="static-string r" aria-hidden="true" />
           <div className="sign">
+            <WorldFrame part="sign" />
             <div className="eye l" />
             <div className="eye r" />
             <h2 className="display-title sign-title">Bảng hẹn đang trống</h2>
@@ -550,6 +552,7 @@ export function HangingSignsHero({
                       justUnlocked === date.id ? 'just-unlocked' : ''
                     }`}
                   >
+                    <WorldFrame part="sign" />
                     <div className="eye l" />
                     <div className="eye r" />
                     <div className="face-compact">

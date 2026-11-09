@@ -9,7 +9,7 @@ export function WorldFrame({ part }: { part: FramePart }) {
   const draw = WORLD_UI[useArtStyle()]?.frames?.[part];
   if (!draw) return null;
   return (
-    <span className={`world-frame world-frame-${part}`} aria-hidden="true" style={{ pointerEvents: 'none' }}>
+    <span className={`world-frame world-frame-${part}`} aria-hidden="true" style={{ position: 'absolute', ...(part === 'sign' ? { top: 4, left: 4 } : { right: 0, bottom: -12 }), pointerEvents: 'none' }}>
       {draw()}
     </span>
   );

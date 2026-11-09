@@ -1,5 +1,7 @@
 'use client';
 
+import { WorldFrame } from '@/components/WorldFrame';
+
 import { Icon } from '@/components/Icon';
 import React, { useId, useRef, useState } from 'react';
 import { Sheet } from '@/components/Sheet';
@@ -268,6 +270,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
                   className="visually-hidden"
                 />
                 <span className="mini-sign" aria-hidden="true">
+                  <WorldFrame part="sign" />
                   <span className="mini-eye" />
                   <span className="mini-eye r" />
                   {c.value === 'secret' ? (
