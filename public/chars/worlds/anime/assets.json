@@ -1,78 +1,162 @@
 {
   "style": "anime",
-  "source": "exec-134d70e2-319b-4102-b134-6c46e28837c7.png",
+  "source": "Individually reviewed images; see docs/art/mascot-corrections-2026-11-09.md",
   "assets": [
     {
       "art": "greet",
-      "width": 512,
-      "height": 512,
-      "bytes": 96506
+      "source": "exec-3e6d4408-cdfb-47dc-bd7d-a64aae503bca.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 78912,
+      "bounds": {
+        "left": 133,
+        "top": 48,
+        "right": 505,
+        "bottom": 591
+      }
     },
     {
       "art": "love",
-      "width": 512,
-      "height": 512,
-      "bytes": 95040
+      "source": "exec-d3c556b6-dc4a-469b-9100-75a37e2a9d8c.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 64708,
+      "bounds": {
+        "left": 152,
+        "top": 48,
+        "right": 486,
+        "bottom": 591
+      }
     },
     {
       "art": "shy",
-      "width": 512,
-      "height": 512,
-      "bytes": 88448
+      "source": "exec-98109eb3-66e3-40db-b68e-89eec186b99f.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 81070,
+      "bounds": {
+        "left": 103,
+        "top": 48,
+        "right": 535,
+        "bottom": 591
+      }
     },
     {
       "art": "sulk",
-      "width": 512,
-      "height": 512,
-      "bytes": 92046
+      "source": "exec-2a5e80ba-461d-422e-84f8-af5e7165b170.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 82430,
+      "bounds": {
+        "left": 120,
+        "top": 48,
+        "right": 519,
+        "bottom": 591
+      }
     },
     {
       "art": "hug",
-      "width": 512,
-      "height": 512,
-      "bytes": 76622
+      "source": "exec-5b727cb2-caab-4e6d-b587-ac0945d41c37.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 57108,
+      "bounds": {
+        "left": 163,
+        "top": 48,
+        "right": 475,
+        "bottom": 590
+      }
     },
     {
       "art": "selfie",
-      "width": 512,
-      "height": 512,
-      "bytes": 90794
+      "source": "exec-4cceda26-1f8f-45e3-8544-13ea34b316dc.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 66530,
+      "bounds": {
+        "left": 143,
+        "top": 48,
+        "right": 495,
+        "bottom": 591
+      }
     },
     {
       "art": "cheers",
-      "width": 512,
-      "height": 512,
-      "bytes": 106984
+      "source": "exec-3e31ff4a-a851-44aa-b243-f46c49b4a676.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 78230,
+      "bounds": {
+        "left": 118,
+        "top": 48,
+        "right": 521,
+        "bottom": 591
+      }
     },
     {
       "art": "adventure",
-      "width": 512,
-      "height": 512,
-      "bytes": 109306
+      "source": "exec-df1ba755-90d4-4752-a1fb-4d1cb4183696.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 106098,
+      "bounds": {
+        "left": 59,
+        "top": 48,
+        "right": 579,
+        "bottom": 591
+      }
     },
     {
       "art": "boy",
-      "width": 512,
-      "height": 512,
-      "bytes": 54528
+      "source": "exec-10706a75-975e-45ba-a29a-0059df8dfc67.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 42096,
+      "bounds": {
+        "left": 196,
+        "top": 48,
+        "right": 443,
+        "bottom": 591
+      }
     },
     {
       "art": "girl",
-      "width": 512,
-      "height": 512,
-      "bytes": 68568
+      "source": "exec-7e6fcdc0-12eb-4e48-8d89-230077ede4ad.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 51046,
+      "bounds": {
+        "left": 183,
+        "top": 48,
+        "right": 456,
+        "bottom": 591
+      }
     },
     {
       "art": "boyFace",
-      "width": 512,
-      "height": 512,
-      "bytes": 76830
+      "source": "exec-8f9c3f3a-e468-49c2-8019-414e6b87ba59.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 71100,
+      "bounds": {
+        "left": 48,
+        "top": 63,
+        "right": 591,
+        "bottom": 576
+      }
     },
     {
       "art": "girlFace",
-      "width": 512,
-      "height": 512,
-      "bytes": 91904
+      "source": "exec-b0c7b8ac-3d4a-4ebc-a012-b7bc2e75d876.png",
+      "width": 640,
+      "height": 640,
+      "bytes": 93666,
+      "bounds": {
+        "left": 91,
+        "top": 48,
+        "right": 547,
+        "bottom": 591
+      }
     }
   ]
 }

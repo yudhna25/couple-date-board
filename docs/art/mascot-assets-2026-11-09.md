@@ -1,5 +1,7 @@
 # Mascot production — 2026-11-09
 
+**Correction:** The Anime sheet below has been replaced by twelve individually generated and reviewed images. See [the correction report and final prompt set](mascot-corrections-2026-11-09.md); the overview now shows the corrected assets. Grid cropping remains only for the other four new worlds.
+
 Built-in image generation was used; no API fallback or procedural drawing replaced the requested raster artwork. Final WebP assets live in `public/chars/worlds/{anime,cyberpunk,retro,lollipop,pixel}`; the new default welcome pose is `public/chars/greet.webp`. Existing Illustration scenes remain available.
 
 ![Six art worlds](art-worlds-overview.jpg)

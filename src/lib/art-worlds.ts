@@ -66,7 +66,7 @@ function defineWorld(
   const art = info.id === 'illustration' ? ILLUSTRATION_ART : Object.fromEntries(
     (Object.keys(ILLUSTRATION_ART) as ArtKey[]).map((key) => [key, {
       // A square scene canvas contains the whole transparent cutout without stretching it.
-      src: `/chars/worlds/${info.id}/${key}.webp`, w: 1024, h: 1024,
+      src: `/chars/worlds/${info.id}/${key}.webp`, w: info.id === 'anime' ? 640 : 512, h: info.id === 'anime' ? 640 : 512,
       alt: `${info.id === 'anime'
         ? ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Nagumo và Osaragi').replace(/Cặp đôi/g, 'Nagumo và Osaragi').replace(/Cô gái|cô gái/g, 'Osaragi').replace(/Chàng trai|chàng trai/g, 'Nagumo')
         : ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Cặp đôi')} · ${info.label}`,
@@ -115,8 +115,8 @@ export const ART_WORLDS: Readonly<Record<ArtStyle, ArtWorld>> = {
     '--water': '#46788A', '--border': '#966780', '--danger': '#B52E4A', '--danger-ink': '#B52E4A',
   }, { '--world-pattern': 'radial-gradient(color-mix(in srgb, var(--hot) 8%, transparent) 2px, transparent 2px)',
     '--world-pattern-size': '24px 24px', '--world-card-radius': '32px', '--world-sign-radius': '40px',
-    '--world-border-width': '1.5px', '--world-display-tracking': '0.01em' }, "'Fredoka', cursive, sans-serif",
-  "'Quicksand', 'Manrope', sans-serif"),
+    '--world-border-width': '1.5px', '--world-display-tracking': '0.01em' }, "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+  "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif"),
   pixel: defineWorld({ id: 'pixel', label: 'Pixel', description: 'Sprite rõ khối, ô lưới nhỏ và một chuyến phiêu lưu hai người.', paletteLabel: 'Đồng cỏ 8-bit', fontPair: 'playful' }, {
     '--bg': '#EDF4DF', '--card': '#FBFFE9', '--ink': '#243A2A', '--muted': '#516348',
     '--sun': '#F4D86C', '--hot': '#B63D4D', '--violet': '#5E4A9B', '--earth': '#397249',

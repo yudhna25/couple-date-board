@@ -1,4 +1,10 @@
 /* Scoped to the scrapbook, Our Corner, their sheets and the shared undo stack. */
+.buddy-mascot[data-art-style='anime'] {
+  /* Full figures have shoes and a long veil; the original peeking offset cuts them off. */
+  right: 2px;
+  bottom: 2px;
+}
+
 .couple-details,
 .couple-details-sheet {
   --shadow-sm: 0 2px 6px rgb(34 20 41 / 12%);

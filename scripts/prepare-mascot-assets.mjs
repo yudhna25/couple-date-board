@@ -5,7 +5,7 @@ import path from 'node:path';
 // Deterministic crop / compression only. Artwork comes from the image-generation tool.
 const [style, source] = process.argv.slice(2);
 const keys = ['greet','love','shy','sulk','hug','selfie','cheers','adventure','boy','girl','boyFace','girlFace'];
-if (!['anime','cyberpunk','retro','lollipop','pixel'].includes(style) || !source) throw new Error('Usage: node scripts/prepare-mascot-assets.mjs STYLE SHEET_PATH');
+if (!['cyberpunk','retro','lollipop','pixel'].includes(style) || !source) throw new Error('Usage: node scripts/prepare-mascot-assets.mjs STYLE SHEET_PATH. Anime must use individually reviewed images via prepare-mascot-image.mjs.');
 const dest = path.resolve('public/chars/worlds', style);
 await mkdir(dest, { recursive: true });
 const bytes = await readFile(source);

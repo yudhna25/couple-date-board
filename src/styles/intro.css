@@ -1,21 +1,91 @@
-.intro-v2 { isolation: isolate; }
-.intro-scene { position: absolute; inset: 0; transform-origin: 50% 47%; will-change: transform; }
-.intro-v2 .intro-ribbon { z-index: 0; overflow: visible; pointer-events: none; }
-.intro-v2 .intro-ribbon-front { z-index: 2; transform-origin: 50% 48%; }
-.intro-v2 .intro-ribbon-outline { stroke-width: 48; stroke-linecap: round; }
-.intro-v2 .intro-ribbon-body { stroke-width: 43; stroke-linecap: round; }
-.intro-v2 .intro-hang { position: absolute; top: 32%; left: 50%; width: min(82vw, 400px); padding: 0; margin: 0; transform: translateX(-50%); transform-origin: 50% 0; z-index: 1; }
-.intro-v2 .intro-sign { min-height: 185px; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 38px 22px 44px; background-color: var(--sun); border-width: 2px; box-shadow: var(--shadow-md); }
-.intro-v2 .intro-title { font-size: clamp(2rem, 7.8vw, 3.15rem); line-height: 1; max-width: 100%; }
-.intro-caption { margin: 0; font-size: .85rem; font-weight: 700; color: inherit; opacity: .75; }
-.intro-v2 .intro-couple { position: absolute; z-index: 4; top: calc(32% + 140px); left: 50%; width: min(68vw, 280px); height: min(68vw, 280px); margin: 0; transform: translateX(-35%); object-fit: contain; filter: none; }
-.intro-v2 .intro-skip { z-index: 5; min-height: 44px; }
-.intro-progress { position: absolute; left: 24px; bottom: max(42px, env(safe-area-inset-bottom)); width: min(26vw, 140px); height: 3px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
-.intro-progress-fill { display: block; height: 100%; background: var(--hot); transform: scaleX(0); transform-origin: left; }
-.intro-spark { position: absolute; z-index: 5; line-height: 1; color: var(--hot); font-size: clamp(1.6rem, 4vw, 2.4rem); }
-.intro-spark.s1 { left: calc(50% - 140px); top: calc(32% + 180px); }
-.intro-spark.s2 { left: calc(50% + 95px); top: calc(32% + 105px); }
-.intro-spark.s3 { left: calc(50% + 130px); top: calc(32% + 270px); color: var(--violet); }
+/* Intro: a small paper stage, one continuous printed ribbon, one camera move. */
+.intro-v3 {
+  --intro-board-w: min(82vw, 430px);
+  --intro-board-h: clamp(190px, 50.6vw, 265px);
+  isolation: isolate;
+  color: var(--ink);
+  background: var(--bg);
+}
+.intro-camera { position: absolute; inset: 0; will-change: transform, opacity; }
+.intro-v3:focus { outline: none; }
+.intro-v3 .intro-ribbon { z-index: 0; overflow: visible; pointer-events: none; }
+.intro-v3 .intro-ribbon-front { z-index: 3; }
+.intro-anchor {
+  position: absolute;
+  left: calc(50% - var(--intro-board-w) / 2);
+  top: calc(42% - var(--intro-board-h) / 2);
+  width: var(--intro-board-w);
+  height: var(--intro-board-h);
+  /* No transform or stacking context: the ribbon really passes between board and mascot. */
+}
+.intro-board-motion { position: absolute; inset: 0; z-index: 2; will-change: transform; }
+.intro-v3 .intro-sign {
+  position: absolute; inset: 0;
+  border: 1.5px solid var(--border);
+  border-radius: var(--world-sign-radius, 26px);
+  padding: 24px 20px 42px;
+  margin: 0;
+  text-align: center;
+  color: var(--sun-ink, var(--ink));
+  background: var(--sun);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--border) 12%, transparent);
+  display: grid; place-items: center;
+}
+.intro-sign::after { content: ''; position: absolute; inset: 7px; border: 1px solid color-mix(in srgb, var(--border) 17%, transparent); border-radius: inherit; pointer-events: none; }
+.intro-copy { position: relative; z-index: 1; transform: translateY(-10px); }
+.intro-eyebrow { margin: 0 0 10px; font-family: var(--font-sans); font-size: 9px; font-weight: 800; line-height: 1.4; letter-spacing: .18em; }
+.intro-v3 .intro-title { font-family: var(--font-display); font-size: clamp(2.7rem, 11.6vw, 4.15rem); font-weight: 700; line-height: .96; letter-spacing: -.035em; margin: 0; }
+.intro-title span { display: block; }
+.intro-v3 .intro-caption { position: relative; top: -8px; margin: 8px 0 0; font-family: var(--font-sans); font-size: clamp(.7rem, 2.8vw, .82rem); line-height: 1.5; font-weight: 600; }
+.intro-cord { position: absolute; top: -100vh; width: 1.5px; height: calc(100vh + 16px); background: var(--border); opacity: .75; }
+.intro-cord-left { left: 30px; }
+.intro-cord-right { right: 30px; }
+.intro-eyelet { position: absolute; z-index: 1; top: 12px; width: 9px; height: 9px; border: 1.5px solid var(--border); background: var(--bg); border-radius: 50%; }
+.intro-eyelet-left { left: 25px; }
+.intro-eyelet-right { right: 25px; }
+.intro-fabric { color: var(--hot-ink, #fff); }
+.intro-fabric use { stroke-linecap: butt; fill: none; }
+.intro-fabric-edge { stroke: var(--border); stroke-width: 42.5px; }
+.intro-fabric-color { stroke: var(--hot); stroke-width: 40px; }
+.intro-fabric-grain { stroke-width: 40px; }
+.intro-fabric-print { font-family: var(--font-sans); font-size: 12px; font-weight: 800; letter-spacing: .09em; fill: var(--hot-ink, #fff); }
+.intro-mascot-motion { position: absolute; z-index: 4; left: 30%; top: 90%; width: 70%; aspect-ratio: 1; will-change: transform; }
+.intro-mascot-motion:has([data-art-style='anime']) { left: 14%; top: 84%; width: 86%; }
+.intro-v3 .intro-couple { display: block; width: 100%; height: 100%; margin: 0; position: static; object-fit: contain; filter: none; }
+.intro-drawn-heart { position: absolute; width: 24px; height: 24px; z-index: 5; fill: none; stroke: var(--hot); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.intro-heart-one { left: 84%; top: 60%; transform: rotate(14deg); }
+.intro-heart-two { width: 16px; height: 16px; left: 40%; top: 99%; transform: rotate(-14deg); }
+.intro-footer { position: absolute; z-index: 6; left: max(24px, env(safe-area-inset-left)); bottom: max(30px, env(safe-area-inset-bottom)); color: var(--muted); }
+.intro-footer-note { font-size: 11px; font-weight: 600; }
+.intro-v3 .intro-skip {
+  z-index: 7; position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 0;
+  min-height: 44px; padding: 8px 4px; background: var(--bg); color: var(--ink); box-shadow: none;
+  font-family: var(--font-sans); font-size: 12px; font-weight: 700;
+  display: inline-flex; gap: 24px; align-items: center; cursor: pointer; transition: color .2s, gap .2s;
+}
+.intro-v3 .intro-skip:hover { color: var(--hot); gap: 30px; }
+.intro-v3 .intro-skip:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
+.intro-v3 .intro-skip span { font-size: 18px; }
+@media (max-width: 360px) { .intro-footer-note { font-size: 9px; } .intro-v3 .intro-skip { gap: 14px; } }
+@media (min-height: 601px) and (max-height: 840px) and (min-width: 600px) {
+  .intro-v3 { --intro-board-w: min(390px, 52vh); --intro-board-h: min(240px, 32vh); }
+  .intro-v3 .intro-title { font-size: min(3.5rem, 7.3vh); }
+  .intro-mascot-motion,
+  .intro-mascot-motion:has([data-art-style='anime']) { left: 35%; top: 86%; width: 65%; }
+}
+@media (max-height: 600px) and (min-width: 600px) {
+  .intro-v3 { --intro-board-w: min(310px, 82vh); --intro-board-h: min(190px, 50vh); }
+  .intro-anchor { top: calc(39% - var(--intro-board-h) / 2); }
+  .intro-v3 .intro-title { font-size: min(2.7rem, 10.5vh); }
+  .intro-mascot-motion,
+  .intro-mascot-motion:has([data-art-style='anime']) { width: 55%; top: 82%; left: 45%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-camera, .intro-board-motion, .intro-mascot-motion { will-change: auto; }
+  .intro-v3 .intro-skip { transition: none; }
+}
+
 /* Foreground is contained in the hero, below dialogs and navigation. */
 .hero-stage { isolation: isolate; }
 .hero-art { z-index: 5; pointer-events: none; }
@@ -31,17 +101,4 @@
   .app-header .create-btn { grid-row: 1; grid-column: 4; }
 }
 @media (max-width: 899px) { .app-header { grid-template-columns: minmax(0, 1fr) auto 44px; gap: 10px; } }
-@media (max-width: 767px) {
-  .hero-block { margin-bottom: 60px; }
-}
-@media (max-width: 360px) {
-  .intro-v2 .intro-sign { min-height: 170px; padding-inline: 16px; }
-  .intro-v2 .intro-title { font-size: 2.15rem; }
-  .intro-v2 .intro-couple { top: calc(32% + 130px); }
-  .intro-spark.s3 { left: calc(50% + 100px); }
-}
-@media (max-height: 600px) and (min-width: 600px) {
-  .intro-v2 .intro-hang { top: 19%; }
-  .intro-v2 .intro-couple { top: calc(19% + 130px); width: 210px; height: 210px; }
-}
-@media (prefers-reduced-motion: reduce) { .intro-scene { will-change: auto; } }
+@media (max-width: 767px) { .hero-block { margin-bottom: 60px; } }

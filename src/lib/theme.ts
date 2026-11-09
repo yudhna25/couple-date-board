@@ -111,8 +111,8 @@ export const FONT_PAIRS: Record<
   },
   rounded: {
     label: 'Tròn dễ thương',
-    display: "'Fredoka', cursive, sans-serif",
-    sans: "'Quicksand', sans-serif",
+    display: "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
+    sans: "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif",
   },
 };
 

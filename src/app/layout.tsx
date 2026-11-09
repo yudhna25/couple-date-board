@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import '@/styles/fonts.css';
 import '@/styles/art-worlds.css';
 import '@/styles/couple-details.css';
 import '@/styles/notifications.css';
@@ -29,7 +30,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Fredoka:wght@600;700&family=Manrope:wght@400;600;700;800&family=Patrick+Hand&family=Plus+Jakarta+Sans:wght@500;700&family=Quicksand:wght@600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Fredoka:wght@600;700&family=Manrope:wght@400;600;700;800&family=Patrick+Hand&family=Plus+Jakarta+Sans:wght@500;700&display=swap"
           rel="stylesheet"
         />
       </head>

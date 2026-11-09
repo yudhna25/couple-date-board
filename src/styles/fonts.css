@@ -1,0 +1,17 @@
+/* Complete character sets retain Vietnamese NFC letters and NFD combining marks.
+   Both variable faces support real weights 200–1000; see public/fonts/nunito/README.md. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito/nunito-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: italic;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/fonts/nunito/nunito-italic-variable.woff2') format('woff2');
+}
