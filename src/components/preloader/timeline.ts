@@ -23,7 +23,7 @@ export function buildIntroTimeline(root: HTMLElement, opts: { days: number | nul
     .to(q('.intro-bow'), { scale: .4, opacity: 0, duration: .25, ease: m.ease }, 'open')
     .to(q('.intro-ribbon-h, .intro-ribbon-v'), { y: 90, opacity: 0, duration: .55, ease: m.ease }, 'open')
     .to(q('.intro-mascot'), { opacity: 0, duration: .3 }, 'open')
-    .add(CURTAINS[skin.curtain](root, m), 'open+=.2')
+    .add(CURTAINS[skin.curtain](root, m), 'open')
     .to(root, { opacity: 0, duration: .3 }, 'open+=.9');
   return tl;
 }

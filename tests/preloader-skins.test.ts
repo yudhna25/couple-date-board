@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getPreloaderSkin } from '@/worlds';
 import { COUNTERS, CURTAINS } from '@/components/preloader/variants';
 
@@ -26,6 +26,7 @@ it('keeps every variant finite and the block curtain within 120 cells', async ()
   const { default: gsap } = await import('gsap');
   gsap.globalTimeline.pause();
   const cells: FakeElement[] = [];
+  const children: FakeElement[] = [];
   class FakeElement {
     scaleX = 1; scaleY = 1; x = 0; yPercent = 0; xPercent = 0; rotationX = 0; opacity = 1; clipPath = '';
     style: Record<string, string> = {};
@@ -35,7 +36,8 @@ it('keeps every variant finite and the block curtain within 120 cells', async ()
     textContent: string | null = '';
     classList = { add: (_name: string) => {} };
     parentElement = { append: (el: FakeElement) => { cells.push(el); } };
-    append(..._children: unknown[]) {}
+    append(...items: unknown[]) { children.push(...items.filter((x): x is FakeElement => x instanceof FakeElement)); }
+    remove() { const i = cells.indexOf(this); if (i >= 0) cells.splice(i, 1); }
     replaceChildren() {}
     setAttribute(_name: string, _value: string) {}
     cloneNode() { return new FakeElement(); }
@@ -60,8 +62,26 @@ it('keeps every variant finite and the block curtain within 120 cells', async ()
       expect(timeline.duration()).toBeLessThanOrEqual(.85);
       timeline.kill();
     }
+    expect(cells.length).toBe(0);
+    const flip = COUNTERS.flip(element, 1234, worldMotion('retro'));
+    const [top, bottom] = children.slice(-2);
+    flip.progress(1);
+    expect(top.rotationX).toBe(0);
+    expect(bottom.rotationX).toBe(0);
+    expect(top.textContent).toBe('1.234');
+    expect(bottom.textContent).toBe('1.234');
+    flip.kill();
+    const blocks = CURTAINS.blocks(element, worldMotion('pixel'));
+    expect(cells.length).toBe(0);
+    blocks.progress(.1);
     expect(cells.length).toBe(100);
-    expect(cells.length).toBeLessThanOrEqual(120);
+    blocks.progress(1);
+    expect(cells.length).toBe(0);
+    const interrupted = CURTAINS.blocks(element, worldMotion('pixel'));
+    interrupted.progress(.1);
+    expect(cells.length).toBe(100);
+    interrupted.kill();
+    expect(cells.length).toBe(0);
   } finally {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: previous });
     gsap.globalTimeline.clear(); gsap.globalTimeline.resume();
@@ -74,4 +94,13 @@ it('registers a distinct bow for every world', async () => {
     expect(WORLD_UI[id].bow, id).toBeTypeOf('function');
     expect(WORLD_UI[id].bow, id).not.toBe(WORLD_UI.illustration.bow);
   }
+});
+
+it('exposes a single accessible counter value and clears drip before the root fade', async () => {
+  const { readFileSync } = await import('node:fs');
+  const component = readFileSync('src/components/preloader/Preloader.tsx', 'utf8');
+  expect(component).toMatch(/className="intro-count" aria-hidden/);
+  expect(component).toMatch(/daysCount\.toLocaleString\('vi-VN'\)/);
+  const variants = readFileSync('src/components/preloader/variants.ts', 'utf8');
+  expect(variants).toContain('polygon(0 100%,17% 100%,33% 100%,50% 100%,67% 100%,83% 100%,100% 100%,100% 100%,0 100%)');
 });

@@ -55,6 +55,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     const layout = () => {
       const l = introLayout(root.clientWidth, root.clientHeight);
       place('.intro-board-motion', l.board);
+      place('.intro-scan', { ...l.board, h: 4 });
       root.style.setProperty('--intro-title-size', `${Math.max(0, (l.title.h - 25) / 1.92)}px`);
       place('.intro-ribbon-h', l.ribbonH); place('.intro-ribbon-v', l.ribbonV);
       place('.intro-bow', l.bow); place('.intro-mascot', l.mascot); place('.intro-skip', l.skip);
@@ -83,6 +84,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     release = () => {
       if (disposed) return;
       disposed = true; if (readyTimer) clearTimeout(readyTimer); controller.pause(); timeline?.kill();
+      root.querySelectorAll('.intro-block').forEach(node => node.remove());
       cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener('visibilitychange', visibility); document.removeEventListener('keydown', keydown);
       motionQuery.removeEventListener('change', motionChange);
       document.body.style.overflow = bodyOverflow; document.documentElement.style.overflow = rootOverflow;
@@ -97,7 +99,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
       {['left', 'right'].map(side => <div key={side} className={`intro-half intro-half-${side}`} aria-hidden={side === 'right' ? true : undefined}><div className="intro-board"><div className="intro-frame" /><div className="intro-title-position"><div className="intro-title-mask"><h1>Our Date<br />Board</h1>{daysCount !== null && <p>{daysCount.toLocaleString('vi-VN')} ngày bên nhau</p>}</div></div></div></div>)}
     </div>
     <div className="intro-scan" aria-hidden="true" /><div className="intro-flash" aria-hidden="true" />
-    <div className="intro-count-block" data-ready={daysCount !== null}><span className="intro-count">0</span><span>ngày bên nhau</span></div>
+    <div className="intro-count-block" data-ready={daysCount !== null}><span className="intro-count" aria-hidden="true">0</span><span className="intro-sr-only">{daysCount?.toLocaleString('vi-VN')}</span><span>ngày bên nhau</span></div>
     <div className={`intro-ribbon-v ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true" />
     <div className={`intro-ribbon-h ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true"><div className="intro-marquee-track"><span>{line} &nbsp; · &nbsp; </span><span>{line} &nbsp; · &nbsp; </span></div></div>
     <div className="intro-bow" aria-hidden="true"><Bow /></div>

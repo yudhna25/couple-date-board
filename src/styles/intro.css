@@ -12,6 +12,7 @@
 .intro-title-mask p { margin: .5em 0 0; white-space: nowrap; font: 700 clamp(10px, 2vw, 14px)/1.2 var(--font-sans); }
 .intro-count-block { visibility: hidden; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; font-size: 14px; font-weight: 700; }
 .intro-count-block[data-ready="true"] { visibility: visible; }
+.intro-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .intro-count { font: 700 clamp(48px, 12vw, 90px)/1 var(--font-display); }
 .intro-ribbon-h, .intro-ribbon-v { background: var(--hot); border: var(--world-border-width) var(--world-border-style) var(--border); box-sizing: border-box; overflow: hidden; }
 .intro-ribbon-h { transform: scaleX(0); display: flex; align-items: center; }
@@ -40,7 +41,7 @@
   @keyframes intro-glitch-pulse { 50% { opacity: 1; } }
 }
 .intro-scan, .intro-flash { position: absolute; pointer-events: none; opacity: 0; }
-.intro-scan { top: 50%; left: 7%; width: 86%; height: 4px; background: var(--water); box-shadow: 0 0 12px var(--water); z-index: 1; }
+.intro-scan { height: 4px; background: var(--water); box-shadow: 0 0 12px var(--water); z-index: 1; }
 .intro-flash { inset: 0; background: var(--card); z-index: 2; }
 .ribbon-ink { background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 5px 5px, var(--ink); border-style: solid; }
 .ribbon-neon { background: repeating-linear-gradient(90deg, var(--ink) 0 18px, var(--water) 18px 20px, var(--ink) 20px 28px); border: 2px solid var(--water); box-shadow: inset 0 0 0 2px var(--hot); }
@@ -49,3 +50,5 @@
 .ribbon-pixel { background: var(--ink); border: 4px solid var(--border); box-shadow: inset 0 0 0 3px var(--water); }
 .intro-world-anime .intro-marquee-track, .intro-world-cyberpunk .intro-marquee-track, .intro-world-retro .intro-marquee-track, .intro-world-lollipop .intro-marquee-track, .intro-world-pixel .intro-marquee-track { background: var(--ink); color: var(--card); }
 .intro-world-pixel .intro-bow { color: var(--hot); }
+
+.intro-world-pixel .intro-marquee-track { font-size: 16px; }
