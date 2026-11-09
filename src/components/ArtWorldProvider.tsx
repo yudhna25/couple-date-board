@@ -15,6 +15,7 @@ export interface ArtWorldProviderProps {
 export function ArtWorldProvider({ artStyle, children }: ArtWorldProviderProps) {
   const style = resolveArtStyle(artStyle);
   useEffect(() => {
+    if (artStyle === undefined) return;
     const root = document.documentElement;
     const previous = root.getAttribute('data-art-style');
     root.setAttribute('data-art-style', style);
@@ -22,7 +23,7 @@ export function ArtWorldProvider({ artStyle, children }: ArtWorldProviderProps) 
       if (previous === null) root.removeAttribute('data-art-style');
       else root.setAttribute('data-art-style', previous);
     };
-  }, [style]);
+  }, [artStyle, style]);
   return <ArtWorldContext.Provider value={style}>{children}</ArtWorldContext.Provider>;
 }
 

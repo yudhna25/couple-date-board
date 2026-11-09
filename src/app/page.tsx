@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Preloader } from '@/components/Preloader';
@@ -20,6 +20,7 @@ import { NotificationCenter } from '@/components/notifications/NotificationCente
 import { requestMutation, readMutationData, setMutationViewer } from '@/lib/request';
 import { themeEditPatch } from '@/lib/theme-edit';
 import { resolveThemeVariables } from '@/lib/theme';
+import { parseIntroMemory, serializeIntroMemory } from '@/lib/intro-memory';
 import { SEED_THEME } from '@/lib/seed-data';
 import { burstHearts } from '@/lib/hearts';
 import { resolveDateState, selectHeroDates } from '@/lib/time';
@@ -43,7 +44,8 @@ export default function CoupleDateBoardApp() {
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
   const [introKey, setIntroKey] = useState(0);
-  const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(SEED_THEME.artStyle);
+  const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(undefined);
+  const boardLoaded = useRef(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
   const [tabDir, setTabDir] = useState(0);
   const selectTab = useCallback(
@@ -95,6 +97,8 @@ export default function CoupleDateBoardApp() {
 
   useEffect(() => {
     try {
+      const memory = parseIntroMemory(localStorage.getItem('cdb-intro'));
+      if (!boardLoaded.current && memory) setPreviewStyle(memory.artStyle);
       if (localStorage.getItem('cdb-readable-body') === '1') document.documentElement.setAttribute('data-readable-body', '1');
     } catch { /* storage unavailable */ }
   }, []);
@@ -121,6 +125,7 @@ export default function CoupleDateBoardApp() {
   /** Puts one /api/dates response on screen. Returns false when the session has expired. */
   const applyBoard = useCallback(
     (dData: Record<string, unknown>) => {
+      boardLoaded.current = true;
       if (dData.partners) setPartners(dData.partners as Record<PartnerId, PartnerProfile>);
       if (typeof dData.relationshipStartIso === 'string') setRelationshipStartIso(dData.relationshipStartIso);
       setDates((dData.dates as DatePlan[]) || []);
@@ -140,6 +145,7 @@ export default function CoupleDateBoardApp() {
       if (next) {
         setTheme(next);
         applyThemeToDom(next);
+        try { localStorage.setItem('cdb-intro', serializeIntroMemory(next, typeof dData.relationshipStartIso === 'string' ? dData.relationshipStartIso : null)); } catch { /* storage unavailable */ }
       }
     },
     [applyThemeToDom]
@@ -335,6 +341,7 @@ export default function CoupleDateBoardApp() {
       }
       setTheme(nextTheme);
       applyThemeToDom(nextTheme);
+      try { localStorage.setItem('cdb-intro', serializeIntroMemory(nextTheme, relationshipStartIso)); } catch { /* storage unavailable */ }
       showToast('Đã lưu giao diện riêng cho thiết bị của bạn!');
       return;
     }
@@ -353,6 +360,7 @@ export default function CoupleDateBoardApp() {
     setTheme(data.theme || nextTheme);
     setSharedTheme(data.theme || nextTheme);
     applyThemeToDom(data.theme || nextTheme);
+    try { localStorage.setItem('cdb-intro', serializeIntroMemory(data.theme || nextTheme, relationshipStartIso)); } catch { /* storage unavailable */ }
     showToast('Đã đồng bộ giao diện mới cho cả hai bạn!');
   }
 
