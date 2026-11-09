@@ -9,7 +9,7 @@ export type PalettePreset = 'warm_sun' | 'romantic_rose' | 'midnight_cocktail' |
 export type MascotPack = 'elements' | 'pets' | 'tarot';
 export type FontPair = 'playful' | 'editorial' | 'rounded';
 export type ApplyScope = 'self' | 'both';
-export type ArtStyle = 'illustration' | 'anime' | 'cyberpunk' | 'retro' | 'lollipop' | 'pixel';
+export type ArtStyle = string;
 
 export const INTIMACY_LABELS: Record<IntimacyLevel, string> = {
   serious: 'Date nghiêm túc',

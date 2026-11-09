@@ -1,0 +1,13 @@
+import type { WorldPack } from '../types';
+
+export const illustrationWorld: WorldPack = {
+  ...{ id: 'illustration', label: 'Illustration', description: 'Giấy kem, nét mực tinh nghịch và cặp đôi quen thuộc.', paletteLabel: 'Nắng & giấy', fontPair: 'playful' },
+  fonts: { display: 'Patrick Hand', body: 'Manrope' },
+  colors: {
+    '--bg': '#F6F1E4', '--card': '#FFFCF3', '--ink': '#221429', '--muted': '#6E5D78',
+    '--sun': '#FFD366', '--hot': '#FC322A', '--violet': '#7F5BFD', '--earth': '#2E9E42',
+    '--water': '#1D92FD', '--border': '#221429', '--danger': '#C8211B', '--danger-ink': '#B01A15',
+  },
+  tokens: { '--font-display': "'Patrick Hand', 'Fredoka', cursive, sans-serif", '--font-sans': "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
+  mascots: 'illustration',
+};

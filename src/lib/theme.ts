@@ -1,5 +1,6 @@
 import type { FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
-import { ART_STYLES, getArtWorld, softShadows } from '@/lib/art-worlds';
+import { getArtWorld, softShadows } from '@/lib/art-worlds';
+import { isRegisteredWorld } from '@/worlds';
 
 /**
  * Every preset defines the full token set. A partial set lets the OS dark-mode fallback leak in
@@ -222,8 +223,10 @@ export function validateThemePatch(input: unknown, current: ThemeConfig): ThemeP
   }
 
   const next = { ...current };
+  if (Object.hasOwn(input, 'artStyle') && !isRegisteredWorld(input.artStyle)) {
+    return { ok: false, error: 'Lựa chọn artStyle không hợp lệ.' };
+  }
   const enums = {
-    artStyle: ART_STYLES,
     palettePreset: ['warm_sun', 'romantic_rose', 'midnight_cocktail', 'ocean_breeze', 'custom'],
     mascotPack: ['elements', 'pets', 'tarot'],
     fontPair: ['playful', 'editorial', 'rounded'],

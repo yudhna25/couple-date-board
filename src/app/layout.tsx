@@ -5,6 +5,7 @@ import '@/styles/art-worlds.css';
 import '@/styles/couple-details.css';
 import '@/styles/notifications.css';
 import '@/styles/intro.css';
+import '@/worlds/skins.css';
 
 export const metadata: Metadata = {
   title: 'Couple Date & Memory Board ✦ Bảng Hẹn Hò Đôi Mình',
