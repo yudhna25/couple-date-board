@@ -8,6 +8,6 @@ export const illustrationWorld: WorldPack = {
     '--sun': '#FFD366', '--hot': '#FC322A', '--violet': '#7F5BFD', '--earth': '#2E9E42',
     '--water': '#1D92FD', '--border': '#221429', '--danger': '#C8211B', '--danger-ink': '#B01A15',
   },
-  tokens: { '--font-display': "'Patrick Hand', 'Fredoka', cursive, sans-serif", '--font-sans': "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
+  tokens: { '--motion-ease': 'cubic-bezier(.2,.8,.2,1)', '--motion-ease-pop': 'cubic-bezier(.34,1.56,.64,1)', '--motion-dur-fast': '140ms', '--motion-dur-base': '220ms', '--motion-dur-slow': '420ms', '--motion-steps': '0', '--font-display': "'Patrick Hand', 'Fredoka', cursive, sans-serif", '--font-sans': "'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
   mascots: 'illustration',
 };

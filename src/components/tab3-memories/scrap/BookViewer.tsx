@@ -3,6 +3,8 @@
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { worldMotion } from '@/worlds/motion';
 import { CoupleArt } from '@/components/CoupleArt';
 import { ScrapPage } from '@/types/domain';
 import { ScrapPageView } from './ScrapPageView';
@@ -26,6 +28,7 @@ interface BookViewerProps {
  * GSAP; flipped leaves stack on the left, so desktop reads as an open spread and phones as one page.
  */
 export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewerProps) {
+  const artStyle = useArtStyle();
   const leaves = pages.length + 2; // cover + pages + back cover
   const [cur, setCur] = useState(startPage === undefined ? 0 : startPage + 1);
   const [size, setSize] = useState({ w: 360, h: 480, spread: false });
@@ -74,7 +77,7 @@ export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewe
       intro = gsap.fromTo(
         bookRef.current,
         { y: 40, scale: 0.9, autoAlpha: 0 },
-        { y: 0, scale: 1, autoAlpha: 1, duration: 0.6, ease: 'back.out(1.5)' }
+        { y: 0, scale: 1, autoAlpha: 1, duration: 0.6, ease: artStyle === 'illustration' ? 'back.out(1.5)' : worldMotion(artStyle, reduced.current).popEase }
       );
     }
     return () => {
@@ -105,12 +108,12 @@ export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewe
           },
         })
         .set(leaf, { zIndex: leaves * 3, autoAlpha: 1 })
-        .to(leaf, { rotationY: dir === 1 ? -180 : 0, duration: d, ease: 'power2.inOut' }, 0)
-        .fromTo(shade, { opacity: 0 }, { opacity: 0.28, duration: d / 2, ease: 'power1.in', yoyo: true, repeat: 1 }, 0)
-        .to(leaf, { z: 40, duration: d / 2, ease: 'power1.out', yoyo: true, repeat: 1 }, 0);
+        .to(leaf, { rotationY: dir === 1 ? -180 : 0, duration: d, ease: artStyle === 'illustration' && !reduced.current ? 'power2.inOut' : worldMotion(artStyle, reduced.current).ease }, 0)
+        .fromTo(shade, { opacity: 0 }, { opacity: 0.28, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.in' : worldMotion(artStyle, reduced.current).ease, yoyo: true, repeat: 1 }, 0)
+        .to(leaf, { z: 40, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.out' : worldMotion(artStyle, reduced.current).ease, yoyo: true, repeat: 1 }, 0);
       setCur(target);
     },
-    [cur, leaves, zFor, size.spread]
+    [cur, leaves, zFor, size.spread, artStyle]
   );
 
   useEffect(() => {

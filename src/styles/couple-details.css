@@ -14,7 +14,7 @@
 
 .couple-details .tactile-btn:active:not(:disabled),
 .couple-details-sheet .tactile-btn:active:not(:disabled) {
-  box-shadow: 0 1px 4px rgb(34 20 41 / 12%);
+  box-shadow: var(--shadow-detail-17);
 }
 
 .couple-details :is(button, input, select):focus-visible,
@@ -61,7 +61,7 @@
   gap: 6px;
   padding: 18px;
   border: 2px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--world-radius-18px);
   background: var(--bg);
   text-align: center;
 }

@@ -1,4 +1,67 @@
 :root {
+  --font-body-scale: 1;
+  --world-sheet-radius: 28px;
+  --world-field-radius: 14px;
+  --world-chip-radius: 999px;
+  --world-tab-radius: 999px;
+  --world-corner: round;
+  --world-press-shadow: var(--shadow-sm);
+  --world-press-offset: 1px;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  --motion-ease-pop: cubic-bezier(.34,1.56,.64,1);
+  --motion-dur-fast: 140ms;
+  --motion-dur-base: 220ms;
+  --motion-dur-slow: 420ms;
+  --motion-steps: 0;
+  --motion-curve-1: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --shadow-detail-1: 0 1px 0 var(--border);
+  --motion-curve-2: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-curve-3: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-detail-2: inset 0 2px 3px rgba(0, 0, 0, 0.25);
+  --world-radius-2px: 2px;
+  --world-radius-99px: 99px;
+  --world-radius-22px: 22px;
+  --shadow-detail-3: 0 4px 0 #221429;
+  --world-radius-26px: 26px;
+  --world-radius-16px: 16px;
+  --world-radius-28px-28px-0-0: 28px 28px 0 0;
+  --shadow-detail-4: 0 0 0 3px var(--violet);
+  --shadow-detail-5: 0 0 0 1px var(--danger-ink);
+  --world-radius-20px: 20px;
+  --world-radius-18px: 18px;
+  --world-radius-12px: 12px;
+  --world-radius-6px-22px-22px-22px: 6px 22px 22px 22px;
+  --shadow-detail-6: 0 3px 0 #221429;
+  --motion-curve-4: cubic-bezier(0.34, 1.9, 0.6, 1);
+  --motion-curve-5: cubic-bezier(0.2, 0.8, 0.4, 1);
+  --motion-curve-6: cubic-bezier(0.2, 0.75, 0.3, 1);
+  --motion-curve-7: cubic-bezier(0.5, 0, 0.75, 0);
+  --motion-curve-8: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --motion-curve-9: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --motion-curve-10: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --motion-curve-11: cubic-bezier(0.25, 1.3, 0.5, 1);
+  --shadow-detail-7: 0 0 0 0 color-mix(in srgb, var(--hot) 50%, transparent);
+  --shadow-detail-8: 0 0 0 7px transparent;
+  --shadow-detail-9: 0 0 0 0 transparent;
+  --world-radius-6px-14px-14px-6px: 6px 14px 14px 6px;
+  --shadow-detail-10: 0 6px 14px rgba(34, 20, 41, 0.22);
+  --font-hand: 'Patrick Hand', var(--font-display);
+  --world-radius-8px-22px-22px-8px: 8px 22px 22px 8px;
+  --shadow-detail-11: 8px 10px 0 #221429;
+  --world-radius-10px: 10px;
+  --world-radius-8px-16px-16px-8px: 8px 16px 16px 8px;
+  --world-radius-8px: 8px;
+  --shadow-detail-12: 0 2px 0 #221429;
+  --shadow-detail-13: 0 0 0 3px var(--bg), 0 0 0 6px var(--violet);
+  --world-radius-14px-4px-4px-14px: 14px 4px 4px 14px;
+  --shadow-detail-14: inset -18px 0 26px rgba(0, 0, 0, 0.45);
+  --world-radius-4px-14px-14px-4px: 4px 14px 14px 4px;
+  --shadow-detail-15: inset 14px 0 18px -10px rgba(34, 20, 41, 0.35);
+  --shadow-detail-16: inset -14px 0 18px -10px rgba(34, 20, 41, 0.35);
+  --shadow-detail-17: 0 1px 4px rgb(34 20 41 / 12%);
+  --shadow-detail-18: 0 3px 9px color-mix(in srgb, var(--ink) 12%, transparent);
+  --shadow-detail-19: 0 8px 30px color-mix(in srgb, var(--ink) 16%, transparent);
+
   --bg: #F6F1E4;
   --card: #FFFCF3;
   --ink: #221429;
@@ -48,6 +111,8 @@ body {
   overflow-x: hidden;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
+
+body { font-size: calc(1rem * var(--font-body-scale)); }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -120,7 +185,7 @@ a {
   justify-content: center;
   gap: 8px;
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: var(--world-button-radius);
   border: 2.5px solid var(--border);
   background: var(--sun);
   color: #221429;
@@ -128,7 +193,7 @@ a {
   font-size: 0.95rem;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+  transition: transform 0.16s var(--motion-curve-1), box-shadow 0.16s ease;
   user-select: none;
 }
 
@@ -139,7 +204,7 @@ a {
 
 .tactile-btn:active:not(:disabled) {
   transform: translateY(2px) scale(0.97);
-  box-shadow: 0 1px 0 var(--border);
+  box-shadow: var(--shadow-detail-1);
 }
 
 .tactile-btn:disabled {
@@ -171,7 +236,7 @@ a {
 .tactile-card {
   background: var(--card);
   border: 2.5px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--world-card-radius);
   box-shadow: var(--shadow-md);
   padding: 20px;
 }
@@ -227,7 +292,7 @@ a {
   position: absolute;
   z-index: 1;
   pointer-events: none;
-  animation: artIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: artIn 0.7s var(--motion-curve-2) both;
 }
 
 .hero-art img {
@@ -275,7 +340,7 @@ a {
   flex: 0 0 auto;
   width: 250px;
   padding-top: 118px;
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), padding-top 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.5s var(--motion-curve-3), padding-top 0.5s var(--motion-curve-3);
 }
 
 .hang-slot.is-selected {
@@ -304,7 +369,7 @@ a {
 .signwrap {
   position: relative;
   z-index: 1;
-  border-radius: 28px;
+  border-radius: var(--world-sheet-radius);
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -325,7 +390,7 @@ a {
   background-color: var(--sun);
   color: #221429;
   border: 3px solid #221429;
-  border-radius: 28px;
+  border-radius: var(--world-sheet-radius);
   padding: 32px 22px 22px;
   box-shadow: var(--shadow-lg);
   background-image: radial-gradient(rgba(34, 20, 41, 0.09) 1.5px, transparent 1.5px);
@@ -361,7 +426,7 @@ a {
   border-radius: 50%;
   background: var(--bg);
   border: 3px solid #221429;
-  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-detail-2);
 }
 
 .eye.l {
@@ -385,7 +450,7 @@ a {
   font-size: 0.75rem;
   font-weight: 800;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid #221429;
   background: #221429;
   color: #FFFCF3;
@@ -477,7 +542,7 @@ a {
 
 .sign-progress {
   height: 12px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   background: #FFFCF3;
   border: 2px solid #221429;
   overflow: hidden;
@@ -506,7 +571,7 @@ a {
   top: 0;
   width: 3px;
   height: 70px;
-  border-radius: 2px;
+  border-radius: var(--world-radius-2px);
   background: var(--border);
   z-index: 2;
 }
@@ -628,7 +693,7 @@ a {
   top: 12px;
   bottom: 12px;
   width: 4px;
-  border-radius: 99px;
+  border-radius: var(--world-radius-99px);
   background: repeating-linear-gradient(
     to bottom,
     var(--border) 0,
@@ -642,10 +707,10 @@ a {
   position: relative;
   background: var(--card);
   border: 2.5px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--world-radius-22px);
   padding: 18px;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+  transition: transform 0.22s var(--motion-curve-1), box-shadow 0.22s ease;
 }
 
 .st.now {
@@ -683,7 +748,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 0 #221429;
+  box-shadow: var(--shadow-detail-3);
   animation: pinBounce 1.2s infinite ease-in-out;
 }
 
@@ -694,7 +759,7 @@ a {
   font-weight: 800;
   font-size: 0.76rem;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid #221429;
   transform: rotate(-2deg);
   margin-bottom: 8px;
@@ -703,7 +768,7 @@ a {
 .brief {
   background: var(--card);
   border: 3px dashed var(--violet);
-  border-radius: 26px;
+  border-radius: var(--world-radius-26px);
   padding: 32px 22px;
   text-align: center;
   box-shadow: var(--shadow-md);
@@ -714,16 +779,16 @@ a {
   position: relative;
   background: var(--card);
   border: 3px solid var(--border);
-  border-radius: 26px;
+  border-radius: var(--world-radius-26px);
   padding: 22px;
   text-align: center;
   cursor: pointer;
   box-shadow: var(--shadow-md);
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.25s var(--motion-curve-1);
 }
 
 .bcard.boing {
-  animation: bdBoing 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: bdBoing 0.6s var(--motion-curve-1);
 }
 
 .bbub {
@@ -731,7 +796,7 @@ a {
   background: var(--sun);
   color: #221429;
   border: 2px solid #221429;
-  border-radius: 16px;
+  border-radius: var(--world-radius-16px);
   padding: 10px 14px;
   font-weight: 700;
   font-size: 0.9rem;
@@ -741,7 +806,7 @@ a {
 .lbnote {
   background: rgba(252, 50, 42, 0.08);
   border: 2.5px dashed var(--hot);
-  border-radius: 16px;
+  border-radius: var(--world-radius-16px);
   padding: 12px 14px;
   margin-top: 12px;
 }
@@ -770,19 +835,19 @@ a {
   background: var(--card);
   color: var(--ink);
   border: 3px solid var(--border);
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--world-radius-28px-28px-0-0);
   width: 100%;
   max-width: 640px;
   max-height: 90vh;
   overflow-y: auto;
   padding: 24px;
   box-shadow: var(--shadow-lg);
-  animation: sheetIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheetIn 0.32s var(--motion-curve-3);
 }
 
 @media (min-width: 720px) {
   .sheet-modal {
-    border-radius: 28px;
+    border-radius: var(--world-sheet-radius);
   }
 }
 
@@ -817,7 +882,7 @@ a {
   color: var(--ink);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.16s var(--motion-curve-3);
 }
 
 .sheet-close:hover {
@@ -876,13 +941,13 @@ a {
   align-items: center;
   gap: 8px;
   padding: 16px 12px;
-  border-radius: 22px;
+  border-radius: var(--world-radius-22px);
   border: 2.5px solid var(--border);
   background: var(--card);
   color: var(--ink);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+  transition: transform 0.2s var(--motion-curve-3), background-color 0.2s ease;
 }
 
 .partner-chip.is-active {
@@ -936,7 +1001,7 @@ a {
   letter-spacing: 0.5em;
   text-indent: 0.5em;
   text-align: center;
-  border-radius: 16px;
+  border-radius: var(--world-radius-16px);
   border: 2.5px solid var(--border);
   background: var(--bg);
   color: var(--ink);
@@ -998,7 +1063,7 @@ a {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 14px;
+  border-radius: var(--world-field-radius);
   border: 2px solid #221429;
   background: var(--hot);
   color: #221429;
@@ -1015,7 +1080,7 @@ a {
   gap: 8px;
   min-height: 44px;
   padding: 4px 14px 4px 4px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2.5px solid var(--border);
   background: var(--card);
   color: var(--ink);
@@ -1046,7 +1111,7 @@ a {
   display: flex;
   gap: 4px;
   padding: 5px;
-  border-radius: 999px;
+  border-radius: var(--world-tab-radius);
   border: 2.5px solid var(--border);
   background: var(--card);
   box-shadow: var(--shadow-sm);
@@ -1057,7 +1122,7 @@ a {
   left: 0;
   top: 5px;
   z-index: 0;
-  border-radius: 999px;
+  border-radius: var(--world-tab-radius);
   border: 2px solid #221429;
   background: var(--sun);
   transform-origin: center;
@@ -1074,7 +1139,7 @@ a {
   min-height: 42px;
   padding: 8px 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--world-tab-radius);
   background: transparent;
   color: var(--ink);
   font-weight: 800;
@@ -1221,7 +1286,7 @@ fieldset {
   width: 100%;
   min-height: 46px;
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--world-field-radius);
   border: 2px solid var(--border);
   background: var(--card);
   color: var(--ink);
@@ -1241,17 +1306,17 @@ textarea.text-input {
 
 .text-input:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--violet);
+  box-shadow: var(--shadow-detail-4);
 }
 
 .text-input[aria-invalid='true'] {
   border-color: var(--danger-ink);
-  box-shadow: 0 0 0 1px var(--danger-ink);
+  box-shadow: var(--shadow-detail-5);
 }
 
 .form-alert {
   padding: 12px 14px;
-  border-radius: 16px;
+  border-radius: var(--world-radius-16px);
   border: 2px solid var(--danger-ink);
   background: var(--card);
   color: var(--danger-ink);
@@ -1273,12 +1338,12 @@ textarea.text-input {
   flex-direction: column;
   gap: 6px;
   padding: 14px;
-  border-radius: 20px;
+  border-radius: var(--world-radius-20px);
   border: 2.5px solid var(--border);
   background: var(--card);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.2s ease;
+  transition: transform 0.22s var(--motion-curve-3), box-shadow 0.22s ease, background-color 0.2s ease;
 }
 
 .choice-card.is-on {
@@ -1299,11 +1364,11 @@ textarea.text-input {
   align-items: center;
   justify-content: center;
   height: 54px;
-  border-radius: 14px;
+  border-radius: var(--world-field-radius);
   border: 2.5px solid #221429;
   background: var(--sun);
   color: #221429;
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.4s var(--motion-curve-3);
 }
 
 .choice-card.is-secret .mini-sign {
@@ -1351,7 +1416,7 @@ textarea.text-input {
 
 .reveal-field {
   padding: 14px;
-  border-radius: 18px;
+  border-radius: var(--world-radius-18px);
   border: 2px dashed var(--border);
 }
 
@@ -1368,14 +1433,14 @@ textarea.text-input {
   gap: 6px;
   min-height: 40px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid var(--border);
   background: var(--card);
   color: var(--ink);
   font-weight: 800;
   font-size: 0.86rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.15s ease, transform 0.18s var(--motion-curve-3);
 }
 
 .chip.is-on {
@@ -1415,7 +1480,7 @@ textarea.text-input {
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  border-radius: 20px;
+  border-radius: var(--world-radius-20px);
   border: 2px solid var(--border);
   background: var(--bg);
 }
@@ -1460,7 +1525,7 @@ textarea.text-input {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   border: 2px solid transparent;
   background: transparent;
   color: var(--ink);
@@ -1502,7 +1567,7 @@ textarea.text-input {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 4px 4px 12px;
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   background: var(--card);
   border: 1.5px solid var(--border);
   font-weight: 700;
@@ -1585,7 +1650,7 @@ textarea.text-input {
 .letter {
   position: relative;
   padding: 16px 18px;
-  border-radius: 6px 22px 22px 22px;
+  border-radius: var(--world-radius-6px-22px-22px-22px);
   border: 2px solid var(--border);
   background-color: var(--card);
   background-image: repeating-linear-gradient(
@@ -1641,7 +1706,7 @@ textarea.text-input {
   display: inline-block;
   margin-left: 8px;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 1.5px solid var(--border);
   font-size: 0.72rem;
   font-weight: 800;
@@ -1655,7 +1720,7 @@ textarea.text-input {
   align-items: center;
   gap: 4px 16px;
   padding: 14px;
-  border-radius: 22px;
+  border-radius: var(--world-radius-22px);
   border: 2px solid var(--border);
   background: var(--bg);
 }
@@ -1663,7 +1728,7 @@ textarea.text-input {
 .score-art {
   width: 132px;
   height: auto;
-  animation: artIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: artIn 0.5s var(--motion-curve-2) both;
 }
 
 .score-readout {
@@ -1707,14 +1772,14 @@ textarea.text-input {
 
 .score-range::-webkit-slider-runnable-track {
   height: 14px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid var(--border);
   background: linear-gradient(to right, var(--sun) var(--fill), var(--card) var(--fill));
 }
 
 .score-range::-moz-range-track {
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid var(--border);
   background: linear-gradient(to right, var(--sun) var(--fill), var(--card) var(--fill));
 }
@@ -1727,7 +1792,7 @@ textarea.text-input {
   border-radius: 50%;
   border: 2.5px solid #221429;
   background: var(--hot);
-  box-shadow: 0 3px 0 #221429;
+  box-shadow: var(--shadow-detail-6);
 }
 
 .score-range::-moz-range-thumb {
@@ -1807,7 +1872,7 @@ textarea.text-input {
   top: -40vh;
   width: 3px;
   height: calc(40vh + 108px);
-  border-radius: 2px;
+  border-radius: var(--world-radius-2px);
   background: var(--border);
 }
 
@@ -1853,7 +1918,7 @@ textarea.text-input {
 
 /* Secret date: the dark face flips open the moment the unlock time passes */
 .sign.just-unlocked {
-  animation: unlockFlip 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: unlockFlip 0.9s var(--motion-curve-3);
 }
 
 @keyframes unlockFlip {
@@ -1931,10 +1996,10 @@ fieldset.tactile-card > legend.card-title + * {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border-radius: 18px;
+  border-radius: var(--world-radius-18px);
   border: 2px solid var(--border);
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  transition: transform 0.2s var(--motion-curve-3), box-shadow 0.2s ease;
 }
 
 .font-card {
@@ -1957,7 +2022,7 @@ fieldset.tactile-card > legend.card-title + * {
 .palette-sign {
   position: relative;
   height: 56px;
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   border: 2px solid #221429;
   overflow: hidden;
 }
@@ -2023,7 +2088,7 @@ fieldset.tactile-card > legend.card-title + * {
   height: 40px;
   padding: 0;
   border: 2px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   background: transparent;
   cursor: pointer;
 }
@@ -2062,14 +2127,14 @@ fieldset.tactile-card > legend.card-title + * {
   z-index: 80;
   max-width: min(92vw, 420px);
   padding: 12px 18px;
-  border-radius: 18px;
+  border-radius: var(--world-radius-18px);
   border: 2.5px solid #221429;
   background: var(--sun);
   color: #221429;
   font-weight: 800;
   box-shadow: var(--shadow-md);
   transform: translateX(-50%);
-  animation: toastIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: toastIn 0.35s var(--motion-curve-3);
 }
 
 @media (min-width: 900px) {
@@ -2144,7 +2209,7 @@ input::-webkit-date-and-time-value {
 .palette-card,
 .font-card,
 .brand {
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1), box-shadow 0.2s ease, background-color 0.2s ease,
+  transition: transform 0.45s var(--motion-curve-4), box-shadow 0.2s ease, background-color 0.2s ease,
     color 0.2s ease;
 }
 
@@ -2175,11 +2240,11 @@ input::-webkit-date-and-time-value {
 .partner-chip.is-active .partner-mono,
 .palette-card.is-on .palette-sign,
 .font-card.is-on .font-sample {
-  animation: chipPop 0.5s cubic-bezier(0.2, 0.8, 0.4, 1) both;
+  animation: chipPop 0.5s var(--motion-curve-5) both;
 }
 
 .tabbar-btn.is-active svg {
-  animation: hop 0.5s cubic-bezier(0.2, 0.8, 0.4, 1) both;
+  animation: hop 0.5s var(--motion-curve-5) both;
 }
 
 /* Sheets slide up and settle; their contents rise in one after another. */
@@ -2192,30 +2257,30 @@ input::-webkit-date-and-time-value {
 }
 
 .sheet-modal {
-  animation: sheetUp 0.7s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+  animation: sheetUp 0.7s var(--motion-curve-6) both;
 }
 
 .sheet-backdrop.is-closing .sheet-modal {
-  animation: sheetDown 0.34s cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: sheetDown 0.34s var(--motion-curve-7) both;
 }
 
 .sheet-title {
-  animation: pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.15s both;
+  animation: pop 0.6s var(--motion-curve-8) 0.15s both;
 }
 
 .sheet-close {
-  animation: spinPop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both;
+  animation: spinPop 0.6s var(--motion-curve-8) 0.25s both;
 }
 
 .sheet-modal > :not(.sheet-head) {
-  animation: rise 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) 0.2s both;
+  animation: rise 0.6s var(--motion-curve-9) 0.2s both;
 }
 
-.date-form > *:nth-child(1) { animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.22s both; }
-.date-form > *:nth-child(2) { animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.28s both; }
-.date-form > *:nth-child(3) { animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.34s both; }
-.date-form > *:nth-child(4) { animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.4s both; }
-.date-form > *:nth-child(5) { animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.46s both; }
+.date-form > *:nth-child(1) { animation: rise 0.55s var(--motion-curve-9) 0.22s both; }
+.date-form > *:nth-child(2) { animation: rise 0.55s var(--motion-curve-9) 0.28s both; }
+.date-form > *:nth-child(3) { animation: rise 0.55s var(--motion-curve-9) 0.34s both; }
+.date-form > *:nth-child(4) { animation: rise 0.55s var(--motion-curve-9) 0.4s both; }
+.date-form > *:nth-child(5) { animation: rise 0.55s var(--motion-curve-9) 0.46s both; }
 
 @media (min-width: 720px) {
   .sheet-modal {
@@ -2229,17 +2294,17 @@ input::-webkit-date-and-time-value {
 
 /* Tab pages slide in from the side you moved toward. */
 .tab-page {
-  animation: pageIn 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: pageIn 0.55s var(--motion-curve-10) both;
 }
 
 /* Timeline: the rail grows down, stops arrive one by one, the "you are here" pin drops in. */
 .tl::before {
   transform-origin: top;
-  animation: railGrow 0.9s cubic-bezier(0.2, 0.8, 0.4, 1) both;
+  animation: railGrow 0.9s var(--motion-curve-5) both;
 }
 
 .tl > .st {
-  animation: cardIn 0.6s cubic-bezier(0.25, 1.3, 0.5, 1) both;
+  animation: cardIn 0.6s var(--motion-curve-11) both;
 }
 
 .tl > .st:nth-child(1) { animation-delay: 0.08s; }
@@ -2249,15 +2314,15 @@ input::-webkit-date-and-time-value {
 .tl > .st:nth-child(n + 5) { animation-delay: 0.4s; }
 
 .pin {
-  animation: pinDrop 0.7s cubic-bezier(0.2, 0.8, 0.4, 1) 0.45s both, pinBounce 1.4s ease-in-out 1.2s infinite;
+  animation: pinDrop 0.7s var(--motion-curve-5) 0.45s both, pinBounce 1.4s ease-in-out 1.2s infinite;
 }
 
 .here-badge {
-  animation: pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.6s both;
+  animation: pop 0.6s var(--motion-curve-8) 0.6s both;
 }
 
 input[type='checkbox']:checked {
-  animation: checkPop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: checkPop 0.4s var(--motion-curve-8);
 }
 
 /* A live date gets a soft pulsing dot. */
@@ -2371,9 +2436,9 @@ input[type='checkbox']:checked {
 }
 
 @keyframes livePulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--hot) 50%, transparent); }
-  70% { box-shadow: 0 0 0 7px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
+  0% { box-shadow: var(--shadow-detail-7); }
+  70% { box-shadow: var(--shadow-detail-8); }
+  100% { box-shadow: var(--shadow-detail-9); }
 }
 
 /* ---------- Avatars & profiles ---------- */
@@ -2446,7 +2511,7 @@ input[type='checkbox']:checked {
   background: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1);
+  transition: transform 0.45s var(--motion-curve-4);
 }
 
 .buddy-face:active {
@@ -2472,7 +2537,7 @@ input[type='checkbox']:checked {
   font-size: 0.7rem;
   font-weight: 800;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 1.5px solid var(--border);
   color: var(--muted);
 }
@@ -2511,12 +2576,12 @@ input[type='checkbox']:checked {
   align-items: center;
   gap: 4px;
   padding: 3px 4px 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 1.5px solid var(--border);
   background: var(--bg);
   font-weight: 800;
   font-size: 0.8rem;
-  animation: chipPop 0.45s cubic-bezier(0.2, 0.8, 0.4, 1) both;
+  animation: chipPop 0.45s var(--motion-curve-5) both;
 }
 
 .nick-list.centered .nick-chip {
@@ -2580,7 +2645,7 @@ input[type='checkbox']:checked {
   aspect-ratio: 3 / 4;
   overflow: hidden;
   container-type: inline-size;
-  border-radius: 6px 14px 14px 6px;
+  border-radius: var(--world-radius-6px-14px-14px-6px);
   color: #221429;
   background-color: #FFF8EA;
 }
@@ -2629,7 +2694,7 @@ input[type='checkbox']:checked {
   padding: calc(var(--w) * 0.06cqw) calc(var(--w) * 0.06cqw) calc(var(--w) * 0.16cqw);
   background: #FFFFFF;
   border: 1.5px solid rgba(34, 20, 41, 0.6);
-  box-shadow: 0 6px 14px rgba(34, 20, 41, 0.22);
+  box-shadow: var(--shadow-detail-10);
 }
 
 .scrap-photo img {
@@ -2667,7 +2732,7 @@ input[type='checkbox']:checked {
 }
 
 .scrap-text.font-hand {
-  font-family: 'Patrick Hand', var(--font-display);
+  font-family: var(--font-hand);
   font-size: calc(var(--w) * 0.062cqw + 1.4cqw);
 }
 
@@ -2718,16 +2783,16 @@ input[type='checkbox']:checked {
   aspect-ratio: 3 / 4;
   padding: 22px 16px 16px 30px;
   border: 3px solid #221429;
-  border-radius: 8px 22px 22px 8px;
+  border-radius: var(--world-radius-8px-22px-22px-8px);
   background: var(--hot);
   background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 1.5px);
   background-size: 14px 14px;
   color: #221429;
-  box-shadow: 8px 10px 0 #221429;
+  box-shadow: var(--shadow-detail-11);
   cursor: pointer;
   transform: rotate(-2deg);
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1);
-  animation: cardIn 0.6s cubic-bezier(0.25, 1.3, 0.5, 1) both;
+  transition: transform 0.45s var(--motion-curve-4);
+  animation: cardIn 0.6s var(--motion-curve-11) both;
 }
 
 .scrap-cover-card:hover {
@@ -2756,7 +2821,7 @@ input[type='checkbox']:checked {
   background: #FFFCF3;
   padding: 6px 12px;
   border: 2px solid #221429;
-  border-radius: 10px;
+  border-radius: var(--world-radius-10px);
   transform: rotate(-2deg);
 }
 
@@ -2774,7 +2839,7 @@ input[type='checkbox']:checked {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: cardIn 0.6s cubic-bezier(0.25, 1.3, 0.5, 1) both;
+  animation: cardIn 0.6s var(--motion-curve-11) both;
 }
 
 .scrap-card:nth-child(2) { animation-delay: 0.06s; }
@@ -2786,13 +2851,13 @@ input[type='checkbox']:checked {
   display: block;
   padding: 0;
   border: 2.5px solid #221429;
-  border-radius: 8px 16px 16px 8px;
+  border-radius: var(--world-radius-8px-16px-16px-8px);
   background: none;
   box-shadow: var(--shadow-md);
   cursor: zoom-in;
   overflow: hidden;
   transform: rotate(var(--tilt, 0deg));
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1), box-shadow 0.2s ease;
+  transition: transform 0.45s var(--motion-curve-4), box-shadow 0.2s ease;
 }
 
 .scrap-thumb:hover {
@@ -2852,7 +2917,7 @@ input[type='checkbox']:checked {
 
 .journal-list li {
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--world-field-radius);
   border: 1.5px solid var(--border);
   background: var(--bg);
 }
@@ -2868,7 +2933,7 @@ input[type='checkbox']:checked {
   display: block;
   max-width: min(100%, 260px);
   margin-top: 8px;
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   border: 2px solid #221429;
 }
 
@@ -2918,9 +2983,9 @@ input[type='checkbox']:checked {
   width: min(100%, calc((100dvh - 250px) * 0.75), 560px);
   flex: none;
   border: 2.5px solid #221429;
-  border-radius: 8px 16px 16px 8px;
+  border-radius: var(--world-radius-8px-16px-16px-8px);
   box-shadow: var(--shadow-lg);
-  animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation: pop 0.5s var(--motion-curve-8) both;
 }
 
 .scrap-editor-canvas .scrap-item {
@@ -2936,7 +3001,7 @@ input[type='checkbox']:checked {
   position: absolute;
   inset: -6px;
   border: 2px dashed var(--violet);
-  border-radius: 8px;
+  border-radius: var(--world-radius-8px);
   pointer-events: none;
 }
 
@@ -2948,7 +3013,7 @@ input[type='checkbox']:checked {
   border-radius: 50%;
   border: 2.5px solid #221429;
   background: #FFFCF3;
-  box-shadow: 0 2px 0 #221429;
+  box-shadow: var(--shadow-detail-12);
   touch-action: none;
 }
 
@@ -2991,11 +3056,11 @@ input[type='checkbox']:checked {
 .scrap-panel {
   margin: 0 12px 8px;
   padding: 12px;
-  border-radius: 18px;
+  border-radius: var(--world-radius-18px);
   border: 2.5px solid var(--border);
   background: var(--card);
   box-shadow: var(--shadow-md);
-  animation: rise 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation: rise 0.45s var(--motion-curve-9) both;
   max-height: 34vh;
   overflow-y: auto;
 }
@@ -3013,10 +3078,10 @@ input[type='checkbox']:checked {
   aspect-ratio: 1;
   padding: 6px;
   border: 2px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--world-field-radius);
   background: var(--bg);
   cursor: pointer;
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1);
+  transition: transform 0.45s var(--motion-curve-4);
 }
 
 .scrap-pick:active {
@@ -3055,14 +3120,14 @@ input[type='checkbox']:checked {
 }
 
 .scrap-swatch.is-on {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--violet);
+  box-shadow: var(--shadow-detail-13);
 }
 
 .paper-chip.paper-night {
   color: #FFF4E2;
 }
 
-.chip.font-hand { font-family: 'Patrick Hand', var(--font-display); }
+.chip.font-hand { font-family: var(--font-hand); }
 .chip.font-serif { font-family: var(--font-display); }
 
 .scrap-toolbar {
@@ -3084,14 +3149,14 @@ input[type='checkbox']:checked {
   flex: none;
   min-height: 44px;
   padding: 8px 16px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   border: 2px solid var(--border);
   background: var(--card);
   color: var(--ink);
   font-weight: 800;
   cursor: pointer;
-  animation: chipPop 0.4s cubic-bezier(0.2, 0.8, 0.4, 1) both;
-  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1);
+  animation: chipPop 0.4s var(--motion-curve-5) both;
+  transition: transform 0.45s var(--motion-curve-4);
 }
 
 .tool-btn:active {
@@ -3106,12 +3171,12 @@ input[type='checkbox']:checked {
   z-index: 2;
   width: min(92vw, 380px);
   padding: 16px;
-  border-radius: 20px;
+  border-radius: var(--world-radius-20px);
   border: 2.5px solid var(--border);
   background: var(--card);
   box-shadow: var(--shadow-lg);
   transform: translateX(-50%);
-  animation: rise 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation: rise 0.4s var(--motion-curve-9) both;
   font-weight: 800;
 }
 
@@ -3162,9 +3227,9 @@ input[type='checkbox']:checked {
   top: 0;
   width: 50%;
   height: 100%;
-  border-radius: 14px 4px 4px 14px;
+  border-radius: var(--world-radius-14px-4px-4px-14px);
   background: #2A1F35;
-  box-shadow: inset -18px 0 26px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-detail-14);
 }
 
 .leaf {
@@ -3186,10 +3251,10 @@ input[type='checkbox']:checked {
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 4px 14px 14px 4px;
+  border-radius: var(--world-radius-4px-14px-14px-4px);
   border: 2px solid #221429;
   background: #FFF8EA;
-  box-shadow: inset 14px 0 18px -10px rgba(34, 20, 41, 0.35);
+  box-shadow: var(--shadow-detail-15);
 }
 
 .leaf-face .scrap-page {
@@ -3199,8 +3264,8 @@ input[type='checkbox']:checked {
 
 .leaf-face.back {
   transform: rotateY(180deg);
-  border-radius: 14px 4px 4px 14px;
-  box-shadow: inset -14px 0 18px -10px rgba(34, 20, 41, 0.35);
+  border-radius: var(--world-radius-14px-4px-4px-14px);
+  box-shadow: var(--shadow-detail-16);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3257,7 +3322,7 @@ input[type='checkbox']:checked {
   padding: 2cqw 5cqw;
   background: #FFFCF3;
   border: 2px solid #221429;
-  border-radius: 12px;
+  border-radius: var(--world-radius-12px);
   transform: rotate(-2deg);
 }
 
@@ -3339,11 +3404,11 @@ input[type='checkbox']:checked {
   padding: 10px 8px 12px 16px;
   overflow: hidden;
   border: 2.5px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--world-radius-20px);
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-md);
-  animation: undoIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: undoIn 0.42s var(--motion-curve-1);
 }
 
 .undo-text {
@@ -3376,7 +3441,7 @@ input[type='checkbox']:checked {
 .undo-time {
   min-width: 2.9em;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--world-chip-radius);
   background: rgba(34, 20, 41, 0.12);
   font-size: 0.82rem;
   text-align: center;
@@ -3418,7 +3483,7 @@ input[type='checkbox']:checked {
 @media (max-width: 899px) {
   .create-btn {
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 84px + var(--undo-h, 0px));
-    transition: bottom 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: bottom 0.3s var(--motion-curve-3);
   }
 }
 

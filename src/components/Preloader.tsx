@@ -2,6 +2,8 @@
 
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { worldMotion } from '@/worlds/motion';
 import { CoupleArt } from '@/components/CoupleArt';
 import { INTRO_RIBBON_PARTS, introRibbonGeometry } from '@/lib/intro-ribbon';
 import type { IntroRibbonPart } from '@/lib/intro-ribbon';
@@ -35,6 +37,7 @@ function RibbonPiece({ part, uid, line }: { part: IntroRibbonPart; uid: string; 
 
 /** A single finite, skippable scene. Only the fabric reveal paints; the camera and actors use transforms. */
 export function Preloader({ ribbonText, replay = false, onComplete }: PreloaderProps) {
+  const artStyle = useArtStyle();
   const [done, setDone] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -69,6 +72,8 @@ export function Preloader({ ribbonText, replay = false, onComplete }: PreloaderP
     let disposed = false, readyToPlay = false, resizeFrame = 0;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const worldEasing = worldMotion(artStyle, motion.matches);
+    const easeFor = (original: string) => artStyle === 'illustration' && !motion.matches ? original : worldEasing.ease;
     const draw = { progress: 0 };
     let total = 1;
     const lengths = new Map<IntroRibbonPart, number>();
@@ -129,29 +134,29 @@ export function Preloader({ ribbonText, replay = false, onComplete }: PreloaderP
       gsap.set('.intro-drawn-heart', { autoAlpha: 0, scale: .6, y: 8 });
       const tl = gsap.timeline({ paused: true, onComplete: finish });
       tlRef.current = tl;
-      tl.to('.intro-board-motion', { autoAlpha: 1, y: 0, rotation: 0, duration: 1.15, ease: 'power3.out' }, .16)
-        .to('.intro-copy > *', { autoAlpha: 1, y: 0, stagger: .13, duration: .6, ease: 'power2.out' }, .66)
-        .to(draw, { progress: 1, duration: 2.65, ease: 'sine.inOut', onUpdate: paint }, .34)
-        .to('.intro-mascot-motion', { autoAlpha: 1, x: 0, y: 0, rotation: 0, scale: 1, duration: .95, ease: 'power3.out' }, 1.72)
+      tl.to('.intro-board-motion', { autoAlpha: 1, y: 0, rotation: 0, duration: 1.15, ease: easeFor('power3.out') }, .16)
+        .to('.intro-copy > *', { autoAlpha: 1, y: 0, stagger: .13, duration: .6, ease: easeFor('power2.out') }, .66)
+        .to(draw, { progress: 1, duration: 2.65, ease: easeFor('sine.inOut'), onUpdate: paint }, .34)
+        .to('.intro-mascot-motion', { autoAlpha: 1, x: 0, y: 0, rotation: 0, scale: 1, duration: .95, ease: easeFor('power3.out') }, 1.72)
         // Anticipation, a gentle tug, and an overlapping settle rather than unrelated bounces.
-        .to('.intro-mascot-motion', { x: -7, y: 2, rotation: -2, duration: .28, ease: 'sine.inOut' }, 2.95)
-        .to('.intro-board-motion', { rotation: -1.2, y: 2, duration: .3, ease: 'sine.inOut' }, 3.04)
-        .to('.intro-ribbon', { y: -3, duration: .3, ease: 'sine.inOut' }, 3.04)
-        .to('.intro-mascot-motion', { x: 0, y: -3, rotation: .6, duration: .6, ease: 'sine.inOut' }, 3.23)
-        .to('.intro-board-motion', { rotation: 0, y: 0, duration: .7, ease: 'sine.inOut' }, 3.34)
-        .to('.intro-ribbon', { y: 0, duration: .7, ease: 'sine.inOut' }, 3.34)
-        .to('.intro-mascot-motion', { y: 0, rotation: 0, duration: .42, ease: 'sine.out' }, 3.83)
-        .to('.intro-drawn-heart', { autoAlpha: 1, scale: 1, y: 0, duration: .45, stagger: .12, ease: 'power2.out' }, 3.36)
-        .to('.intro-drawn-heart', { autoAlpha: 0, y: -16, duration: .55, stagger: .12, ease: 'sine.in' }, 4.15)
+        .to('.intro-mascot-motion', { x: -7, y: 2, rotation: -2, duration: .28, ease: easeFor('sine.inOut') }, 2.95)
+        .to('.intro-board-motion', { rotation: -1.2, y: 2, duration: .3, ease: easeFor('sine.inOut') }, 3.04)
+        .to('.intro-ribbon', { y: -3, duration: .3, ease: easeFor('sine.inOut') }, 3.04)
+        .to('.intro-mascot-motion', { x: 0, y: -3, rotation: .6, duration: .6, ease: easeFor('sine.inOut') }, 3.23)
+        .to('.intro-board-motion', { rotation: 0, y: 0, duration: .7, ease: easeFor('sine.inOut') }, 3.34)
+        .to('.intro-ribbon', { y: 0, duration: .7, ease: easeFor('sine.inOut') }, 3.34)
+        .to('.intro-mascot-motion', { y: 0, rotation: 0, duration: .42, ease: easeFor('sine.out') }, 3.83)
+        .to('.intro-drawn-heart', { autoAlpha: 1, scale: 1, y: 0, duration: .45, stagger: .12, ease: easeFor('power2.out') }, 3.36)
+        .to('.intro-drawn-heart', { autoAlpha: 0, y: -16, duration: .55, stagger: .12, ease: easeFor('sine.in') }, 4.15)
         // One long camera ease, with the dissolve overlapping its fastest part.
         .to('.intro-camera', {
           scale: () => root.clientHeight < 600 ? 1.28 : root.clientWidth < 600 ? 1.4 : 1.6,
           x: () => root.clientWidth < 600 ? -root.clientWidth * .06 : 0,
           y: () => -Math.min(92, root.clientHeight * .14),
-          duration: 1.65, ease: 'power2.inOut',
+          duration: 1.65, ease: easeFor('power2.inOut'),
         }, 4.25)
         .to('.intro-footer', { autoAlpha: 0, duration: .35 }, 4.65)
-        .to(root, { autoAlpha: 0, duration: .7, ease: 'sine.inOut' }, 5.15);
+        .to(root, { autoAlpha: 0, duration: .7, ease: easeFor('sine.inOut') }, 5.15);
 
       // Avoid a late font/mascot popping into the moving scene. The short bound preserves a fast exit on poor networks.
       const image = root.querySelector<HTMLImageElement>('.intro-couple');
@@ -172,7 +177,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: PreloaderP
       document.documentElement.style.overflow = previousRootOverflow;
       if (finished.current && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [finish, replay]);
+  }, [finish, replay, artStyle]);
 
   if (done) return null;
   const line = Array.from({ length: 16 }, () => ribbonText.trim() || 'OUR DATE BOARD').join('   ·   ');
