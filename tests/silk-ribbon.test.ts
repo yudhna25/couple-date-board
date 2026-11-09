@@ -9,6 +9,24 @@ import { renderTemplate } from '../scripts/world-scaffold.mjs';
 
 describe('silk strip', () => {
   const path: [number, number, number][] = [[0, 0, 0], [5, 2, 1], [10, 0, 3]];
+  it('travels the roll phase while retaining width, centerline and buffer storage', () => {
+    const straight: typeof path = [[0, 0, 0], [100, 0, 0]];
+    const opts = { width: 64, twist: 2.5 * Math.PI, segments: 120, phase: 0 };
+    const strip = fillStrip(straight, opts);
+    const positions = strip.positions, normals = strip.normals;
+    opts.phase = Math.PI / 2;
+    fillStrip(straight, opts, strip);
+    expect(strip.positions).toBe(positions); expect(strip.normals).toBe(normals);
+    expect(positions[1]).toBeCloseTo(0); expect(positions[2]).toBeCloseTo(-32);
+    expect(positions[4]).toBeCloseTo(0); expect(positions[5]).toBeCloseTo(32);
+    expect(normals[1]).toBeCloseTo(-1); expect(normals[2]).toBeCloseTo(0);
+    for (let i = 0; i <= 120; i++) {
+      const at = i * 6;
+      expect(Math.hypot(positions[at + 3] - positions[at], positions[at + 4] - positions[at + 1], positions[at + 5] - positions[at + 2])).toBeCloseTo(64, 4);
+      expect(positions[at + 1] + positions[at + 4]).toBeCloseTo(0);
+      expect(positions[at + 2] + positions[at + 5]).toBeCloseTo(0);
+    }
+  });
   it('fills consecutive paths without replacing any buffers and matches the pure builder', () => {
     const opts = { width: 2, twist: 1, segments: 160 };
     const first = fillStrip(path, opts);
@@ -163,6 +181,21 @@ describe('silk renderer lifecycle', () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
     return { controller, canvas };
   }
+  it('animates folds in reused geometry only during active draw time', async () => {
+    const { controller } = await start(vi.fn(), { twist: 2.5 * Math.PI, twistSpeed: 0.2 });
+    tick(0);
+    const mesh = gpu.instances[0].render.mock.calls[0][0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    const positions = mesh.geometry.getAttribute('position');
+    const initialZ = positions.getZ(0);
+    tick(64);
+    expect(positions.getZ(0)).not.toBe(initialZ);
+    expect(mesh.geometry.getAttribute('position')).toBe(positions);
+    const activeZ = positions.getZ(0);
+    controller.setPaused(true); tick(4000); controller.setPaused(false); tick(5000);
+    expect(positions.getZ(0)).toBe(activeZ);
+    tick(5064); expect(positions.getZ(0)).not.toBe(activeZ);
+    controller.dispose();
+  });
   it('caps DPR, updates the existing mesh through the handle, and releases every GPU resource', async () => {
     const { controller } = await start();
     tick(0); tick(16);

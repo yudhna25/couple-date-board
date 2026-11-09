@@ -1,12 +1,10 @@
 export const silkVertex = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vNormal;
-  varying vec3 vView;
   void main() {
     vUv = uv;
     vNormal = normalize(normalMatrix * normal);
     vec4 view = modelViewMatrix * vec4(position, 1.0);
-    vView = -view.xyz;
     gl_Position = projectionMatrix * view;
   }
 `;
@@ -15,6 +13,7 @@ export const silkFragment = /* glsl */ `
   uniform vec3 uBase;
   uniform vec3 uEdge;
   uniform vec3 uStripe;
+  uniform vec3 uHighlight;
   uniform float uKind;
   uniform float uSheen;
   uniform float uSteps;
@@ -25,7 +24,6 @@ export const silkFragment = /* glsl */ `
   uniform sampler2D uText;
   varying vec2 vUv;
   varying vec3 vNormal;
-  varying vec3 vView;
   void main() {
     if (vUv.x > uProgress) discard;
     float across = abs(vUv.y - 0.5) * 2.0;
@@ -53,14 +51,26 @@ export const silkFragment = /* glsl */ `
         float stripe = step(0.5, fract(vUv.x * uRepeat * 4.0 + vUv.y * 1.6));
         fabric = mix(uBase, uStripe, stripe);
       }
-      vec3 halfVector = normalize(light + normalize(vView));
-      float specular = pow(max(dot(n, halfVector), 0.0), 28.0) * uSheen;
-      vec3 lit = fabric * shade + fabric * specular * 0.7;
+      // Orthographic viewing direction is constant across the screen. A broad
+      // satin lobe and a tighter fold highlight follow the rolling normals.
+      vec3 halfVector = normalize(light + vec3(0.0, 0.0, 1.0));
+      float shine = max(dot(n, halfVector), 0.0);
+      float specular = (pow(shine, 24.0) * 1.6 + pow(shine, 5.0) * 0.2) * uSheen;
+      if (!gl_FrontFacing) { shade *= 0.68; specular *= 0.28; }
+      vec3 lit = mix(fabric * shade, uHighlight, min(0.85, specular));
+      if (uKind < 0.5 || (uKind > 3.5 && uKind < 4.5)) {
+        lit *= 1.0 - 0.18 * smoothstep(0.65, 1.0, across);
+      }
       if (uKind < 1.5 || uKind > 4.5) lit = mix(lit, uEdge, edge);
       float alpha = uKind > 1.5 && uKind < 2.5 ? 0.12 : 1.0;
       // Text and its narrow fabric-colour halo are unlit printed ink. Thus
       // neither fold highlights nor decorative stripes compromise contrast.
-      vec4 print = texture2D(uText, vec2(fract(vUv.x * uRepeat + uOffset), vUv.y));
+      // The reverse is plain cloth: sampling print on both sides mirrors it.
+      vec4 print = vec4(0.0);
+      if (gl_FrontFacing) {
+        print = texture2D(uText, vec2(fract(vUv.x * uRepeat + uOffset), vUv.y));
+        print.a *= smoothstep(0.18, 0.5, abs(vNormal.z));
+      }
       gl_FragColor = vec4(mix(lit, print.rgb, print.a), max(alpha, print.a));
     }
     #include <tonemapping_fragment>

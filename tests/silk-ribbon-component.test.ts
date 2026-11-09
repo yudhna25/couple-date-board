@@ -36,13 +36,14 @@ import { SilkRibbon } from '@/components/silk/SilkRibbon';
 
 const seed = (): RibbonPoint[] => [[0, 0, 0], [100, 0, 0]];
 const ref: { current: SilkRibbonHandle | null } = { current: null };
-async function render(points: RibbonPoint[], width = 48, onReady?: () => void, onFallback?: () => void) {
+async function render(points: RibbonPoint[], width = 48, onReady?: () => void, onFallback?: () => void, onNotReady?: () => void, overrides: Partial<SilkRibbonProps> = {}) {
   hooks.cursor = 0;
-  const component = SilkRibbon as unknown as { render: (props: SilkRibbonProps, ref: unknown) => { props: { ref: { current: unknown } } } };
-  const element = component.render({ points, width, ribbonText: 'Silk', onReady, onFallback }, ref);
+  const component = SilkRibbon as unknown as { render: (props: SilkRibbonProps, ref: unknown) => React.ReactElement<{ ref: { current: unknown } }> };
+  const element = component.render({ points, width, ribbonText: 'Silk', onReady, onFallback, onNotReady, ...overrides }, ref);
   if (element) element.props.ref.current = {};
   hooks.effects.splice(0).forEach((effect) => effect());
   await vi.dynamicImportSettled();
+  return element;
 }
 beforeEach(() => {
   vi.stubGlobal('React', React);
@@ -50,6 +51,32 @@ beforeEach(() => {
   runtime.supported = true;
   runtime.create.mockReset(); runtime.setPath.mockReset(); runtime.dispose.mockReset();
   runtime.create.mockReturnValue({ setPath: runtime.setPath, setProgress: vi.fn(), setPaused: vi.fn(), dispose: runtime.dispose });
+});
+it.each([{ width: 80 }, { ribbonText: 'New print' }, { lite: true }, { artStyle: 'pixel' }])('resets readiness before disposing/recreating with %j and ignores late paints', async (change) => {
+  const ready = vi.fn(), notReady = vi.fn();
+  await render(seed(), 48, ready, undefined, notReady);
+  const old = runtime.create.mock.calls[0][1];
+  old.onReady(); ready.mockClear(); notReady.mockClear();
+  runtime.dispose.mockImplementationOnce(() => expect(notReady).toHaveBeenCalled());
+  await render(seed(), 48, ready, undefined, notReady, change);
+  expect(notReady).toHaveBeenCalled();
+  expect(runtime.dispose).toHaveBeenCalledOnce();
+  old.onReady(); expect(ready).not.toHaveBeenCalled();
+  runtime.create.mock.calls.at(-1)![1].onReady(); expect(ready).toHaveBeenCalledOnce();
+});
+it('resets readiness synchronously on GPU failure before React commits fallback', async () => {
+  const notReady = vi.fn();
+  await render(seed(), 48, undefined, undefined, notReady);
+  notReady.mockClear();
+  runtime.create.mock.calls[0][1].onFallback();
+  expect(notReady).toHaveBeenCalledOnce();
+});
+it('replaces the canvas for a recreated renderer so it cannot inherit the released WebGL context', async () => {
+  const first = await render(seed());
+  const paused = await render(seed(), 48, undefined, undefined, undefined, { paused: true });
+  expect(paused.key).toBe(first.key);
+  const resized = await render(seed(), 80);
+  expect(resized.key).not.toBe(first.key);
 });
 afterEach(() => vi.unstubAllGlobals());
 it('delivers first-paint readiness to the latest committed callback', async () => {

@@ -11,6 +11,7 @@ export interface SilkRendererOptions {
   ribbonText: string;
   width: number;
   twist: number;
+  twistSpeed?: number;
   segments: number;
   /** Omit to follow documentElement.dataset.artStyle. */
   artStyle?: string;
@@ -34,7 +35,9 @@ const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
   const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
-  const stripOptions = { width: options.width, twist: options.twist, segments };
+  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0 };
+  let currentPoints = options.points;
+  const twistSpeed = Number.isFinite(options.twistSpeed) ? options.twistSpeed! : 0;
   let hasPath = isValidRibbonPath(options.points), needsClear = false, hasDrawn = false;
   // An absent physics path is pending input, not a failed GPU initialization.
   const strip = fillStrip(hasPath ? options.points : [[0, 0, 0], [0, 0, 0]], stripOptions);
@@ -62,6 +65,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     geometry.setDrawRange(0, hasPath ? strip.indices.length : 0);
     const uniforms = {
       uBase: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() }, uStripe: { value: new THREE.Color() },
+      uHighlight: { value: new THREE.Color() },
       uKind: { value: 0 }, uSheen: { value: 0 }, uSteps: { value: 4 },
       uProgress: { value: 1 }, uOffset: { value: 0 }, uRepeat: { value: 1 },
       uEdgePass: { value: 0 }, uText: { value: null as THREE.CanvasTexture | null },
@@ -100,9 +104,13 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         }
       }
       offset = (offset + delta * 0.000035) % 1;
+      stripOptions.phase = (stripOptions.phase + delta * 0.001 * twistSpeed) % (2 * Math.PI);
       uniforms.uOffset.value = offset;
       sinceDraw += delta;
       if (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS) {
+        // Reuse the path, scratch buffers and GPU attributes. Paused time never
+        // advances the roll, and lite mode only refills on an actual draw.
+        if (hasPath && twistSpeed !== 0) updateStrip();
         try { renderer.render(scene, camera); } catch { fallback(); return; }
         if (hasPath && !ready) { ready = true; options.onReady?.(); }
         hasDrawn = hasPath; needsClear = false;
@@ -123,6 +131,13 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       uniforms.uRepeat.value = Math.max(0.01, strip.totalLength / (options.width * tileWidth / tileHeight));
     }
     let tileWidth = 1024, tileHeight = 128;
+    function updateStrip() {
+      fillStrip(currentPoints, stripOptions, strip);
+      positionAttribute.needsUpdate = true;
+      normalAttribute.needsUpdate = true;
+      uvAttribute.needsUpdate = true;
+      updateRepeat(tileWidth, tileHeight);
+    }
     let fabricKey = '';
     async function refreshFabric() {
       const ticket = ++revision;
@@ -170,6 +185,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         uniforms.uText.value?.dispose();
         uniforms.uText.value = texture;
         uniforms.uBase.value.set(colors[fabric.base]); uniforms.uEdge.value.set(colors[fabric.edge]);
+        uniforms.uHighlight.value.set(colors['--card'] ?? colors['--bg']);
         uniforms.uStripe.value.set(colors[fabric.stripe ?? fabric.base]);
         uniforms.uKind.value = kinds.indexOf(fabric.kind);
         uniforms.uSheen.value = fabric.sheen; uniforms.uSteps.value = Math.max(2, fabric.steps ?? 4);
@@ -219,16 +235,13 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     return {
       setPath(next: RibbonPoint[]) {
         if (disposed || failed) return;
+        currentPoints = next;
         hasPath = isValidRibbonPath(next);
         needsClear = !hasPath && hasDrawn;
         geometry!.setDrawRange(0, hasPath ? strip.indices.length : 0);
         dirty = true;
         if (hasPath) {
-          fillStrip(next, stripOptions, strip);
-          positionAttribute.needsUpdate = true;
-          normalAttribute.needsUpdate = true;
-          uvAttribute.needsUpdate = true;
-          updateRepeat(tileWidth, tileHeight);
+          updateStrip();
         }
         sync();
       },

@@ -3,7 +3,7 @@ import { contrastRatio } from './theme';
 import type { SilkMaterial } from '@/worlds/types';
 
 export type RibbonPoint = [number, number, number];
-export type StripOptions = { width: number; twist: number; segments: number };
+export type StripOptions = { width: number; twist: number; segments: number; phase?: number };
 
 export function isValidRibbonPath(points: RibbonPoint[]) {
   if (points.length < 2) return false;
@@ -29,7 +29,7 @@ export interface StripBuffers {
 export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: StripBuffers): StripBuffers {
   if (!isValidRibbonPath(points) ||
       !Number.isFinite(opts.width) || opts.width <= 0 || !Number.isFinite(opts.twist) ||
-      !Number.isFinite(opts.segments) || opts.segments < 1) {
+      !Number.isFinite(opts.segments) || opts.segments < 1 || !Number.isFinite(opts.phase ?? 0)) {
     throw new Error('Invalid silk strip');
   }
   const segments = Math.min(160, Math.floor(opts.segments));
@@ -76,7 +76,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     sx = px / magnitude; sy = py / magnitude; sz = pz / magnitude;
     const nx = ty * sz - tz * sy, ny = tz * sx - tx * sz, nz = tx * sy - ty * sx;
     const u = distances[segments] > 1e-7 ? distances[i] / distances[segments] : i / segments;
-    const angle = u * opts.twist;
+    const angle = u * opts.twist + (opts.phase ?? 0);
     const c = Math.cos(angle), s = Math.sin(angle);
     for (let k = 0; k < 3; k++) {
       const side = k === 0 ? sx : k === 1 ? sy : sz;

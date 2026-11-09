@@ -69,6 +69,7 @@ export function HangingSignsHero({
   const ribbonLayerRef = useRef<HTMLDivElement | null>(null);
   const silkRef = useRef<SilkRibbonHandle | null>(null);
   const ribbonPathRef = useRef<RibbonPoint[]>(Array.from({ length: 5 }, () => [0, 0, 0]));
+  const [silkWidth, setSilkWidth] = useState(64);
   const restoreRibbonRef = useRef<() => void>(() => {});
   const ribbonBodyRef = useRef<SVGPathElement | null>(null);
   const ribbonTextRef = useRef<SVGTextPathElement | null>(null);
@@ -141,6 +142,7 @@ export function HangingSignsHero({
     let heroH = heroEl.clientHeight;
     // SVG and canvas share one full-bleed CSS-pixel coordinate space.
     let ribbonW = heroW;
+    let ribbonWidth = 64;
     let ribbonUnit = 0;
     let isVisible = true;
 
@@ -148,6 +150,8 @@ export function HangingSignsHero({
       heroW = heroEl.clientWidth;
       heroH = heroEl.clientHeight;
       ribbonW = ribbonLayerRef.current?.clientWidth || heroW;
+      ribbonWidth = Math.max(64, Math.min(116, window.innerWidth * 0.075));
+      setSilkWidth(ribbonWidth);
       signRefs.current.forEach((el, i) => {
         if (!el) return;
         boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
@@ -191,11 +195,26 @@ export function HangingSignsHero({
     let ribbonTime = 0;
     const wave = (k: number) => (reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
     const ribbonOptions = { lead: springs.current[0], wave };
-    const readHandoff = () => ({
-      sign: signRefs.current[selectedIndexRef.current],
-      ribbon: ribbonLayerRef.current!,
-      points: ribbonPathRef.current,
-    });
+    const updateRibbonPath = (now: number) => {
+      ribbonTime = reducedMotion ? 0 : now * 0.001;
+      ribbonOptions.lead = springs.current[selectedIndexRef.current] || springs.current[0];
+      const points = ribbonPoints(ribbonW, heroH, ribbonOptions, ribbonPathRef.current);
+      const depth = ribbonWidth * 0.4;
+      for (let i = 0; i < points.length; i++) {
+        points[i][2] = Math.sin(i * 1.7 - ribbonTime * 0.45) * depth;
+      }
+      return points;
+    };
+    const readHandoff = () => {
+      // Consumers may read while RAF is idle/offscreen or before ResizeObserver
+      // delivers a layout change. Refresh from current dimensions and physics.
+      measure();
+      return {
+        sign: signRefs.current[selectedIndexRef.current],
+        ribbon: ribbonLayerRef.current!,
+        points: updateRibbonPath(performance.now()),
+      };
+    };
     let unregisterHandoff: (() => void) | undefined;
     const drawRibbon = (now: number) => {
       const outline = ribbonOutlineRef.current;
@@ -203,11 +222,7 @@ export function HangingSignsHero({
       if (!outline || !body || !heroW || !heroH) return;
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
-      ribbonTime = t;
-      ribbonOptions.lead = lead;
-      const points = ribbonPoints(ribbonW, heroH, ribbonOptions, ribbonPathRef.current);
-      // Flat depth retains the exact SVG centerline for the intro handoff;
-      // the shared renderer supplies the fabric's three-dimensional twist.
+      const points = updateRibbonPath(now);
       silkRef.current?.setPath(points);
       const useSvg = ribbonLayerRef.current?.dataset.silkReady !== 'true';
       if (useSvg) {
@@ -231,7 +246,11 @@ export function HangingSignsHero({
       }
       if (!unregisterHandoff) unregisterHandoff = registerHeroHandoff(readHandoff);
     };
-    restoreRibbonRef.current = () => drawRibbon(performance.now());
+    restoreRibbonRef.current = () => {
+      if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
+      measure();
+      drawRibbon(performance.now());
+    };
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -298,6 +317,7 @@ export function HangingSignsHero({
       drawRibbon(performance.now());
     });
     ro.observe(heroEl);
+    if (ribbonLayerRef.current) ro.observe(ribbonLayerRef.current);
     signRefs.current.forEach((el) => el && ro.observe(el));
 
     const io = new IntersectionObserver(
@@ -552,14 +572,12 @@ export function HangingSignsHero({
             </text>
           </svg>
           <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
-            width={38} pauseWhileScrolling
+            width={silkWidth} twist={Math.PI * 2.5} twistSpeed={0.22} pauseWhileScrolling
             onReady={() => {
               if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
             }}
-            onFallback={() => {
-              if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
-              restoreRibbonRef.current();
-            }} />
+            onNotReady={() => restoreRibbonRef.current()}
+            onFallback={() => restoreRibbonRef.current()} />
         </div>
 
         {art && (

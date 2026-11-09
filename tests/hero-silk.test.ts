@@ -14,7 +14,11 @@ vi.mock('react', async (original) => {
       const i = hooks.cursor++;
       return hooks.slots[i] ?? (hooks.slots[i] = { current: initial });
     },
-    useState: (initial: unknown) => { hooks.cursor++; return [initial, vi.fn()]; },
+    useState: (initial: unknown) => {
+      const i = hooks.cursor++;
+      const state = (hooks.slots[i] ?? (hooks.slots[i] = { value: initial })) as { value: unknown };
+      return [state.value, (value: unknown) => { state.value = value; }];
+    },
     useEffect: (effect: () => void | (() => void), deps: unknown[]) => {
       const i = hooks.cursor++;
       const prior = hooks.slots[i] as { deps: unknown[]; cleanup?: () => void } | undefined;
@@ -34,6 +38,7 @@ let frames: Map<number, FrameRequestCallback>, serial: number, now: number, redu
 let win: EventTarget, doc: EventTarget & { hidden: boolean };
 let intersect: IntersectionObserverCallback;
 let resize: ResizeObserverCallback;
+let resizeTargets: unknown[];
 let motion: EventTarget & { matches: boolean; addListener: () => void; removeListener: () => void };
 let nodes: Map<string, ReturnType<typeof node>>;
 let silkProps: (SilkRibbonProps & { ref: React.RefObject<SilkRibbonHandle> }) | undefined;
@@ -82,7 +87,7 @@ function tick(time: number) {
 }
 beforeEach(() => {
   hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
-  nodes = new Map(); frames = new Map(); serial = 0; now = 0; reduced = false; setPath.mockReset();
+  nodes = new Map(); frames = new Map(); resizeTargets = []; serial = 0; now = 0; reduced = false; setPath.mockReset();
   win = Object.assign(new EventTarget(), { innerWidth: 375, devicePixelRatio: 3,
     matchMedia: (query: string) => {
       if (query.includes('reduce')) { motion.matches = reduced; return motion; }
@@ -94,7 +99,7 @@ beforeEach(() => {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++serial, fn); return serial; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
-  vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe() {} disconnect() {} });
+  vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe(target: unknown) { resizeTargets.push(target); } disconnect() {} });
   vi.stubGlobal('IntersectionObserver', class { constructor(fn: IntersectionObserverCallback) { intersect = fn; } observe() {} disconnect() {} });
 });
 afterEach(() => {
@@ -123,7 +128,7 @@ it('feeds physics into the same reusable CSS-pixel path and respects pause/resum
   const path = setPath.mock.calls[0][0];
   const tuples = [...path];
   expect(path[0][0]).toBe(-22.5); expect(path[0][1]).toBeCloseTo(368.6); expect(path[0][2]).toBe(0);
-  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(276.2); expect(path[4][2]).toBe(0);
+  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(276.2); expect(Math.abs(path[4][2])).toBeGreaterThan(5);
   tick(16); tick(32);
   expect(setPath.mock.calls.at(-1)![0]).toBe(path);
   path.forEach((p: unknown, i: number) => expect(p).toBe(tuples[i]));
@@ -142,6 +147,49 @@ it('feeds physics into the same reusable CSS-pixel path and respects pause/resum
   const beforeScroll = setPath.mock.calls.length;
   tick(now + 64); expect(setPath).toHaveBeenCalledTimes(beforeScroll);
   tick(now + 180); expect(setPath.mock.calls.length).toBeGreaterThan(beforeScroll);
+});
+
+it.each([[375, 64], [1440, 108], [1920, 116]])('sizes the rolling silk for a %i px viewport', (viewport, width) => {
+  Object.assign(win, { innerWidth: viewport });
+  render(); render();
+  expect(silkProps!.width).toBe(width);
+  expect(silkProps!.twist).toBeGreaterThanOrEqual(2 * Math.PI);
+  expect(silkProps!.twist).toBeLessThanOrEqual(3 * Math.PI);
+  expect(silkProps!.twistSpeed).toBeGreaterThan(0);
+});
+
+it('tracks full-bleed viewport resizing even when the centered hero dimensions stay fixed', () => {
+  render();
+  expect(resizeTargets).toContain(nodes.get('ribbon'));
+  Object.assign(win, { innerWidth: 1440 });
+  nodes.get('ribbon')!.clientWidth = 1440;
+  resize([], {} as ResizeObserver); render();
+  expect(silkProps!.width).toBe(108);
+  expect(setPath.mock.calls.at(-1)![0][0][0]).toBeCloseTo(-86.4);
+});
+
+it('restores a current SVG immediately when a painted renderer becomes unavailable offscreen', () => {
+  render(); silkProps!.onReady!();
+  intersect([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver); tick(80);
+  nodes.get('ribbon-body')!.attrs.d = '';
+  nodes.get('ribbon')!.clientWidth = 500;
+  expect(silkProps!.onNotReady).toBeTypeOf('function');
+  silkProps!.onNotReady!();
+  expect(nodes.get('ribbon')!.dataset.silkReady).toBe('false');
+  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/^M-30.0,/);
+  expect(frames.size).toBe(0);
+});
+
+it('refreshes the handoff centerline on read while the physics loop is idle', async () => {
+  const { getHeroHandoff } = await import('@/lib/hero-handoff');
+  render();
+  const previous = getHeroHandoff().ribbonPath![2][2];
+  intersect([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver); tick(80);
+  now = 3000;
+  nodes.get('ribbon')!.clientWidth = 500;
+  const current = getHeroHandoff().ribbonPath!;
+  expect(current[0][0]).toBe(-46);
+  expect(current[2][2]).not.toBe(previous);
 });
 
 it('publishes ready layout, reads the selected sign and current viewport path, and clears on unmount', async () => {
