@@ -79,7 +79,7 @@
   .intro-anchor { top: calc(39% - var(--intro-board-h) / 2); }
   .intro-v3 .intro-title { font-size: min(2.7rem, 10.5vh); }
   .intro-mascot-motion,
-  .intro-mascot-motion:has([data-art-style='anime']) { width: 55%; top: 82%; left: 45%; }
+  .intro-mascot-motion:has([data-art-style='anime']) { width: 50%; top: 82%; left: 45%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .intro-camera, .intro-board-motion, .intro-mascot-motion { will-change: auto; }

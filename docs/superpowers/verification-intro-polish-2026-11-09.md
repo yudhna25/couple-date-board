@@ -20,6 +20,8 @@ Scope: user feedback on Anime clipping, Lollipop glyphs, the back ribbon and the
 
 The taste marketing checker from the original feature release remains supplementary for this private illustrated app; this report does not claim a marketing gate pass. Physical-phone rendering/thermal performance has not been measured. Production checks are read-only; no real date was deleted or database content modified for this correction.
 
+Production release ba0bac5 was READY on the canonical alias. All twelve live Anime files and both live Nunito files returned 200 and matched the local SHA-256 hashes; the public intro/Skip smoke passed without authentication. Visual inspection then prompted an additional short-screen refinement: mascot width50% in landscape and camera scale capped at1.28 below600px height, keeping the entire figure clear of the lower edge through the approach.
+
 ## Art and font provenance
 
 [Final art, complete prompt set and source manifest](../art/mascot-corrections-2026-11-09.md). Built-in image generation was used, with the supplied Nagumo × Osaragi references; no API fallback. Formatting scripts perform only crop/contain/padding/compression. User reference originals are not committed.

@@ -145,7 +145,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: PreloaderP
         .to('.intro-drawn-heart', { autoAlpha: 0, y: -16, duration: .55, stagger: .12, ease: 'sine.in' }, 4.15)
         // One long camera ease, with the dissolve overlapping its fastest part.
         .to('.intro-camera', {
-          scale: () => root.clientWidth < 600 ? 1.4 : 1.6,
+          scale: () => root.clientHeight < 600 ? 1.28 : root.clientWidth < 600 ? 1.4 : 1.6,
           x: () => root.clientWidth < 600 ? -root.clientWidth * .06 : 0,
           y: () => -Math.min(92, root.clientHeight * .14),
           duration: 1.65, ease: 'power2.inOut',
