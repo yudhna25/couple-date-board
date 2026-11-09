@@ -15,6 +15,7 @@ vi.mock('react', async original => {
   };
 });
 import { Preloader } from '@/components/preloader/Preloader';
+import { WORLD_UI } from '@/worlds/ui';
 
 type Element = React.ReactElement<Record<string,any>>;
 class Node {
@@ -81,6 +82,17 @@ it('mounts the board between two world silk passes, keeps DOM fallback until bot
   props[1].onFallback!();expect(root.dataset.silkReady).toBe('false');
   props[1].onReady!();expect(root.dataset.silkReady).toBe('false');
   render();expect(silks).toHaveLength(0);
+});
+it('mounts the active atmosphere inside the fading backdrop and protects all central text',async()=>{
+  await start();
+  const tree=render() as Element;
+  const backdrop=React.Children.toArray(tree.props.children).find(child=>React.isValidElement(child)&&(child as Element).props.className==='intro-backdrop') as Element;
+  const scene=React.Children.only(backdrop.props.children) as Element;
+  expect(scene.type).toBe(WORLD_UI.anime.atmosphere);
+  const top=parseFloat(root.style['--intro-atmosphere-top']);
+  const bottom=parseFloat(root.style['--intro-atmosphere-bottom']);
+  expect(top).toBeLessThanOrEqual(812/2-132);
+  expect(bottom).toBeGreaterThanOrEqual(812/2+187.05/2);
 });
 it('FLIPs to a late hero, crossfades the sign, and swaps matching path/phase in one completion turn',async()=>{
   const {timeline:tl}=await start();

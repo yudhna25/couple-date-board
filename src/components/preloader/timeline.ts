@@ -26,6 +26,7 @@ export function buildIntroTimeline(root: HTMLElement, opts: IntroOptions): gsap.
   const sign = { progress: 0 };
   // A single reused scalar drives precomputed WebGL paths, independently of DOM.
   tl.to(story, { time: INTRO_LABELS.handoff, duration: introDuration(days), ease: 'none', onUpdate: () => opts.onRibbonFrame?.(story.time) }, 0);
+  tl.fromTo(q('.intro-atmosphere'), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: m.ease }, 0);
   tl.to(q('.intro-count-block'), { scale: .5, y: -60, opacity: 0, duration: .6, ease: m.ease }, 'title')
     .to(q('.intro-title-mask, .intro-frame'), { scaleY: 1, opacity: 1, duration: .8, ease: m.ease }, 'title')
     .to(q('.intro-ribbon-h'), { scaleX: 1, duration: 1.4, ease: m.ease }, 'ribbon')

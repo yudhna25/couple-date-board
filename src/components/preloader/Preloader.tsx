@@ -38,6 +38,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   const [done, setDone] = useState(false), [style, setStyle] = useState<ArtStyle>('illustration');
   const [daysCount, setDaysCount] = useState<number | null>(null);
   const Bow = WORLD_UI[style]?.bow ?? IllustrationBow;
+  const Atmosphere = WORLD_UI[style]?.atmosphere ?? WORLD_UI.illustration.atmosphere!;
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -130,6 +131,10 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
       if (!lease) targetPath = pathsRef.current.front.guest;
       setSilkWidth(pathsRef.current.width);
       place('.intro-board-motion', l.board);
+      // Clear the whole board plus the counter's upward exit, across the viewport.
+      // Title/ribbon text is gone before the board starts its handoff FLIP.
+      root.style.setProperty('--intro-atmosphere-top', `${Math.max(0, Math.min(l.board.y-16, height/2-132))}px`);
+      root.style.setProperty('--intro-atmosphere-bottom', `${Math.min(height, Math.max(l.board.y+l.board.h+16, height/2+80))}px`);
       root.style.setProperty('--intro-title-size', `${Math.max(0, (l.title.h - 25) / 1.92)}px`);
       place('.intro-ribbon-h', l.ribbonH); place('.intro-ribbon-v', l.ribbonV);
       place('.intro-bow', l.bow); place('.intro-mascot', l.mascot); place('.intro-skip', l.skip);
@@ -213,7 +218,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   if (done) return null;
   const line = ribbonText.trim() || 'OUR DATE BOARD';
   return <div ref={rootRef} className={`intro intro-world-${style}`} role="dialog" aria-modal="true" aria-label="Our Date Board" tabIndex={-1}>
-    <div className="intro-backdrop" aria-hidden="true" />
+    <div className="intro-backdrop" aria-hidden="true"><Atmosphere /></div>
     <div className="intro-silk intro-silk-back">{!domRibbon && <SilkRibbon ref={backRef} points={backPath.current} ribbonText={ribbonText} width={silkWidth} twist={Math.PI*2.5} twistSpeed={.22} artStyle={style} pauseWhileScrolling onReady={() => markSilk(0,true)} onNotReady={() => markSilk(0,false)} onFallback={() => markSilk(0,false,true)} />}</div>
     <div className="intro-strings" aria-hidden="true"><i className="intro-string" /><i className="intro-string" /></div>
     <div className="intro-board-motion">

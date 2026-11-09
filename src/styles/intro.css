@@ -61,3 +61,49 @@
 .intro-skip { z-index: 7; }
 .intro-strings { position: absolute; inset: 0; z-index: 1; opacity: 0; transform: scaleY(0); transform-origin: top; pointer-events: none; }
 .intro-string { position: absolute; width: 2px; background: var(--border); }
+
+/* The fixed clear band protects the board, counter and its upward exit.
+   Mask the entire scene, including drifting particles and background texture. */
+.intro-atmosphere {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0;
+  mask-image: linear-gradient(to bottom, var(--ink) 0 var(--intro-atmosphere-top, 25%), transparent var(--intro-atmosphere-top, 25%) var(--intro-atmosphere-bottom, 75%), var(--ink) var(--intro-atmosphere-bottom, 75%) 100%);
+}
+.intro-atmosphere[data-motion="static"] { opacity: 1; }
+.intro-atmosphere svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .28; }
+.intro-atmosphere::before { content: ''; position: absolute; inset: 0; opacity: .12; }
+.intro-atmosphere-illustration::before {
+  background: repeating-linear-gradient(8deg, var(--earth) 0 .5px, transparent .5px 5px), linear-gradient(var(--sun), var(--bg)); opacity: .06;
+}
+.intro-atmosphere-anime::before {
+  background: linear-gradient(150deg, transparent, var(--water)), radial-gradient(var(--border) .7px, transparent 1px) 0 0 / 6px 6px;
+}
+.intro-atmosphere-cyberpunk::before { background: linear-gradient(0deg, var(--water), transparent 32%, transparent 75%, var(--hot)); }
+.intro-atmosphere-retro::before { background: linear-gradient(var(--hot), transparent 35%, transparent 70%, var(--violet)); }
+.intro-atmosphere-lollipop::before { background: radial-gradient(ellipse at top left, var(--sun), transparent 65%); }
+.intro-atmosphere-pixel::before { background: linear-gradient(var(--water), transparent 30%, transparent 80%, var(--violet)); }
+.intro-atmosphere-bubble {
+  position: absolute; border-radius: 50%; opacity: .24;
+  background: radial-gradient(circle, color-mix(in srgb, var(--bubble-color) 15%, transparent) 30%, color-mix(in srgb, var(--bubble-color) 65%, transparent) 50%, transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro-atmosphere[data-motion="running"] [data-atmosphere-loop],
+  .intro-atmosphere[data-motion="paused"] [data-atmosphere-loop] {
+    animation: var(--atmosphere-animation) var(--atmosphere-duration) var(--atmosphere-ease, ease-in-out) infinite;
+    transform-box: fill-box; transform-origin: center;
+  }
+  .intro-atmosphere[data-motion="paused"] [data-atmosphere-loop] { animation-play-state: paused; }
+  .intro-atmosphere [data-atmosphere-loop="float"] { --atmosphere-animation: intro-atmosphere-float; --atmosphere-duration: 9s; }
+  .intro-atmosphere [data-atmosphere-loop="petal"] { --atmosphere-animation: intro-atmosphere-petal; --atmosphere-duration: 11s; }
+  .intro-atmosphere [data-atmosphere-loop="rain"] { --atmosphere-animation: intro-atmosphere-rain; --atmosphere-duration: 3s; --atmosphere-ease: linear; }
+  .intro-atmosphere [data-atmosphere-loop="scan"] { --atmosphere-animation: intro-atmosphere-scan; --atmosphere-duration: 12s; --atmosphere-ease: linear; }
+  .intro-atmosphere [data-atmosphere-loop="noise"] { --atmosphere-animation: intro-atmosphere-noise; --atmosphere-duration: 4s; }
+  .intro-atmosphere [data-atmosphere-loop="cloud"] { --atmosphere-animation: intro-atmosphere-cloud; --atmosphere-duration: 15s; }
+  .intro-atmosphere [data-atmosphere-loop="twinkle"] { --atmosphere-animation: intro-atmosphere-twinkle; --atmosphere-duration: 3.6s; }
+  @keyframes intro-atmosphere-float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-18px) rotate(5deg); } }
+  @keyframes intro-atmosphere-petal { 0%, 100% { transform: translate(0, -20px) rotate(-20deg); opacity: .4; } 50% { transform: translate(32px, 30px) rotate(35deg); opacity: .9; } }
+  @keyframes intro-atmosphere-rain { 0% { transform: translate(0, -150px); opacity: 0; } 15%, 80% { opacity: .6; } 100% { transform: translate(-100px, 1000px); opacity: 0; } }
+  @keyframes intro-atmosphere-scan { 0% { transform: translateY(-40px); opacity: 0; } 10%, 90% { opacity: .35; } 100% { transform: translateY(1000px); opacity: 0; } }
+  @keyframes intro-atmosphere-noise { 0%, 100% { transform: translateY(0); opacity: .08; } 50% { transform: translateY(7px); opacity: .2; } }
+  @keyframes intro-atmosphere-cloud { 0%, 100% { transform: translateX(-18px); } 50% { transform: translateX(22px); } }
+  @keyframes intro-atmosphere-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: .85; } }
+}
