@@ -42,3 +42,22 @@ Status: DONE_WITH_CONCERNS
 - Existing untracked metadata and checkpoint files were left untouched.
 - Commit: this fix report and changes are included in the fix commit below.
 
+
+## Fix round 2 report — intro memory does not refetch the board
+
+### Changes
+- Added `startIsoRef`, initialized from the relationship date state. `applyBoard` reads the ref for the no-response-date fallback, updates it before setting state, and now depends only on `applyThemeToDom`.
+- Kept the ref synchronized when `/api/auth/pin` returns a start date and when the relationship date is saved. Theme-save memory writes read the ref, so they use the current date without adding state to a callback dependency.
+- This keeps `applyBoard` stable when the start date changes, so the startup effect and dependent fetch/timer callbacks do not restart. A response without `relationshipStartIso` still preserves the remembered date.
+- Changed: `src/app/page.tsx` and this report. No new test was added; the finding concerns React callback identity and the existing suite covers intro memory parsing/serialization but not startup request counts.
+
+### Verification
+- `npx.cmd vitest run`: passed, 30 files and 353 tests. Existing Vite CJS Node API deprecation warning remains.
+- `npm.cmd run build`: passed; Next.js 15.5.29 compiled and generated all 12 static pages.
+- `npx.cmd tsc --noEmit`: an initial run overlapped with the build regenerating `.next/types` and failed on missing generated route types. Rerun after the build completed passed with no output.
+- `git diff --check`: passed.
+
+### Self-review and concerns
+- Confirmed `applyBoard` dependencies are `[applyThemeToDom]`; all three relationship start date updates also update the ref. Theme memory writes read from the ref.
+- No startup request-count browser check was performed; the controller owns manual/browser checks per the task limits.
+- Existing untracked metadata and checkpoint files were left untouched.

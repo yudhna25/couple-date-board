@@ -79,6 +79,7 @@ export default function CoupleDateBoardApp() {
   const [relationshipStartIso, setRelationshipStartIso] = useState<string>(
     '2024-02-14T00:00:00+07:00'
   );
+  const startIsoRef = useRef(relationshipStartIso);
   const [dates, setDates] = useState<DatePlan[]>([]);
   const [eventLogs, setEventLogs] = useState<DateEventLog[]>([]);
   const [ratings, setRatings] = useState<DateRating[]>([]);
@@ -127,10 +128,11 @@ export default function CoupleDateBoardApp() {
     (dData: Record<string, unknown>) => {
       boardLoaded.current = true;
       if (dData.partners) setPartners(dData.partners as Record<PartnerId, PartnerProfile>);
-      let startIso = typeof dData.relationshipStartIso === 'string' ? dData.relationshipStartIso : relationshipStartIso;
+      let startIso = typeof dData.relationshipStartIso === 'string' ? dData.relationshipStartIso : startIsoRef.current;
       if (typeof dData.relationshipStartIso !== 'string') {
         try { startIso = parseIntroMemory(localStorage.getItem('cdb-intro'))?.startIso ?? startIso; } catch { /* storage unavailable */ }
       }
+      startIsoRef.current = startIso;
       setRelationshipStartIso(startIso);
       setDates((dData.dates as DatePlan[]) || []);
       setEventLogs((dData.eventLogs as DateEventLog[]) || []);
@@ -152,7 +154,7 @@ export default function CoupleDateBoardApp() {
         try { localStorage.setItem('cdb-intro', serializeIntroMemory(next, startIso)); } catch { /* storage unavailable */ }
       }
     },
-    [applyThemeToDom, relationshipStartIso]
+    [applyThemeToDom]
   );
 
   // The whole board (profiles, dates, logs, theme) arrives in one request.
@@ -189,7 +191,10 @@ export default function CoupleDateBoardApp() {
         const gate = await fetch('/api/auth/pin').then((r) => r.json());
         if (cancelled) return;
         if (gate.partners) setPartners(gate.partners);
-        if (gate.relationshipStartIso) setRelationshipStartIso(gate.relationshipStartIso);
+        if (gate.relationshipStartIso) {
+          startIsoRef.current = gate.relationshipStartIso;
+          setRelationshipStartIso(gate.relationshipStartIso);
+        }
         setAuthState('guest');
       } catch {
         if (!cancelled) setAuthState('guest');
@@ -345,7 +350,7 @@ export default function CoupleDateBoardApp() {
       }
       setTheme(nextTheme);
       applyThemeToDom(nextTheme);
-      try { localStorage.setItem('cdb-intro', serializeIntroMemory(nextTheme, relationshipStartIso)); } catch { /* storage unavailable */ }
+      try { localStorage.setItem('cdb-intro', serializeIntroMemory(nextTheme, startIsoRef.current)); } catch { /* storage unavailable */ }
       showToast('Đã lưu giao diện riêng cho thiết bị của bạn!');
       return;
     }
@@ -364,7 +369,7 @@ export default function CoupleDateBoardApp() {
     setTheme(data.theme || nextTheme);
     setSharedTheme(data.theme || nextTheme);
     applyThemeToDom(data.theme || nextTheme);
-    try { localStorage.setItem('cdb-intro', serializeIntroMemory(data.theme || nextTheme, relationshipStartIso)); } catch { /* storage unavailable */ }
+    try { localStorage.setItem('cdb-intro', serializeIntroMemory(data.theme || nextTheme, startIsoRef.current)); } catch { /* storage unavailable */ }
     showToast('Đã đồng bộ giao diện mới cho cả hai bạn!');
   }
 
@@ -562,6 +567,7 @@ export default function CoupleDateBoardApp() {
               });
               const data = await res.json().catch(() => ({}));
               if (!res.ok) throw new Error(data.error || 'Chưa lưu được ngày bắt đầu.');
+              startIsoRef.current = data.relationshipStartIso;
               setRelationshipStartIso(data.relationshipStartIso);
               showToast('Đã lưu ngày bắt đầu của đôi mình.');
             }}
