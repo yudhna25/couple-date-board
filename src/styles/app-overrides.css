@@ -1,0 +1,16 @@
+/* Foreground is contained in the hero, below dialogs and navigation. */
+.hero-stage { isolation: isolate; }
+.hero-art { z-index: 5; pointer-events: none; }
+.hero-art img { filter: none; }
+.app-header { grid-template-columns: auto auto 44px minmax(0, 1fr) auto; }
+.brand { color: var(--hot-ink, #221429); border-color: var(--border); justify-self: start; }
+.ribbon-text { fill: var(--hot-ink, #FFFFFF); }
+.tabbar-btn.is-active { color: var(--sun-ink, #221429); }
+.sheet-modal:focus-visible, .form-alert:focus-visible { outline: 3px solid var(--focus, var(--ink)); outline-offset: 2px; }
+@media (min-width: 900px) and (max-width: 1180px) {
+  .app-header { grid-template-columns: auto auto 44px 1fr; }
+  .app-header .tabbar { grid-row: 2; grid-column: 1 / -1; }
+  .app-header .create-btn { grid-row: 1; grid-column: 4; }
+}
+@media (max-width: 899px) { .app-header { grid-template-columns: minmax(0, 1fr) auto 44px; gap: 10px; } }
+@media (max-width: 767px) { .hero-block { margin-bottom: 60px; } }

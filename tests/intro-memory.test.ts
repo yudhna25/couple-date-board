@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { bootIntro, introDays, parseIntroMemory, serializeIntroMemory } from '@/lib/intro-memory';

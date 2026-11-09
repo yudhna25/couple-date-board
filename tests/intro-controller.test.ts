@@ -1,4 +1,4 @@
-﻿import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createIntroController } from '@/lib/intro-controller';
 afterEach(() => vi.useRealTimers());
 it('finishes once', () => { const done=vi.fn(); const c=createIntroController({onComplete:done,setTimer:setTimeout,clearTimer:h=>clearTimeout(h as ReturnType<typeof setTimeout>)}); c.finish(); c.finish(); expect(done).toHaveBeenCalledTimes(1); });

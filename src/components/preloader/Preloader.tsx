@@ -15,7 +15,7 @@ import { buildIntroTimeline } from './timeline';
 interface Props { mascotPack?: MascotPack; ribbonText: string; replay?: boolean; onComplete: () => void }
 export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   const rootRef = useRef<HTMLDivElement>(null), skipRef = useRef<HTMLButtonElement>(null);
-  const finishRef = useRef<() => void>(() => {}), completeRef = useRef(onComplete);
+  const finishRef = useRef<() => void>(() => {}), completeRef = useRef(onComplete), completedRef = useRef(false);
   completeRef.current = onComplete;
   const [done, setDone] = useState(false), [style, setStyle] = useState<ArtStyle>('illustration');
   const [daysCount, setDaysCount] = useState<number | null>(null);
@@ -31,7 +31,7 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     const controller = createIntroController({ onComplete: () => {
       timeline?.kill(); release();
       try { sessionStorage.setItem('cdb-preloader-seen', '1'); } catch { /* storage is optional */ }
-      setDone(true); completeRef.current();
+      setDone(true); if (!completedRef.current) { completedRef.current = true; completeRef.current(); }
     }, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>) });
     finishRef.current = controller.finish;
     let seen = false;
@@ -43,13 +43,19 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     const days = introDays(memory, Date.now());
     setStyle(world); setDaysCount(days);
     document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden';
-    skipRef.current?.focus({ preventScroll: true });
+    root.focus({ preventScroll: true });
+    const keydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); controller.finish(); }
+      if (e.key === 'Tab') { e.preventDefault(); skipRef.current?.focus(); }
+    };
+    document.addEventListener('keydown', keydown);
     const place = (selector: string, box: Box) => root.querySelectorAll<HTMLElement>(selector).forEach(el => {
       Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
     });
     const layout = () => {
       const l = introLayout(root.clientWidth, root.clientHeight);
       place('.intro-board-motion', l.board);
+      root.style.setProperty('--intro-title-size', `${Math.max(0, (l.title.h - 25) / 1.92)}px`);
       place('.intro-ribbon-h', l.ribbonH); place('.intro-ribbon-v', l.ribbonV);
       place('.intro-bow', l.bow); place('.intro-mascot', l.mascot); place('.intro-skip', l.skip);
     };
@@ -59,13 +65,15 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     const visibility = () => { if (document.hidden) { controller.pause(); timeline?.pause(); } else { controller.resume(); if (ready) timeline?.resume(); } };
     document.addEventListener('visibilitychange', visibility);
     if (!document.hidden) controller.armWatchdog();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motionChange = (e: MediaQueryListEvent) => { if (e.matches) controller.finish(); };
+    motionQuery.addEventListener('change', motionChange);
     const image = root.querySelector<HTMLImageElement>('.intro-couple');
     const assets = new Promise<void>(resolve => requestAnimationFrame(() => { void Promise.allSettled([document.fonts.ready, image?.decode() ?? Promise.resolve()]).then(() => resolve()); }));
     Promise.race([assets, new Promise<void>(resolve => { readyTimer = setTimeout(resolve, 600); })]).then(() => {
       if (readyTimer) clearTimeout(readyTimer);
       if (disposed || controller.finished) return;
-      if (reduced) {
+      if (motionQuery.matches) {
         gsap.set(root.querySelectorAll('.intro-count-block, .intro-ribbon-h, .intro-ribbon-v, .intro-bow, .intro-mascot'), { opacity: 0 });
         gsap.set(root.querySelectorAll('.intro-title-mask, .intro-frame'), { clipPath: 'inset(0% 0% 0% 0%)' });
         timeline = gsap.timeline({ paused: true, onComplete: controller.finish }).to(root, { opacity: 0, duration: .4 });
@@ -75,7 +83,8 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     release = () => {
       if (disposed) return;
       disposed = true; if (readyTimer) clearTimeout(readyTimer); controller.pause(); timeline?.kill();
-      cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener('visibilitychange', visibility);
+      cancelAnimationFrame(frame); observer.disconnect(); document.removeEventListener('visibilitychange', visibility); document.removeEventListener('keydown', keydown);
+      motionQuery.removeEventListener('change', motionChange);
       document.body.style.overflow = bodyOverflow; document.documentElement.style.overflow = rootOverflow;
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
@@ -83,12 +92,11 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   }, [replay]);
   if (done) return null;
   const line = ribbonText.trim() || 'OUR DATE BOARD';
-  return <div ref={rootRef} className="intro" role="dialog" aria-modal="true" aria-label="Our Date Board"
-    onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); finishRef.current(); } if (e.key === 'Tab') { e.preventDefault(); skipRef.current?.focus(); } }}>
+  return <div ref={rootRef} className="intro" role="dialog" aria-modal="true" aria-label="Our Date Board" tabIndex={-1}>
     <div className="intro-board-motion">
       {['left', 'right'].map(side => <div key={side} className={`intro-half intro-half-${side}`} aria-hidden={side === 'right' ? true : undefined}><div className="intro-board"><div className="intro-frame" /><div className="intro-title-position"><div className="intro-title-mask"><h1>Our Date<br />Board</h1>{daysCount !== null && <p>{daysCount.toLocaleString('vi-VN')} ngày bên nhau</p>}</div></div></div></div>)}
     </div>
-    <div className="intro-count-block"><span className="intro-count">0</span><span>ngày bên nhau</span></div>
+    <div className="intro-count-block" data-ready={daysCount !== null}><span className="intro-count">0</span><span>ngày bên nhau</span></div>
     <div className={`intro-ribbon-v ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true" />
     <div className={`intro-ribbon-h ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true"><div className="intro-marquee-track"><span>{line} &nbsp; · &nbsp; </span><span>{line} &nbsp; · &nbsp; </span></div></div>
     <div className="intro-bow" aria-hidden="true"><Bow /></div>
