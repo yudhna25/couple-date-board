@@ -7,7 +7,7 @@ export function introLayout(vw: number, vh: number) {
   const crossX = x + w * .83, crossY = y + h * .81;
   return {
     board: {x,y,w,h},
-    title: {x:x+w*.08,y:y+h*.1,w:w*.68,h:h*.44},
+    title: {x:x+w*.08,y:y+h*.1,w:w*.58,h:h*.44},
     ribbonH: {x,y:crossY-Math.min(36,h*.14)/2,w,h:Math.min(36,h*.14)},
     ribbonV: {x:crossX-w*.03,y,w:w*.06,h},
     bow: {x:crossX-bowW/2,y:crossY-bowH/2,w:bowW,h:bowH},

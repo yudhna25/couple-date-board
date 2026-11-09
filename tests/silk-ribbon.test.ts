@@ -234,6 +234,19 @@ describe('silk renderer lifecycle', () => {
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
     expect(frames.size).toBe(0);
   });
+  it('paints an external handoff phase and print offset immediately and resumes from that frame', async () => {
+    const { controller } = await start(vi.fn(), { twistSpeed: .22 }); tick(0);
+    expect(controller.setFrame).toBeTypeOf('function');
+    const mesh = gpu.instances[0].render.mock.calls[0][0].children[0];
+    controller.setFrame({ phase: 1.25, offset: .42 });
+    expect(mesh.material.uniforms.uOffset.value).toBe(.42);
+    const z = mesh.geometry.getAttribute('position').getZ(0);
+    tick(64); expect(mesh.geometry.getAttribute('position').getZ(0)).toBe(z);
+    controller.setFrame(null); tick(128);
+    expect(mesh.geometry.getAttribute('position').getZ(0)).toBe(z);
+    tick(192); expect(mesh.geometry.getAttribute('position').getZ(0)).not.toBe(z);
+    controller.dispose();
+  });
   it('signals ready only after the first successful painted path', async () => {
     const ready = vi.fn();
     const { controller } = await start(vi.fn(), { onReady: ready, points: [] });
@@ -302,6 +315,18 @@ describe('silk renderer lifecycle', () => {
     expect(geometry).toHaveBeenCalledOnce();
     expect(material).toHaveBeenCalledOnce();
     geometry.mockRestore(); material.mockRestore();
+  });
+  it('still detects slow frames while choreography supplies an external fabric frame every tick', async () => {
+    const fallback=vi.fn();
+    const {controller}=await start(fallback,{twistSpeed:.22});
+    const fabric={phase:0,offset:0};
+    for(let time=0;time<=1050;time+=30) {
+      fabric.phase=time*.00022;
+      controller.setFrame(fabric);
+      tick(time);
+    }
+    expect(fallback).toHaveBeenCalledOnce();
+    controller.dispose();
   });
   it('falls back once after slow active frames in the first second and after context loss', async () => {
     const fallback = vi.fn();

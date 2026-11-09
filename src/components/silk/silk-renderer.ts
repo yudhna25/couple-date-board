@@ -12,6 +12,7 @@ export interface SilkRendererOptions {
   width: number;
   twist: number;
   twistSpeed?: number;
+  frame?: SilkFrame | null;
   segments: number;
   /** Omit to follow documentElement.dataset.artStyle. */
   artStyle?: string;
@@ -23,11 +24,15 @@ export interface SilkRendererOptions {
   onFallback: () => void;
 }
 
+export interface SilkFrame { phase: number; offset: number }
 export interface SilkRibbonHandle {
   /** Pixel coordinates: x right, y down, positive z toward the viewer. */
   setPath(points: RibbonPoint[]): void;
   /** Visible fraction along the path, clamped to [0, 1]. */
   setProgress(progress: number): void;
+  /** Hold/paint a shared fabric frame; null resumes without a phase jump. */
+  setFrame?(frame: SilkFrame | null): void;
+  getFrame?(): SilkFrame | null;
 }
 
 const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
@@ -51,6 +56,8 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let scrolling = false, revision = 0, refreshRaf = 0;
     let dirty = true, sinceDraw = 0, ready = false;
+    let externalFrame = options.frame ?? null;
+    if (externalFrame) { stripOptions.phase = externalFrame.phase; offset = externalFrame.offset; }
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -10000, 10000);
     camera.position.z = 1000;
@@ -103,8 +110,10 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
           if (!shouldUseSilk({ webgl: true, reducedMotion: false, averageFrameMs: activeMs / samples })) { fallback(); return; }
         }
       }
-      offset = (offset + delta * 0.000035) % 1;
-      stripOptions.phase = (stripOptions.phase + delta * 0.001 * twistSpeed) % (2 * Math.PI);
+      if (!externalFrame) {
+        offset = (offset + delta * 0.000035) % 1;
+        stripOptions.phase = (stripOptions.phase + delta * 0.001 * twistSpeed) % (2 * Math.PI);
+      }
       uniforms.uOffset.value = offset;
       sinceDraw += delta;
       if (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS) {
@@ -233,6 +242,24 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       void refreshFabric();
     } catch (error) { dispose(); throw error; }
     return {
+      getFrame() { return { phase: stripOptions.phase, offset }; },
+      setFrame(next: SilkFrame | null) {
+        if (disposed || failed) return;
+        externalFrame = next;
+        if (next) { stripOptions.phase = next.phase; offset = next.offset; }
+        uniforms.uOffset.value = offset;
+        dirty = true;
+        // Choreography updates every tick. Keep RAF timing intact so its first
+        // active second can still detect a slow GPU. Only resuming resets time.
+        if (!next) last = null;
+        if (hasPath) updateStrip();
+        // The ownership swap happens in one JS turn, before the browser paints.
+        // A ready hero must contain this exact frame before its layer is shown.
+        if (canDraw()) {
+          try { renderer.render(scene, camera); } catch { fallback(); return; }
+        }
+        sync();
+      },
       setPath(next: RibbonPoint[]) {
         if (disposed || failed) return;
         currentPoints = next;

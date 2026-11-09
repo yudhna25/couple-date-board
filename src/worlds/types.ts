@@ -12,7 +12,6 @@ export const ARTWORLD_TOKEN_KEYS: readonly WorldTokenKey[] = [
 
 export interface PreloaderSkin {
   counter: 'roll' | 'glitch' | 'flip' | 'jelly' | 'step' | 'ink';
-  curtain: 'tear' | 'slash' | 'scan' | 'crt' | 'drip' | 'blocks';
   ribbonClass: string;
 }
 

@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
+import type { SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
 export type { SilkRibbonHandle } from './silk-renderer';
@@ -51,9 +51,12 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   const propPath = useRef<RibbonPoint[] | null>(null);
   if (propPath.current === null) propPath.current = points.map((p) => [p[0], p[1], p[2]]);
   const notified = useRef(false);
+  const frameRef = useRef<SilkFrame | null>(null);
   useImperativeHandle(ref, () => ({
     setPath(next) { latest.current.points = next; controller.current?.setPath(next); },
     setProgress(progress) { progressRef.current = progress; controller.current?.setProgress(progress); },
+    setFrame(frame) { frameRef.current = frame; controller.current?.setFrame?.(frame); },
+    getFrame() { return controller.current?.getFrame?.() ?? frameRef.current; },
   }), []);
   const progressRef = useRef(1);
   useEffect(() => {
@@ -72,7 +75,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     // No three.js import in the SSR graph or unsupported states.
     void import('./silk-renderer').then(({ createSilkRenderer }) => {
       if (cancelled) return;
-      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
+      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, frame: frameRef.current, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
         onReady: () => { if (!cancelled) latest.current.onReady?.(); },
         onFallback: () => {
           if (cancelled) return;

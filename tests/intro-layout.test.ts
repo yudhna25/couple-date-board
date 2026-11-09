@@ -22,3 +22,22 @@ it('keeps the app-wide override selectors in the stylesheet set', () => {
   const css = readFileSync('src/styles/app-overrides.css','utf8');
   for (const selector of ['.hero-stage', '.hero-art img', '.app-header .tabbar', '.app-header .create-btn', '.brand', '.ribbon-text', '.tabbar-btn.is-active', '.sheet-modal:focus-visible', '.form-alert:focus-visible', '.hero-block']) expect(css).toContain(selector);
 });
+
+it.each([[320,568],[375,812],[768,1024],[1440,900],[812,375]])('keeps the title/day line clear during knot loosening and mascot tug at %i x %i', (vw,vh) => {
+  const l=introLayout(vw,vh);
+  const bounds=(b:typeof l.title,scale:number,dx:number,dy:number,angle:number) => {
+    const r=angle*Math.PI/180, w=b.w*scale,h=b.h*scale;
+    const rw=Math.abs(w*Math.cos(r))+Math.abs(h*Math.sin(r));
+    const rh=Math.abs(h*Math.cos(r))+Math.abs(w*Math.sin(r));
+    return {x:b.x+b.w/2+dx-rw/2,y:b.y+b.h/2+dy-rh/2,w:rw,h:rh};
+  };
+  // The board rocks by at most one degree about its top-left corner.
+  const title={...l.title,x:l.title.x-4,y:l.title.y-6,w:l.title.w+8,h:l.title.h+12};
+  for(let i=0;i<=20;i++) {
+    const t=i/20;
+    expect(overlaps(bounds(l.bow,1+.15*t,8*t,6*t,0),title)).toBe(false);
+    expect(overlaps(bounds(l.mascot,1,-8*t,6*t,-4*t),title)).toBe(false);
+    expect(overlaps(l.ribbonH,title)).toBe(false);
+    expect(overlaps(l.ribbonV,title)).toBe(false);
+  }
+});

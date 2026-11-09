@@ -1,6 +1,6 @@
 import type { PreloaderSkin } from './types';
 
-export const DEFAULT_PRELOADER: PreloaderSkin = { counter: 'ink', curtain: 'tear', ribbonClass: 'ribbon-fabric' };
+export const DEFAULT_PRELOADER: PreloaderSkin = { counter: 'ink', ribbonClass: 'ribbon-fabric' };
 
 import type { MaterialToken } from './art-worlds';
 

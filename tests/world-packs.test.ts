@@ -70,6 +70,6 @@ it('readable-body override is scoped to Pixel', () => {
 
 it('every world resolves supported preloader variants', async () => {
   const { getPreloaderSkin } = await import('@/worlds');
-  const { COUNTERS, CURTAINS } = await import('@/components/preloader/variants');
-  for (const world of WORLD_PACKS) { const skin = getPreloaderSkin(world.id); expect(COUNTERS[skin.counter]).toBeTypeOf('function'); expect(CURTAINS[skin.curtain]).toBeTypeOf('function'); }
+  const { COUNTERS } = await import('@/components/preloader/variants');
+  for (const world of WORLD_PACKS) { const skin = getPreloaderSkin(world.id); expect(COUNTERS[skin.counter]).toBeTypeOf('function'); }
 });

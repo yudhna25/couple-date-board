@@ -52,6 +52,16 @@ beforeEach(() => {
   runtime.create.mockReset(); runtime.setPath.mockReset(); runtime.dispose.mockReset();
   runtime.create.mockReturnValue({ setPath: runtime.setPath, setProgress: vi.fn(), setPaused: vi.fn(), dispose: runtime.dispose });
 });
+it('retains an external phase and print offset through renderer recreation for seamless handoff', async () => {
+  await render(seed());
+  expect(ref.current!.setFrame).toBeTypeOf('function');
+  const setFrame = vi.fn(); runtime.create.mock.results[0].value.setFrame = setFrame;
+  const frame = {phase:1.2,offset:.3};
+  ref.current!.setFrame!(frame);
+  expect(setFrame).toHaveBeenLastCalledWith(frame);
+  await render(seed(),80);
+  expect(runtime.create.mock.calls.at(-1)![1].frame).toEqual(frame);
+});
 it.each([{ width: 80 }, { ribbonText: 'New print' }, { lite: true }, { artStyle: 'pixel' }])('resets readiness before disposing/recreating with %j and ignores late paints', async (change) => {
   const ready = vi.fn(), notReady = vi.fn();
   await render(seed(), 48, ready, undefined, notReady);

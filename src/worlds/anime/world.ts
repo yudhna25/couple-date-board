@@ -4,7 +4,7 @@ const panelRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.in
 
 export const animeWorld: WorldPack = {
   silk: { kind: 'toon', base: '--hot', edge: '--ink', sheen: 0, steps: 2 },
-  preloader: { counter: 'ink', curtain: 'slash', ribbonClass: 'ribbon-ink' },
+  preloader: { counter: 'ink', ribbonClass: 'ribbon-ink' },
   ...{ id: 'anime', label: 'Anime / Manga', description: 'Nagumo × Osaragi, giấy ngà và nét mực truyện tranh.', paletteLabel: 'Mực & đỏ rượu', fontPair: 'editorial' },
   fonts: { display: 'Dela Gothic One', body: 'Manrope' },
   colors: {

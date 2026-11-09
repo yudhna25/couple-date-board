@@ -192,6 +192,19 @@ it('refreshes the handoff centerline on read while the physics loop is idle', as
   expect(current[2][2]).not.toBe(previous);
 });
 
+it('resumes the hero wave from the held frame rather than jumping over the intro interval', async () => {
+  const { acquireHeroHandoff, getHeroHandoff } = await import('@/lib/hero-handoff');
+  render(); tick(80);
+  const lease = acquireHeroHandoff()!;
+  const point = [...lease.ribbonPath![2]];
+  now = 3580; tick(now);
+  expect(getHeroHandoff().ribbonPath![2]).toEqual(point);
+  lease.release();
+  expect(getHeroHandoff().ribbonPath![2]).toEqual(point);
+  tick(3596);
+  expect(Math.abs(getHeroHandoff().ribbonPath![2][2]-point[2])).toBeLessThan(1);
+});
+
 it('publishes ready layout, reads the selected sign and current viewport path, and clears on unmount', async () => {
   const { getHeroHandoff, subscribeHeroHandoff } = await import('@/lib/hero-handoff');
   expect(getHeroHandoff()).toEqual({ signRect: null, ribbonPath: null, ribbonViewport: null });

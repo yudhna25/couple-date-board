@@ -1,27 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { getPreloaderSkin } from '@/worlds';
-import { COUNTERS, CURTAINS } from '@/components/preloader/variants';
+import { COUNTERS } from '@/components/preloader/variants';
 
 describe('world intro skins', () => {
   it.each([
-    ['anime', 'ink', 'slash', 'ribbon-ink'],
-    ['cyberpunk', 'glitch', 'scan', 'ribbon-neon'],
-    ['retro', 'flip', 'crt', 'ribbon-tape'],
-    ['lollipop', 'jelly', 'drip', 'ribbon-candy'],
-    ['pixel', 'step', 'blocks', 'ribbon-pixel'],
-  ] as const)('%s selects its own skin', (id, counter, curtain, ribbonClass) => {
-    expect(getPreloaderSkin(id)).toEqual({ counter, curtain, ribbonClass });
+    ['anime', 'ink', 'ribbon-ink'],
+    ['cyberpunk', 'glitch', 'ribbon-neon'],
+    ['retro', 'flip', 'ribbon-tape'],
+    ['lollipop', 'jelly', 'ribbon-candy'],
+    ['pixel', 'step', 'ribbon-pixel'],
+  ] as const)('%s selects its own skin', (id, counter, ribbonClass) => {
+    expect(getPreloaderSkin(id)).toEqual({ counter, ribbonClass });
     expect(COUNTERS[counter]).toBeTypeOf('function');
-    expect(CURTAINS[curtain]).toBeTypeOf('function');
     if (counter !== 'ink') expect(COUNTERS[counter]).not.toBe(COUNTERS.ink);
-    expect(CURTAINS[curtain]).not.toBe(CURTAINS.tear);
   });
   it('provides a real roll counter', () => {
     expect(COUNTERS.roll).not.toBe(COUNTERS.ink);
   });
 });
 
-it('keeps every variant finite and the block curtain within 120 cells', async () => {
+it('keeps every counter finite and finishes the flip on its final value', async () => {
   const { worldMotion } = await import('@/worlds/motion');
   const { default: gsap } = await import('gsap');
   gsap.globalTimeline.pause();
@@ -56,13 +54,6 @@ it('keeps every variant finite and the block curtain within 120 cells', async ()
       expect(timeline.duration()).toBeLessThanOrEqual(1.6);
       timeline.kill();
     }
-    for (const builder of Object.values(CURTAINS)) {
-      const timeline = builder(element, worldMotion('pixel'));
-      expect(timeline.duration()).toBeGreaterThan(0);
-      expect(timeline.duration()).toBeLessThanOrEqual(.85);
-      timeline.kill();
-    }
-    expect(cells.length).toBe(0);
     const flip = COUNTERS.flip(element, 1234, worldMotion('retro'));
     const [top, bottom] = children.slice(-2);
     flip.progress(1);
@@ -71,17 +62,6 @@ it('keeps every variant finite and the block curtain within 120 cells', async ()
     expect(top.textContent).toBe('1.234');
     expect(bottom.textContent).toBe('1.234');
     flip.kill();
-    const blocks = CURTAINS.blocks(element, worldMotion('pixel'));
-    expect(cells.length).toBe(0);
-    blocks.progress(.1);
-    expect(cells.length).toBe(100);
-    blocks.progress(1);
-    expect(cells.length).toBe(0);
-    const interrupted = CURTAINS.blocks(element, worldMotion('pixel'));
-    interrupted.progress(.1);
-    expect(cells.length).toBe(100);
-    interrupted.kill();
-    expect(cells.length).toBe(0);
   } finally {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: previous });
     gsap.globalTimeline.clear(); gsap.globalTimeline.resume();
@@ -96,11 +76,10 @@ it('registers a distinct bow for every world', async () => {
   }
 });
 
-it('exposes a single accessible counter value and clears drip before the root fade', async () => {
+it('exposes a single accessible counter value', async () => {
   const { readFileSync } = await import('node:fs');
   const component = readFileSync('src/components/preloader/Preloader.tsx', 'utf8');
   expect(component).toMatch(/className="intro-count" aria-hidden/);
   expect(component).toMatch(/daysCount\.toLocaleString\('vi-VN'\)/);
-  const variants = readFileSync('src/components/preloader/variants.ts', 'utf8');
-  expect(variants).toContain('polygon(0 100%,17% 100%,33% 100%,50% 100%,67% 100%,83% 100%,100% 100%,100% 100%,0 100%)');
+
 });

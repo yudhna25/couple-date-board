@@ -193,10 +193,13 @@ export function HangingSignsHero({
     };
 
     let ribbonTime = 0;
+    let held = false;
+    let heldAt = 0, heldMs = 0;
     const wave = (k: number) => (reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
     const ribbonOptions = { lead: springs.current[0], wave };
     const updateRibbonPath = (now: number) => {
-      ribbonTime = reducedMotion ? 0 : now * 0.001;
+      if (held) return ribbonPathRef.current;
+      ribbonTime = reducedMotion ? 0 : (now-heldMs) * 0.001;
       ribbonOptions.lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const points = ribbonPoints(ribbonW, heroH, ribbonOptions, ribbonPathRef.current);
       const depth = ribbonWidth * 0.4;
@@ -213,6 +216,15 @@ export function HangingSignsHero({
         sign: signRefs.current[selectedIndexRef.current],
         ribbon: ribbonLayerRef.current!,
         points: updateRibbonPath(performance.now()),
+        frame: silkRef.current?.getFrame?.() ?? null,
+        strings: signRefs.current[selectedIndexRef.current]?.parentElement?.querySelector<SVGSVGElement>('.slot-strings'),
+        hold: () => {
+          held = true;
+          heldAt = performance.now();
+          const fabric = silkRef.current?.getFrame?.() ?? null;
+          silkRef.current?.setFrame?.(fabric);
+          return () => { heldMs += performance.now()-heldAt; held = false; silkRef.current?.setFrame?.(null); };
+        },
       };
     };
     let unregisterHandoff: (() => void) | undefined;
@@ -295,8 +307,10 @@ export function HangingSignsHero({
         lastTime = now;
         for (let i = 0; i < MAX_SIGNS; i++) {
           if (!signRefs.current[i]) continue;
-          stepSignPhysics(springs.current[i], dt, springs.current[i]);
-          drawSign(i);
+          if (!held) {
+            stepSignPhysics(springs.current[i], dt, springs.current[i]);
+            drawSign(i);
+          }
         }
         drawRibbon(now);
       }

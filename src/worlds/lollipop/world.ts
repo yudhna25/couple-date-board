@@ -4,7 +4,7 @@ const roundRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.in
 
 export const lollipopWorld: WorldPack = {
   silk: { kind: 'candy', base: '--hot', edge: '--border', stripe: '--sun', sheen: 0.95 },
-  preloader: { counter: 'jelly', curtain: 'drip', ribbonClass: 'ribbon-candy' },
+  preloader: { counter: 'jelly', ribbonClass: 'ribbon-candy' },
   ...{ id: 'lollipop', label: 'Lollipop', description: 'Kẹo hồng, mint mát và những đường cong tròn xoe.', paletteLabel: 'Kẹo hồng & mint', fontPair: 'rounded' },
   fonts: { display: 'Baloo 2', body: 'Nunito' },
   colors: {

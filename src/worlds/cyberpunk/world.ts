@@ -4,7 +4,7 @@ const angularRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.
 
 export const cyberpunkWorld: WorldPack = {
   silk: { kind: 'neon', base: '--water', edge: '--hot', sheen: 0.7 },
-  preloader: { counter: 'glitch', curtain: 'scan', ribbonClass: 'ribbon-neon' },
+  preloader: { counter: 'glitch', ribbonClass: 'ribbon-neon' },
   ...{ id: 'cyberpunk', label: 'Cyberpunk', description: 'Mực đêm, nét cyan và tín hiệu hồng từ tương lai.', paletteLabel: 'Đêm tín hiệu', fontPair: 'rounded' },
   fonts: { display: 'Tektur', body: 'Chakra Petch' },
   colors: {

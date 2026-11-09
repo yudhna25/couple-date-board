@@ -4,7 +4,7 @@ const squareRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.i
 
 export const pixelWorld: WorldPack = {
   silk: { kind: 'pixel', base: '--hot', edge: '--border', sheen: 0, steps: 4 },
-  preloader: { counter: 'step', curtain: 'blocks', ribbonClass: 'ribbon-pixel' },
+  preloader: { counter: 'step', ribbonClass: 'ribbon-pixel' },
   ...{ id: 'pixel', label: 'Pixel', description: 'Sprite rõ khối, ô lưới nhỏ và một chuyến phiêu lưu hai người.', paletteLabel: 'Đồng cỏ 8-bit', fontPair: 'playful' },
   fonts: { display: 'Tiny5', body: 'VT323' },
   colors: {
