@@ -2,17 +2,38 @@
 :root[data-art-style='anime'] { --manga-cut: 12px; }
 :root[data-art-style='anime'] .tactile-card {
   border-radius: 2px;
-  border-width: 3px;
-  clip-path: polygon(0 0, calc(100% - var(--manga-cut)) 0, 100% var(--manga-cut), 100% 100%, 0 100%);
+  /* Inline event-card paint must not fill the cut behind the separate surface. */
+  border: 3px solid transparent !important;
+  background: none !important;
   box-shadow: none;
-  filter: drop-shadow(3px 3px 0 var(--border));
+  isolation: isolate;
+}
+/* Only the existing static card surfaces establish a pseudo-element anchor. */
+:root[data-art-style='anime'] div.tactile-card,
+:root[data-art-style='anime'] fieldset.tactile-card { position: relative; }
+:root[data-art-style='anime'] .tactile-card::before,
+:root[data-art-style='anime'] .tactile-card::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+  clip-path: polygon(0 0, calc(100% - var(--manga-cut)) 0, 100% var(--manga-cut), 100% 100%, 0 100%);
+}
+:root[data-art-style='anime'] .tactile-card::before {
+  z-index: -2;
+  background: var(--border);
+  transform: translate(3px, 3px);
+}
+:root[data-art-style='anime'] .tactile-card::after {
+  z-index: -1;
+  border: 3px solid var(--border);
+  background-color: var(--card);
   background-image: linear-gradient(45deg, transparent 7px, var(--border) 7px, var(--border) 10px, transparent 10px), var(--world-pattern);
   background-position: top right, top 3px right 3px;
   background-size: var(--manga-cut) var(--manga-cut), 22px 8px;
   background-repeat: no-repeat;
   background-origin: border-box;
 }
-:root[data-art-style='anime'] .tactile-card:focus-within { clip-path: none; }
 :root[data-art-style='anime'] .sign,
 :root[data-art-style='anime'] .mini-sign { background-image: none; border-width: 3px; }
 :root[data-art-style='anime'] .sheet-modal,

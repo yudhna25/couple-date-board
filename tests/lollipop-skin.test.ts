@@ -31,11 +31,22 @@ it('frames every component group with palette-driven outlines and preserves fiel
   expect(css).toMatch(/:focus-visible[^{}]*\{[^}]*outline[^}]*var\(--focus/s);
 });
 it('limits dots to edge strips, preserves shapes and shared positioning', () => {
-  expect(declarations('.tactile-card', 'background-size')).toContain('100% 8px');
-  expect(declarations('.tactile-card', 'background-repeat')).toContain('no-repeat');
+  expect(declarations('.tactile-card', 'background-image').join()).toMatch(/^radial-gradient\(/);
+  expect(declarations('.tactile-card', 'background-size')).toContain('12px 8px');
+  expect(declarations('.tactile-card', 'background-position')).toContain('top center');
+  expect(declarations('.tactile-card', 'background-repeat')).toContain('repeat-x');
   for (const selector of ['.tactile-card', '.tactile-btn', '.chip', '.tool-btn']) expect(declarations(selector, 'position')).toEqual([]);
   expect(css).toMatch(/\.create-btn\s*\{[^}]*border-radius:\s*50%/);
   expect(css).toMatch(/\.sheet-modal\s*\{[^}]*border-radius:\s*24px 24px 0 0/);
+});
+it('overrides candy shadows for disabled and pressed controls', () => {
+  for (const selector of ['.tactile-btn', '.chip', '.tool-btn', '.sheet-close', '.notification-bell', '.partner-switch', '.partner-chip']) {
+    expect(declarations(`${selector}:disabled`, 'box-shadow'), selector).toContain('none');
+    expect(declarations(`${selector}:disabled`, 'color'), selector).toContain('var(--muted)');
+    expect(declarations(`${selector}:disabled`, 'background'), selector).toContain('var(--bg)');
+    expect(declarations(`${selector}:active:not(:disabled)`, 'box-shadow'), selector).toContain('none');
+    expect(declarations(`${selector}:active:not(:disabled)`, 'transform'), selector).toContain('translateY(var(--world-press-offset))');
+  }
 });
 it('registers plump rounded icons for tabs and common controls', () => {
   for (const name of ['tab-now', 'tab-calendar', 'tab-scrapbook', 'tab-couple', 'tab-theme', 'close', 'plus', 'check', 'bell'] as const) {

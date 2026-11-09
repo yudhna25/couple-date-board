@@ -18,10 +18,10 @@
 }
 /* Dots occupy only the outermost top edge, never the text area. */
 :root[data-art-style='lollipop'] .tactile-card {
-  background-image: repeating-radial-gradient(circle at 4px 4px, color-mix(in srgb, var(--hot) 35%, transparent) 0 2px, transparent 2px 12px);
-  background-size: 100% 8px;
+  background-image: radial-gradient(circle at 4px 4px, color-mix(in srgb, var(--hot) 35%, transparent) 0 2px, transparent 2px);
+  background-size: 12px 8px;
   background-position: top center;
-  background-repeat: no-repeat;
+  background-repeat: repeat-x;
 }
 :root[data-art-style='lollipop'] .tactile-btn,
 :root[data-art-style='lollipop'] .chip,
@@ -34,6 +34,28 @@
   outline: 2px solid color-mix(in srgb, var(--hot) 35%, transparent);
   outline-offset: 3px;
   box-shadow: var(--world-press-shadow);
+}
+:root[data-art-style='lollipop'] .tactile-btn:disabled,
+:root[data-art-style='lollipop'] .chip:disabled,
+:root[data-art-style='lollipop'] .tool-btn:disabled,
+:root[data-art-style='lollipop'] .sheet-close:disabled,
+:root[data-art-style='lollipop'] .notification-bell:disabled,
+:root[data-art-style='lollipop'] .partner-switch:disabled,
+:root[data-art-style='lollipop'] .partner-chip:disabled {
+  box-shadow: none;
+  background: var(--bg);
+  color: var(--muted);
+  outline: none;
+}
+:root[data-art-style='lollipop'] .tactile-btn:active:not(:disabled),
+:root[data-art-style='lollipop'] .chip:active:not(:disabled),
+:root[data-art-style='lollipop'] .tool-btn:active:not(:disabled),
+:root[data-art-style='lollipop'] .sheet-close:active:not(:disabled),
+:root[data-art-style='lollipop'] .notification-bell:active:not(:disabled),
+:root[data-art-style='lollipop'] .partner-switch:active:not(:disabled),
+:root[data-art-style='lollipop'] .partner-chip:active:not(:disabled) {
+  transform: translateY(var(--world-press-offset));
+  box-shadow: none;
 }
 :root[data-art-style='lollipop'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
 :root[data-art-style='lollipop'] select,
@@ -87,7 +109,7 @@
   :root[data-art-style='lollipop'] .notification-bell:active:not(:disabled),
   :root[data-art-style='lollipop'] .partner-switch:active:not(:disabled),
   :root[data-art-style='lollipop'] .partner-chip:active:not(:disabled) { animation: lollipop-jelly 420ms var(--motion-ease-pop) 1; }
-  @keyframes lollipop-jelly { from { transform: scale(1.06, .92); } }
+  @keyframes lollipop-jelly { from { transform: translateY(var(--world-press-offset)) scale(1.06, .92); } }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='lollipop'] .tactile-btn:active:not(:disabled),

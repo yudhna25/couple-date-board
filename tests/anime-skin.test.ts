@@ -49,7 +49,7 @@ it('covers component groups with ink panels while preserving field states', () =
   expect(css).toMatch(/:focus-visible\s*\{[^}]*box-shadow:[^}]*var\(--focus/s);
   expect(css).toMatch(/\[aria-invalid='true'\]\s*\{[^}]*box-shadow:[^}]*var\(--danger/s);
   expect(css).toContain('clip-path: polygon(');
-  expect(css).toContain(':focus-within');
+  expect(css).toContain('.tactile-card::after');
   expect(animeWorld.tokens?.['--world-border-width']).toBe('3px');
   expect(animeWorld.tokens?.['--motion-ease-pop']).toBe('cubic-bezier(.7,0,.2,1)');
 });
@@ -68,7 +68,7 @@ it('preserves positioning of shared buttons and cards and anchors the create bur
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const [, selectors, declarations] = match;
     if (/(?:^|;)\s*position\s*:/.test(declarations)) {
-      expect(selectors).not.toMatch(/\.tactile-(?:btn|card)\s*(?:,|$)/);
+      expect(selectors).not.toMatch(/(?:^|\s)\.tactile-(?:btn|card)\s*(?:,|$)/);
     }
   }
   expect(css).toMatch(/\.tactile-btn:not\(\.create-btn\)\s*\{[^}]*position:\s*relative/);
@@ -77,8 +77,14 @@ it('preserves positioning of shared buttons and cards and anchors the create bur
 
 it('keeps the ink shadow outside the clipped card in all focus states', () => {
   const card = css.match(/\.tactile-card\s*\{([^}]*)\}/)?.[1] ?? '';
-  expect(card).toMatch(/filter:\s*drop-shadow\(3px 3px 0 var\(--border\)\)/);
+  expect(card).not.toMatch(/clip-path:|filter:/);
   expect(card).toMatch(/box-shadow:\s*none/);
+  expect(css).not.toMatch(/\.tactile-card:focus-within\s*\{[^}]*clip-path/);
+  const shadow = css.match(/\.tactile-card::before\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(shadow).toContain('background: var(--border)');
+  expect(shadow).toContain('transform: translate(3px, 3px)');
+  expect(css).toMatch(/\.tactile-card::after\s*\{[^}]*background-image:/);
+  expect(css).toMatch(/\.tactile-card::after\s*\{[^}]*position:\s*absolute[^}]*clip-path:\s*polygon/);
 });
 
 it('reserves a separate strip for the sheet speech bubble', () => {

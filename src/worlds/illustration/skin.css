@@ -6,10 +6,11 @@
   z-index: 0;
 }
 
-:root[data-art-style='illustration'] .illustration-sign-flourishes {
+:root[data-art-style='illustration'] .illustration-sign-flourish {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 14px;
+  height: 14px;
   overflow: hidden;
   fill: none;
   stroke: currentColor;
@@ -17,3 +18,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The eyelets end at 26px; these stay below them and inside the 22px side gutters. */
+:root[data-art-style='illustration'] .illustration-sign-flourish.tl { top: 24px; left: 0; }
+:root[data-art-style='illustration'] .illustration-sign-flourish.tr { top: 24px; right: 0; transform: scaleX(-1); }
+:root[data-art-style='illustration'] .illustration-sign-flourish.bl { bottom: 0; left: 0; transform: scaleY(-1); }
+:root[data-art-style='illustration'] .illustration-sign-flourish.br { bottom: 0; right: 0; transform: scale(-1); }

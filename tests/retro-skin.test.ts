@@ -27,6 +27,9 @@ it('keeps the sunset band out of grid and flex card layout', () => {
   const band = declarations('.tactile-card', 'background-image').join(' ');
   for (const color of ['--hot', '--sun', '--water']) expect(band).toContain(`var(${color})`);
   expect(declarations('.tactile-card', 'background-size')).toContain('100% 6px');
+  expect(declarations('.tactile-card', 'background-position')).toContain('top center');
+  expect(declarations('.tactile-card', 'background-repeat')).toContain('no-repeat');
+  expect(declarations('.tactile-card', 'clip-path')).toEqual([]);
   for (const pseudo of ['.tactile-card::before', '.tactile-card::after']) {
     expect(declarations(pseudo, 'content')).toEqual([]);
   }
