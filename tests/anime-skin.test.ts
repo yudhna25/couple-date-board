@@ -1,4 +1,4 @@
-﻿import { readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
@@ -61,4 +61,27 @@ it('limits screentone to decor and runs the press burst only with motion enabled
   expect(css).toMatch(/animation:[^;]*160ms[^;]*\b1\b/);
   expect(css).toContain('pointer-events: none');
   expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+});
+
+
+it('preserves positioning of shared buttons and cards and anchors the create burst', () => {
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const [, selectors, declarations] = match;
+    if (/(?:^|;)\s*position\s*:/.test(declarations)) {
+      expect(selectors).not.toMatch(/\.tactile-(?:btn|card)\s*(?:,|$)/);
+    }
+  }
+  expect(css).toMatch(/\.tactile-btn:not\(\.create-btn\)\s*\{[^}]*position:\s*relative/);
+  expect(css).toMatch(/\.tactile-btn:active:not\(:disabled\)::after/);
+});
+
+it('keeps the ink shadow outside the clipped card in all focus states', () => {
+  const card = css.match(/\.tactile-card\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(card).toMatch(/filter:\s*drop-shadow\(3px 3px 0 var\(--border\)\)/);
+  expect(card).toMatch(/box-shadow:\s*none/);
+});
+
+it('reserves a separate strip for the sheet speech bubble', () => {
+  expect(css).toMatch(/\.sheet-head\s*\{[^}]*padding-bottom:\s*16px/);
+  expect(css).toMatch(/\.world-frame-sheet-head\s*\{[^}]*--sheet-frame-left:\s*0[^}]*--sheet-frame-right:\s*auto[^}]*--sheet-frame-bottom:\s*3px/);
 });
