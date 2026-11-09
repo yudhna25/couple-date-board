@@ -162,7 +162,7 @@ export function RandomEventBanner({
             style={{
               display: 'inline-block',
               padding: '3px 10px',
-              borderRadius: 999,
+              borderRadius: 'var(--world-radius-99px)',
               background: 'var(--ink)',
               color: 'var(--bg)',
               fontSize: '0.75rem',
@@ -195,11 +195,11 @@ export function RandomEventBanner({
       </div>
 
       {activeCard && (
-        <div
+        <div className="event-card"
           style={{
             marginTop: 14,
             padding: 16,
-            borderRadius: 18,
+            borderRadius: 'var(--world-radius-18px)',
             background: 'var(--bg)',
             border: '2.5px solid var(--border)',
           }}
@@ -240,7 +240,7 @@ export function RandomEventBanner({
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  borderRadius: 12,
+                  borderRadius: 'var(--world-radius-12px)',
                   border: '1.5px solid var(--border)',
                   marginTop: 8,
                 }}
@@ -257,7 +257,7 @@ export function RandomEventBanner({
               style={{
                 width: '100%',
                 padding: '10px 12px',
-                borderRadius: 12,
+                borderRadius: 'var(--world-radius-12px)',
                 border: '2px solid var(--border)',
                 marginBottom: 10,
                 fontFamily: 'inherit',

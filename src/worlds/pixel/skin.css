@@ -1,63 +1,73 @@
-/* Pixel edges are drawn only on borders, never beneath copy. */
+/* Scale rem-based copy once, retaining each component's relative size. */
+:root[data-art-style='pixel'] { font-size: calc(100% * var(--font-body-scale)); }
+:root[data-art-style='pixel'] body { font-size: 1rem; }
+
+/* Four offset edges leave the outer corners cut into square steps. Existing
+   borders remain visible, including invalid, selected and focus states. */
 :root[data-art-style='pixel'] .tactile-card,
 :root[data-art-style='pixel'] .sign,
 :root[data-art-style='pixel'] .mini-sign,
+:root[data-art-style='pixel'] .sheet,
 :root[data-art-style='pixel'] .sheet-modal,
-:root[data-art-style='pixel'] .tactile-btn,
-:root[data-art-style='pixel'] .chip,
-:root[data-art-style='pixel'] .tool-btn,
-:root[data-art-style='pixel'] input,
-:root[data-art-style='pixel'] select,
-:root[data-art-style='pixel'] textarea,
+:root[data-art-style='pixel'] .notification-sheet,
 :root[data-art-style='pixel'] .notification-toast,
 :root[data-art-style='pixel'] .undo-bar,
-:root[data-art-style='pixel'] .partner-chip,
-:root[data-art-style='pixel'] .leaf-face {
-  border-style: solid;
-  border-width: 4px;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6' shape-rendering='crispEdges'%3E%3Cpath fill='%2346613c' d='M2 0h2v1h1v1h1v2H5v1H4v1H2V5H1V4H0V2h1V1h1z M2 2v2h2V2z' fill-rule='evenodd'/%3E%3C/svg%3E") 2 / 4px / 0 stretch;
+:root[data-art-style='pixel'] .tabbar-track,
+:root[data-art-style='pixel'] .event-card,
+:root[data-art-style='pixel'] .st,
+:root[data-art-style='pixel'] .leaf-face,
+:root[data-art-style='pixel'] .pin-gate {
   border-radius: 0;
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border);
 }
 :root[data-art-style='pixel'] .tactile-card,
 :root[data-art-style='pixel'] .sign,
 :root[data-art-style='pixel'] .mini-sign { background-image: none; }
 :root[data-art-style='pixel'] .tactile-btn,
 :root[data-art-style='pixel'] .chip,
-:root[data-art-style='pixel'] .tool-btn { box-shadow: var(--world-press-shadow); }
-:root[data-art-style='pixel'] .tactile-btn:hover:not(:disabled),
-:root[data-art-style='pixel'] .chip:hover:not(:disabled),
-:root[data-art-style='pixel'] .tool-btn:hover:not(:disabled) { box-shadow: var(--world-press-shadow); }
+:root[data-art-style='pixel'] .tool-btn,
+:root[data-art-style='pixel'] .partner-chip,
+:root[data-art-style='pixel'] .notification-bell,
+:root[data-art-style='pixel'] .partner-switch {
+  border-radius: 0;
+  box-shadow: var(--world-press-shadow);
+}
 :root[data-art-style='pixel'] .tactile-btn:active:not(:disabled),
 :root[data-art-style='pixel'] .chip:active:not(:disabled),
-:root[data-art-style='pixel'] .tool-btn:active:not(:disabled) { transform: translate(var(--world-press-offset), var(--world-press-offset)); box-shadow: none; }
-:root[data-art-style='pixel'] .tabbar-track,
-:root[data-art-style='pixel'] .tabbar-pill,
-:root[data-art-style='pixel'] .tabbar-btn,
+:root[data-art-style='pixel'] .tool-btn:active:not(:disabled),
+:root[data-art-style='pixel'] .partner-chip:active:not(:disabled),
+:root[data-art-style='pixel'] .notification-bell:active:not(:disabled),
+:root[data-art-style='pixel'] .partner-switch:active:not(:disabled) {
+  transform: translate(var(--world-press-offset), var(--world-press-offset));
+  box-shadow: none;
+}
+:root[data-art-style='pixel'] input:not([type='radio']):not([type='checkbox']):not([type='file']),
+:root[data-art-style='pixel'] select,
+:root[data-art-style='pixel'] textarea {
+  border-radius: 0;
+  max-width: 100%;
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border);
+}
+:root[data-art-style='pixel'] .tabbar-pill {
+  border-radius: 0;
+  box-shadow: inset 0 -3px var(--border);
+}
+:root[data-art-style='pixel'] .tabbar-btn { border-radius: 0; }
 :root[data-art-style='pixel'] .st-node,
-:root[data-art-style='pixel'] .pin,
+:root[data-art-style='pixel'] .pin {
+  border-radius: 0;
+  box-shadow: 2px 0 var(--border), -2px 0 var(--border), 0 2px var(--border), 0 -2px var(--border);
+}
+:root[data-art-style='pixel'] .pin-input { letter-spacing: .35em; }
 :root[data-art-style='pixel'] .notification-toast-icon,
-:root[data-art-style='pixel'] .partner-chip,
 :root[data-art-style='pixel'] .book,
-:root[data-art-style='pixel'] .book-left-base,
-:root[data-art-style='pixel'] .leaf-face { border-radius: 0; }
+:root[data-art-style='pixel'] .book-left-base { border-radius: 0; }
+:root[data-art-style='pixel'] .book-left-base { box-shadow: 4px 4px 0 var(--border); }
 :root[data-art-style='pixel'] .couple-art,
 :root[data-art-style='pixel'] .ui-icon { image-rendering: pixelated; }
-:root[data-art-style='pixel'] p:not(.display-title),
-:root[data-art-style='pixel'] .field-label,
-:root[data-art-style='pixel'] .field-error,
-:root[data-art-style='pixel'] .notification-message,
-:root[data-art-style='pixel'] .notification-time,
-:root[data-art-style='pixel'] .undo-who,
-:root[data-art-style='pixel'] .undo-title,
-:root[data-art-style='pixel'] .deck-note { font-size: calc(.9rem * var(--font-body-scale)); line-height: 1.5; overflow-wrap: anywhere; }
-:root[data-art-style='pixel'] input,
-:root[data-art-style='pixel'] select,
-:root[data-art-style='pixel'] textarea { font-size: calc(1rem * var(--font-body-scale)); max-width: 100%; }
-:root[data-art-style='pixel'] .tl [style*='border-radius'],
-:root[data-art-style='pixel'] .tactile-card [style*='border-radius'] { border-radius: 0 !important; }
-:root[data-art-style='pixel'] .tl .st p { font-size: calc(.9rem * var(--font-body-scale)) !important; }
 :root[data-art-style='pixel'] .world-frame { display: inline-block; width: 12px; height: 12px; }
 :root[data-art-style='pixel'] .pixel-frame-accent { display: block; width: 4px; height: 4px; background: var(--border); box-shadow: 4px 0 var(--border), 0 4px var(--border); }
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='pixel'] *, :root[data-art-style='pixel'] *::before, :root[data-art-style='pixel'] *::after { animation: none !important; transition: none !important; }
+  :root[data-art-style='pixel'] .tactile-btn:active:not(:disabled), :root[data-art-style='pixel'] .chip:active:not(:disabled), :root[data-art-style='pixel'] .tool-btn:active:not(:disabled), :root[data-art-style='pixel'] .partner-chip:active:not(:disabled), :root[data-art-style='pixel'] .notification-bell:active:not(:disabled), :root[data-art-style='pixel'] .partner-switch:active:not(:disabled) { transform: none; }
 }

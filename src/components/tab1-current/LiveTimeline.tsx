@@ -107,7 +107,7 @@ export function LiveTimeline({
                   alignItems: 'center',
                   gap: 4,
                   padding: '3px 10px',
-                  borderRadius: 999,
+                  borderRadius: 'var(--world-radius-99px)',
                   fontSize: '0.78rem',
                   fontWeight: 800,
                   background: vibeMeta.color,
@@ -152,7 +152,7 @@ export function LiveTimeline({
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     padding: '3px 10px',
-                    borderRadius: 999,
+                    borderRadius: 'var(--world-radius-99px)',
                     background: 'var(--bg)',
                     border: '1.5px solid var(--border)',
                   }}
@@ -187,7 +187,7 @@ export function LiveTimeline({
                     style={{
                       marginTop: 10,
                       padding: 12,
-                      borderRadius: 16,
+                      borderRadius: 'var(--world-radius-16px)',
                       background: 'var(--bg)',
                       border: '2px solid var(--border)',
                       display: 'flex',
