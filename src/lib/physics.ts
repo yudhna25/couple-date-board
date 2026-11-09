@@ -23,7 +23,8 @@ export function rubber(delta: number, radius: number = 120): number {
 
 export function stepSignPhysics(
   state: SpringSignState,
-  dtSec: number
+  dtSec: number,
+  target?: SpringSignState
 ): SpringSignState {
   if (state.dragging) {
     return state;
@@ -58,15 +59,10 @@ export function stepSignPhysics(
     vr = 0;
   }
 
-  return {
-    x,
-    y,
-    vx,
-    vy,
-    r,
-    vr,
-    dragging: false,
-  };
+  if (!target) return { x, y, vx, vy, r, vr, dragging: false };
+  target.x = x; target.y = y; target.vx = vx; target.vy = vy;
+  target.r = r; target.vr = vr; target.dragging = false;
+  return target;
 }
 
 export function applyWindPush(
@@ -111,25 +107,27 @@ export function evaluateLoopState(opts: {
   deltaMs: number;
   /** The page is being scrolled: idle decoration waits so scrolling gets the whole frame. */
   scrolling?: boolean;
-}): { shouldKeepRaf: boolean; shouldDrawFrame: boolean } {
+}, target = { shouldKeepRaf: false, shouldDrawFrame: false }): { shouldKeepRaf: boolean; shouldDrawFrame: boolean } {
+  target.shouldKeepRaf = false;
+  target.shouldDrawFrame = false;
   if (!opts.isHeroVisible || opts.isDocumentHidden) {
-    return { shouldKeepRaf: false, shouldDrawFrame: false };
+    return target;
   }
 
   if (opts.reducedMotion && !opts.busy) {
-    return { shouldKeepRaf: false, shouldDrawFrame: false };
+    return target;
   }
-
+  target.shouldKeepRaf = true;
   if (!opts.busy && opts.scrolling) {
-    return { shouldKeepRaf: true, shouldDrawFrame: false };
+    return target;
   }
 
   // Phones: the idle ribbon wave and drifting characters run at ~20 fps; touches still get full rate.
   if (opts.lite && !opts.busy && opts.deltaMs < LITE_IDLE_FRAME_MS) {
-    return { shouldKeepRaf: true, shouldDrawFrame: false };
+    return target;
   }
-
-  return { shouldKeepRaf: true, shouldDrawFrame: true };
+  target.shouldDrawFrame = true;
+  return target;
 }
 
 export function computeSlidePillTransform(

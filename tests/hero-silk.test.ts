@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as React from 'react';
+import type { SilkRibbonProps, SilkRibbonHandle } from '@/components/silk/SilkRibbon';
+import type { DatePlan } from '@/types/domain';
+
+// Exercise the hero's own effects/RAF in node; only hook scheduling and DOM/GPU
+// boundaries are substituted (there is no browser renderer in this repository).
+const hooks = vi.hoisted(() => ({ cursor: 0, slots: [] as unknown[], effects: [] as (() => void)[] }));
+vi.mock('react', async (original) => {
+  const actual = await original<typeof import('react')>();
+  return { ...actual,
+    useId: () => 'hero-test',
+    useRef: (initial: unknown) => {
+      const i = hooks.cursor++;
+      return hooks.slots[i] ?? (hooks.slots[i] = { current: initial });
+    },
+    useState: (initial: unknown) => { hooks.cursor++; return [initial, vi.fn()]; },
+    useEffect: (effect: () => void | (() => void), deps: unknown[]) => {
+      const i = hooks.cursor++;
+      const prior = hooks.slots[i] as { deps: unknown[]; cleanup?: () => void } | undefined;
+      if (!prior || deps.some((d, k) => !Object.is(d, prior.deps[k]))) {
+        hooks.effects.push(() => { prior?.cleanup?.(); hooks.slots[i] = { deps, cleanup: effect() }; });
+      }
+    },
+  };
+});
+import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
+import { SilkRibbon } from '@/components/silk/SilkRibbon';
+
+type Element = React.ReactElement<Record<string, any>>;
+const dates: DatePlan[] = ['a', 'b'].map((id) => ({ id, creatorId: 'partner_a', title: id,
+  visibility: 'public', revealAt: null, vibe: null, status: 'scheduled', createdAt: '', stages: [] }));
+let frames: Map<number, FrameRequestCallback>, serial: number, now: number, reduced: boolean;
+let win: EventTarget, doc: EventTarget & { hidden: boolean };
+let intersect: IntersectionObserverCallback;
+let resize: ResizeObserverCallback;
+let motion: EventTarget & { matches: boolean; addListener: () => void; removeListener: () => void };
+let nodes: Map<string, ReturnType<typeof node>>;
+let silkProps: (SilkRibbonProps & { ref: React.RefObject<SilkRibbonHandle> }) | undefined;
+const setPath = vi.fn();
+function rect(x: number, y: number, width: number, height: number): DOMRect {
+  return { x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON() {} };
+}
+function node(key: string) {
+  const attrs: Record<string, string> = {};
+  return { style: {}, dataset: {} as Record<string, string>, clientWidth: key === 'hero-stage' ? 343 : 375,
+    clientHeight: 520, offsetWidth: 300, offsetHeight: 240, offsetTop: 52,
+    getBoundingClientRect: () => key.startsWith('signwrap') ? rect(25, 150, 300, 240) : rect(-16, 100, 375, 520),
+    setAttribute: (name: string, value: string) => { attrs[name] = value; }, attrs,
+  };
+}
+function render(selectedDateId = 'a') {
+  hooks.cursor = 0; silkProps = undefined;
+  const tree = HangingSignsHero({ heroDates: dates, selectedDateId, onSelectDateId: vi.fn(), viewerId: 'partner_a',
+    ribbonText: 'Thương nhau mỗi ngày', nowMs: 0 });
+  const found: Element[] = [];
+  let sign = 0, path = 0;
+  function visit(value: React.ReactNode) {
+    if (!React.isValidElement(value)) { if (Array.isArray(value)) value.forEach(visit); return; }
+    const el = value as Element; found.push(el);
+    if (el.type === SilkRibbon) {
+      silkProps = el.props as typeof silkProps;
+      silkProps!.ref.current = { setPath, setProgress: vi.fn() };
+    } else if (el.props.ref) {
+      let key = el.props.className || el.type;
+      if (key === 'signwrap') key += sign++;
+      if (key === 'path') key += path++;
+      if (!nodes.has(key)) nodes.set(key, node(key));
+      const target = nodes.get(key);
+      if (typeof el.props.ref === 'function') el.props.ref(target);
+      else el.props.ref.current = target;
+    }
+    React.Children.forEach(el.props.children, visit);
+  }
+  visit(tree);
+  hooks.effects.splice(0).forEach((effect) => effect());
+  return found;
+}
+function tick(time: number) {
+  now = time;
+  const pending = [...frames.values()]; frames.clear(); pending.forEach((fn) => fn(time));
+}
+beforeEach(() => {
+  hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
+  nodes = new Map(); frames = new Map(); serial = 0; now = 0; reduced = false; setPath.mockReset();
+  win = Object.assign(new EventTarget(), { innerWidth: 375, devicePixelRatio: 3,
+    matchMedia: (query: string) => {
+      if (query.includes('reduce')) { motion.matches = reduced; return motion; }
+      return { matches: true };
+    } });
+  motion = Object.assign(new EventTarget(), { matches: false, addListener() {}, removeListener() {} });
+  doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('window', win); vi.stubGlobal('document', doc);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++serial, fn); return serial; });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe() {} disconnect() {} });
+  vi.stubGlobal('IntersectionObserver', class { constructor(fn: IntersectionObserverCallback) { intersect = fn; } observe() {} disconnect() {} });
+});
+afterEach(() => {
+  for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();
+  vi.restoreAllMocks(); vi.unstubAllGlobals();
+});
+
+it('retains a rendered SVG until silk is ready and restores it on fallback', () => {
+  const tree = render();
+  expect(tree.some((el) => el.type === 'svg' && el.props.className === 'ribbon-fallback')).toBe(true);
+  expect(silkProps).toBeDefined();
+  expect(silkProps!.ribbonText).toBe('Thương nhau mỗi ngày');
+  expect(silkProps!.pauseWhileScrolling).toBe(true);
+  const layer = nodes.get('ribbon')!;
+  expect(layer.dataset.silkReady).not.toBe('true');
+  silkProps!.onReady!();
+  expect(layer.dataset.silkReady).toBe('true');
+  silkProps!.onFallback!();
+  expect(layer.dataset.silkReady).toBe('false');
+  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/^M/);
+});
+
+it('feeds physics into the same reusable CSS-pixel path and respects pause/resume', () => {
+  render();
+  expect(setPath).toHaveBeenCalledOnce();
+  const path = setPath.mock.calls[0][0];
+  const tuples = [...path];
+  expect(path[0][0]).toBe(-22.5); expect(path[0][1]).toBeCloseTo(368.6); expect(path[0][2]).toBe(0);
+  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(276.2); expect(path[4][2]).toBe(0);
+  tick(16); tick(32);
+  expect(setPath.mock.calls.at(-1)![0]).toBe(path);
+  path.forEach((p: unknown, i: number) => expect(p).toBe(tuples[i]));
+  const calls = setPath.mock.calls.length;
+  doc.hidden = true; tick(48);
+  expect(frames.size).toBe(0); expect(setPath).toHaveBeenCalledTimes(calls);
+  doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); tick(64);
+  expect(setPath.mock.calls.length).toBeGreaterThan(calls);
+  intersect([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver); tick(80);
+  const offscreenCalls = setPath.mock.calls.length;
+  tick(96); expect(setPath).toHaveBeenCalledTimes(offscreenCalls);
+  intersect([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+  // Let the selection spring settle, then idle drawing pauses during scroll.
+  for (let t = 112; t <= 5000; t += 16) tick(t);
+  win.dispatchEvent(new Event('scroll'));
+  const beforeScroll = setPath.mock.calls.length;
+  tick(now + 64); expect(setPath).toHaveBeenCalledTimes(beforeScroll);
+  tick(now + 180); expect(setPath.mock.calls.length).toBeGreaterThan(beforeScroll);
+});
+
+it('publishes ready layout, reads the selected sign and current viewport path, and clears on unmount', async () => {
+  const { getHeroHandoff, subscribeHeroHandoff } = await import('@/lib/hero-handoff');
+  expect(getHeroHandoff()).toEqual({ signRect: null, ribbonPath: null, ribbonViewport: null });
+  const ready = vi.fn(); const unsubscribe = subscribeHeroHandoff(ready);
+  render(); expect(ready).toHaveBeenCalledOnce();
+  let handoff = getHeroHandoff();
+  expect(handoff.signRect).toMatchObject({ x: 25, y: 150, width: 300, height: 240 });
+  expect(handoff.ribbonViewport).toMatchObject({ x: -16, y: 100, width: 375, height: 520 });
+  expect(handoff.ribbonPath![0][0]).toBe(-38.5);
+  expect(handoff.ribbonPath![0][1]).toBeCloseTo(468.6);
+  nodes.get('signwrap1')!.getBoundingClientRect = () => rect(40, 180, 250, 200);
+  render('b'); handoff = getHeroHandoff();
+  expect(handoff.signRect).toMatchObject({ x: 40, y: 180 });
+  nodes.get('ribbon')!.getBoundingClientRect = () => rect(-16, -100, 375, 520);
+  expect(getHeroHandoff().ribbonPath![0][1]).toBeCloseTo(268.6);
+  const late = vi.fn(); const stopLate = subscribeHeroHandoff(late); expect(late).toHaveBeenCalledOnce();
+  unsubscribe(); stopLate();
+  for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();
+  expect(getHeroHandoff()).toEqual({ signRect: null, ribbonPath: null, ribbonViewport: null });
+});
+
+it('keeps the SVG static and stops idle RAF under reduced motion', () => {
+  reduced = true; render(); tick(16);
+  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/^M/);
+  expect(nodes.get('ribbon')!.dataset.silkReady).not.toBe('true');
+  expect(frames.size).toBe(0);
+});
+
+it('waits for a nonzero first layout before notifying the intro', async () => {
+  const { getHeroHandoff, subscribeHeroHandoff } = await import('@/lib/hero-handoff');
+  nodes.set('hero-stage', { ...node('hero-stage'), clientWidth: 0 });
+  nodes.set('ribbon', { ...node('ribbon'), clientWidth: 0 });
+  const ready = vi.fn(); const stop = subscribeHeroHandoff(ready);
+  render();
+  expect(ready).not.toHaveBeenCalled();
+  expect(getHeroHandoff().ribbonPath).toBeNull();
+  nodes.get('hero-stage')!.clientWidth = 343; nodes.get('ribbon')!.clientWidth = 375;
+  resize([], {} as ResizeObserver);
+  expect(ready).toHaveBeenCalledOnce();
+  expect(getHeroHandoff().ribbonPath).toHaveLength(5);
+  stop();
+});
+
+it('switches an already painted ribbon to a static SVG when reduced motion changes', () => {
+  render(); silkProps!.onReady!(); tick(16);
+  motion.matches = true; motion.dispatchEvent(new Event('change'));
+  expect(nodes.get('ribbon')!.dataset.silkReady).toBe('false');
+  const path = nodes.get('ribbon-body')!.attrs.d;
+  for (let t = 32; t < 2000; t += 16) tick(t);
+  expect(nodes.get('ribbon-body')!.attrs.d).toBe(path);
+  expect(frames.size).toBe(0);
+});

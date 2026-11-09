@@ -18,6 +18,7 @@ export interface SilkRendererOptions {
   paused?: boolean;
   /** Hero callers can suspend drawing until scrolling settles. Default false. */
   pauseWhileScrolling?: boolean;
+  onReady?: () => void;
   onFallback: () => void;
 }
 
@@ -46,7 +47,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     let raf = 0, last: number | null = null, activeMs = 0, samples = 0, measured = false, offset = 0;
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let scrolling = false, revision = 0, refreshRaf = 0;
-    let dirty = true, sinceDraw = 0;
+    let dirty = true, sinceDraw = 0, ready = false;
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -10000, 10000);
     camera.position.z = 1000;
@@ -103,6 +104,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       sinceDraw += delta;
       if (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS) {
         try { renderer.render(scene, camera); } catch { fallback(); return; }
+        if (hasPath && !ready) { ready = true; options.onReady?.(); }
         hasDrawn = hasPath; needsClear = false;
         dirty = false; sinceDraw = 0;
       }

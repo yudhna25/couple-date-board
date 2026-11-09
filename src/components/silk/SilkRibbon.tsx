@@ -20,6 +20,8 @@ export interface SilkRibbonProps {
   paused?: boolean;
   /** Suspend drawing during scrolling, then resume with the latest path. */
   pauseWhileScrolling?: boolean;
+  /** First successful paint, including the printed texture. */
+  onReady?: () => void;
   onFallback?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -29,15 +31,16 @@ export interface SilkRibbonProps {
  * and restore it on onFallback. This component owns no hero/intro choreography. */
 export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function SilkRibbon({
   points, ribbonText, width = 48, twist = Math.PI, segments = 160, artStyle, lite, paused = false, pauseWhileScrolling = false,
-  onFallback, className, style,
+  onReady, onFallback, className, style,
 }, ref) {
   const supported = useSilkSupport();
   const [failed, setFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const controller = useRef<ReturnType<typeof import('./silk-renderer').createSilkRenderer> | null>(null);
-  const latest = useRef({ points, paused, onFallback });
+  const latest = useRef({ points, paused, onReady, onFallback });
   latest.current.paused = paused;
   latest.current.onFallback = onFallback;
+  latest.current.onReady = onReady;
   // Snapshot the prop values separately: physics callers may mutate the array
   // passed to setPath, including the original seed, between React renders.
   const propPath = useRef<RibbonPoint[] | null>(null);
@@ -52,6 +55,9 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     if ((supported === false || failed) && !notified.current) {
       notified.current = true; latest.current.onFallback?.();
     }
+    // A later supported renderer is a fresh attempt. Its failures must restore
+    // the caller's SVG even if reduced motion already caused an earlier fallback.
+    if (supported === true && !failed) notified.current = false;
   }, [supported, failed]);
   useEffect(() => {
     if (!supported || failed || !canvas.current) return;
@@ -60,7 +66,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     // No three.js import in the SSR graph or unsupported states.
     void import('./silk-renderer').then(({ createSilkRenderer }) => {
       if (cancelled) return;
-      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling, onFallback: () => setFailed(true) };
+      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling, onReady: () => latest.current.onReady?.(), onFallback: () => setFailed(true) };
       controller.current = createSilkRenderer(target, options);
       controller.current.setProgress(progressRef.current);
     }).catch(() => { if (!cancelled) setFailed(true); });

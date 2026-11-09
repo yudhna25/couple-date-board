@@ -10,6 +10,9 @@ import {
   stepSignPhysics,
 } from '@/lib/physics';
 import { catmullRomToSvgPath, ribbonPoints } from '@/lib/ribbon-math';
+import { registerHeroHandoff } from '@/lib/hero-handoff';
+import type { RibbonPoint } from '@/lib/silk-ribbon';
+import { SilkRibbon, type SilkRibbonHandle } from '@/components/silk/SilkRibbon';
 import {
   formatCountdownParts,
   formatVnDateTime,
@@ -63,6 +66,10 @@ export function HangingSignsHero({
     Array.from({ length: MAX_SIGNS }, () => [null, null])
   );
   const ribbonOutlineRef = useRef<SVGPathElement | null>(null);
+  const ribbonLayerRef = useRef<HTMLDivElement | null>(null);
+  const silkRef = useRef<SilkRibbonHandle | null>(null);
+  const ribbonPathRef = useRef<RibbonPoint[]>(Array.from({ length: 5 }, () => [0, 0, 0]));
+  const restoreRibbonRef = useRef<() => void>(() => {});
   const ribbonBodyRef = useRef<SVGPathElement | null>(null);
   const ribbonTextRef = useRef<SVGTextPathElement | null>(null);
   const artRefs = useRef<Array<HTMLImageElement | null>>([null, null]);
@@ -126,12 +133,13 @@ export function HangingSignsHero({
       coarsePointer: window.matchMedia('(pointer: coarse)').matches,
       devicePixelRatio: window.devicePixelRatio || 1,
     });
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = motionQuery.matches;
     reducedMotionRef.current = reducedMotion;
 
     let heroW = heroEl.clientWidth;
     let heroH = heroEl.clientHeight;
-    // The ribbon SVG is full-bleed (100vw), so it is measured on its own.
+    // SVG and canvas share one full-bleed CSS-pixel coordinate space.
     let ribbonW = heroW;
     let ribbonUnit = 0;
     let isVisible = true;
@@ -139,7 +147,7 @@ export function HangingSignsHero({
     const measure = () => {
       heroW = heroEl.clientWidth;
       heroH = heroEl.clientHeight;
-      ribbonW = (ribbonOutlineRef.current?.ownerSVGElement?.clientWidth as number) || heroW;
+      ribbonW = ribbonLayerRef.current?.clientWidth || heroW;
       signRefs.current.forEach((el, i) => {
         if (!el) return;
         boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
@@ -160,7 +168,7 @@ export function HangingSignsHero({
         2
       )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
 
-      const [left, right] = stringRefs.current[i] || [];
+      const left = stringRefs.current[i]?.[0], right = stringRefs.current[i]?.[1];
       const box = boxes.current[i];
       if (!left || !right || !box.w) return;
       const cx = box.w / 2;
@@ -168,45 +176,62 @@ export function HangingSignsHero({
       const rad = (s.r * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-      const eye = (ex: number) => {
-        const dx = ex - cx;
-        const dy = box.top + EYE_Y - cy;
-        return [cx + dx * cos - dy * sin + s.x, cy + dx * sin + dy * cos + s.y];
-      };
-      const draw = (path: SVGPathElement, ex: number) => {
-        const [x2, y2] = eye(ex);
+      for (let side = 0; side < 2; side++) {
+        const path = side === 0 ? left : right;
+        const ex = side === 0 ? EYE_INSET_X : box.w - EYE_INSET_X;
+        const dx = ex - cx, dy = box.top + EYE_Y - cy;
+        const x2 = cx + dx * cos - dy * sin + s.x;
+        const y2 = cy + dx * sin + dy * cos + s.y;
         // A slack string: the control point hangs below the midpoint when the sign is lifted.
         const sag = Math.max(0, box.top - (y2 - 0)) * 0.35;
         path.setAttribute('d', `M${ex},0 Q${((ex + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
-      };
-      draw(left, EYE_INSET_X);
-      draw(right, box.w - EYE_INSET_X);
+      }
     };
 
+    let ribbonTime = 0;
+    const wave = (k: number) => (reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
+    const ribbonOptions = { lead: springs.current[0], wave };
+    const readHandoff = () => ({
+      sign: signRefs.current[selectedIndexRef.current],
+      ribbon: ribbonLayerRef.current!,
+      points: ribbonPathRef.current,
+    });
+    let unregisterHandoff: (() => void) | undefined;
     const drawRibbon = (now: number) => {
       const outline = ribbonOutlineRef.current;
       const body = ribbonBodyRef.current;
-      if (!outline || !body || !heroW) return;
+      if (!outline || !body || !heroW || !heroH) return;
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
-      const wave = (k: number) => (reducedMotion ? 0 : Math.sin(t * 1.3 + k * 1.7) * 9);
-      const d = catmullRomToSvgPath(ribbonPoints(ribbonW, heroH, { lead, wave }));
-      outline.setAttribute('d', d);
-      body.setAttribute('d', d);
+      ribbonTime = t;
+      ribbonOptions.lead = lead;
+      const points = ribbonPoints(ribbonW, heroH, ribbonOptions, ribbonPathRef.current);
+      // Flat depth retains the exact SVG centerline for the intro handoff;
+      // the shared renderer supplies the fabric's three-dimensional twist.
+      silkRef.current?.setPath(points);
+      const useSvg = ribbonLayerRef.current?.dataset.silkReady !== 'true';
+      if (useSvg) {
+        const d = catmullRomToSvgPath(points);
+        outline.setAttribute('d', d);
+        body.setAttribute('d', d);
+      }
       // Characters drift against the lead sign for parallax and bob gently on their own.
-      artRefs.current.forEach((img, k) => {
-        if (!img) return;
+      for (let k = 0; k < artRefs.current.length; k++) {
+        const img = artRefs.current[k];
+        if (!img) continue;
         const bob = reducedMotion ? 0 : Math.sin(t * 1.1 + k * 2.1) * 6;
         const dir = k === 0 ? -1 : 1;
         img.style.transform = `translate3d(${(lead.x * 0.07 * dir).toFixed(1)}px, ${(bob - lead.y * 0.05).toFixed(
           1
         )}px, 0) rotate(${(lead.r * 0.25 * dir).toFixed(2)}deg)`;
-      });
-      if (ribbonTextRef.current && ribbonUnit > 0) {
+      }
+      if (useSvg && ribbonTextRef.current && ribbonUnit > 0) {
         const offset = reducedMotion ? 0 : -((now * 0.045) % ribbonUnit);
         ribbonTextRef.current.setAttribute('startOffset', offset.toFixed(1));
       }
+      if (!unregisterHandoff) unregisterHandoff = registerHeroHandoff(readHandoff);
     };
+    restoreRibbonRef.current = () => drawRibbon(performance.now());
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -216,28 +241,32 @@ export function HangingSignsHero({
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    const isBusy = () =>
-      springs.current.some(
-        (s) =>
-          s.dragging ||
+    const isBusy = () => {
+      for (let i = 0; i < springs.current.length; i++) {
+        const s = springs.current[i];
+        if (s.dragging ||
           Math.abs(s.x) > 0.05 ||
           Math.abs(s.y) > 0.05 ||
           Math.abs(s.vx) > 0.1 ||
           Math.abs(s.vy) > 0.1 ||
-          Math.abs(s.vr) > 0.1
-      );
+          Math.abs(s.vr) > 0.1) return true;
+      }
+      return false;
+    };
+
+    const loopOptions = { isHeroVisible: true, isDocumentHidden: false, reducedMotion,
+      lite: perf.lite, busy: false, deltaMs: 0, scrolling: false };
+    const decision = { shouldKeepRaf: false, shouldDrawFrame: false };
 
     const frame = (now: number) => {
       const deltaMs = now - lastTime;
-      const decision = evaluateLoopState({
-        isHeroVisible: isVisible,
-        isDocumentHidden: document.hidden,
-        reducedMotion,
-        lite: perf.lite,
-        busy: isBusy(),
-        deltaMs,
-        scrolling: now - lastScrollAt < 180,
-      });
+      loopOptions.isHeroVisible = isVisible;
+      loopOptions.isDocumentHidden = document.hidden;
+      loopOptions.reducedMotion = reducedMotion;
+      loopOptions.busy = isBusy();
+      loopOptions.deltaMs = deltaMs;
+      loopOptions.scrolling = now - lastScrollAt < 180;
+      evaluateLoopState(loopOptions, decision);
       if (!decision.shouldKeepRaf) {
         rafId = 0;
         return;
@@ -247,7 +276,7 @@ export function HangingSignsHero({
         lastTime = now;
         for (let i = 0; i < MAX_SIGNS; i++) {
           if (!signRefs.current[i]) continue;
-          springs.current[i] = stepSignPhysics(springs.current[i], dt);
+          stepSignPhysics(springs.current[i], dt, springs.current[i]);
           drawSign(i);
         }
         drawRibbon(now);
@@ -284,6 +313,20 @@ export function HangingSignsHero({
       if (!document.hidden && isVisible) ensureLoopRunning();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    const onMotionChange = () => {
+      reducedMotion = motionQuery.matches;
+      reducedMotionRef.current = reducedMotion;
+      if (reducedMotion) {
+        if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
+        for (let i = 0; i < MAX_SIGNS; i++) {
+          springs.current[i] = restState();
+          drawSign(i);
+        }
+        drawRibbon(performance.now());
+      }
+      ensureLoopRunning();
+    };
+    motionQuery.addEventListener('change', onMotionChange);
 
     measure();
     for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
@@ -296,6 +339,9 @@ export function HangingSignsHero({
       io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('scroll', onScroll);
+      motionQuery.removeEventListener('change', onMotionChange);
+      unregisterHandoff?.();
+      restoreRibbonRef.current = () => {};
     };
     // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
   }, [heroDates.length, ribbonText]);
@@ -495,15 +541,26 @@ export function HangingSignsHero({
   return (
     <section className="hero-block" aria-label="Các buổi hẹn sắp tới">
       <div ref={heroRef} className="hero-stage">
-        <svg className="ribbon" aria-hidden="true">
-          <path ref={ribbonOutlineRef} className="ribbon-outline" />
-          <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className="ribbon-body" />
-          <text className="ribbon-text" dy="7">
-            <textPath ref={ribbonTextRef} href={`#ribbon-${ribbonId}`}>
-              {ribbonLine}
-            </textPath>
-          </text>
-        </svg>
+        <div ref={ribbonLayerRef} className="ribbon" aria-hidden="true">
+          <svg className="ribbon-fallback" aria-hidden="true">
+            <path ref={ribbonOutlineRef} className="ribbon-outline" />
+            <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className="ribbon-body" />
+            <text className="ribbon-text" dy="7">
+              <textPath ref={ribbonTextRef} href={`#ribbon-${ribbonId}`}>
+                {ribbonLine}
+              </textPath>
+            </text>
+          </svg>
+          <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
+            width={38} pauseWhileScrolling
+            onReady={() => {
+              if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
+            }}
+            onFallback={() => {
+              if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
+              restoreRibbonRef.current();
+            }} />
+        </div>
 
         {art && (
           <>

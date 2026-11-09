@@ -83,7 +83,7 @@ export const RIBBON_FRAGMENT_SHADER = /* glsl */ `
  * Converts a Catmull-Rom spline through 2D points into an SVG cubic-bezier path.
  * Used by the SVG ribbon so the drawn curve is exactly the spline the physics drives.
  */
-export function catmullRomToSvgPath(points: Array<[number, number]>): string {
+export function catmullRomToSvgPath(points: ReadonlyArray<readonly [number, number, ...number[]]>): string {
   const n = points.length;
   if (n === 0) return '';
   if (n === 1) return `M${points[0][0]},${points[0][1]}`;
@@ -107,18 +107,32 @@ export function catmullRomToSvgPath(points: Array<[number, number]>): string {
  * Drawn in real pixels (never a stretched viewBox) so the text on it keeps its proportions.
  * The rise is capped by width, so narrow phones get a gentle slope instead of a steep slash.
  */
+interface RibbonPointOptions {
+  centerY?: number;
+  lead?: { x: number; y: number };
+  wave?: (k: number) => number;
+}
+const RIBBON_FRACTIONS = [-0.06, 0.22, 0.5, 0.78, 1.06];
+
+export function ribbonPoints(W: number, H: number, opts?: RibbonPointOptions): Array<[number, number]>;
+export function ribbonPoints<T extends [number, number] | [number, number, number]>(
+  W: number, H: number, opts: RibbonPointOptions, target: T[]
+): T[];
+/** Supply five existing tuples to fill x/y without allocations; z is retained. */
 export function ribbonPoints(
   W: number,
   H: number,
-  opts: { centerY?: number; lead?: { x: number; y: number }; wave?: (k: number) => number } = {}
-): Array<[number, number]> {
+  opts: RibbonPointOptions = {},
+  target: Array<[number, number] | [number, number, number]> = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+): Array<[number, number] | [number, number, number]> {
   const yc = opts.centerY ?? H * 0.62;
   const rise = Math.min(H * 0.42, W * 0.22);
-  const wave = opts.wave ?? (() => 0);
-  const lead = opts.lead ?? { x: 0, y: 0 };
-  const fs = [-0.06, 0.22, 0.5, 0.78, 1.06];
-  return fs.map((f, i) => {
+  const leadX = opts.lead?.x ?? 0, leadY = opts.lead?.y ?? 0;
+  for (let i = 0; i < RIBBON_FRACTIONS.length; i++) {
+    const f = RIBBON_FRACTIONS[i];
     const pull = i === 2 ? 0.55 : i === 1 || i === 3 ? 0.2 : 0;
-    return [f * W + lead.x * pull, yc + rise * (0.5 - f) + lead.y * pull + (i === 0 || i === 4 ? 0 : wave(i))];
-  });
+    target[i][0] = f * W + leadX * pull;
+    target[i][1] = yc + rise * (0.5 - f) + leadY * pull + (i === 0 || i === 4 ? 0 : opts.wave?.(i) ?? 0);
+  }
+  return target;
 }

@@ -201,6 +201,16 @@ describe('silk renderer lifecycle', () => {
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
     expect(frames.size).toBe(0);
   });
+  it('signals ready only after the first successful painted path', async () => {
+    const ready = vi.fn();
+    const { controller } = await start(vi.fn(), { onReady: ready, points: [] });
+    tick(0); expect(ready).not.toHaveBeenCalled();
+    controller.setPath([[0, 40, 0], [375, 40, 0]]);
+    expect(ready).not.toHaveBeenCalled();
+    tick(0); expect(ready).toHaveBeenCalledOnce();
+    tick(16); tick(64); expect(ready).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
   it('stops scheduling while hidden or offscreen and keeps scrolling by default', async () => {
     const { controller } = await start();
     tick(0);

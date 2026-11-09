@@ -9,6 +9,17 @@ import {
 import { fillRibbonSplineBuffer } from '@/lib/ribbon-math';
 
 describe('Tactile Sign Physics & Low-End Device Guarantee', () => {
+  it('can step springs and loop decisions into their existing storage', () => {
+    const spring = { x: 10, y: 20, vx: 0, vy: 0, r: 0, vr: 0, dragging: false };
+    expect(stepSignPhysics(spring, 0.01, spring)).toBe(spring);
+    expect(spring.x).toBeCloseTo(9.83); expect(spring.y).toBeCloseTo(19.62);
+    expect(spring.vx).toBeCloseTo(-17); expect(spring.vy).toBeCloseTo(-38);
+    expect(spring.vr).toBeCloseTo(-0.0595); expect(spring.r).toBeCloseTo(-0.000595);
+    const decision = { shouldKeepRaf: false, shouldDrawFrame: true };
+    expect(evaluateLoopState({ isHeroVisible: false, isDocumentHidden: false, reducedMotion: false,
+      lite: true, busy: false, deltaMs: 50 }, decision)).toBe(decision);
+    expect(decision).toEqual({ shouldKeepRaf: false, shouldDrawFrame: false });
+  });
   it('stretches tab pill horizontally (1.3x) and squashes vertically (0.84x) at mid-flight', () => {
     const from = { left: 0, width: 100 } as DOMRect;
     const to = { left: 200, width: 100 } as DOMRect;
@@ -88,6 +99,17 @@ describe('catmullRomToSvgPath', () => {
 });
 
 describe('ribbonPoints', () => {
+  it('fills reusable 3D control tuples with the same physics points without changing depth', async () => {
+    const { ribbonPoints } = await import('@/lib/ribbon-math');
+    const target: [number, number, number][] = Array.from({ length: 5 }, () => [0, 0, 7]);
+    const tuples = [...target];
+    expect(ribbonPoints(400, 500, { lead: { x: 20, y: 10 }, wave: () => 5 }, target)).toBe(target);
+    expect(target[0]).toEqual([-24, 359.28, 7]);
+    expect(target[2]).toEqual([211, 320.5, 7]);
+    ribbonPoints(400, 500, {}, target);
+    expect(target[2]).toEqual([200, 310, 7]);
+    target.forEach((point, i) => expect(point).toBe(tuples[i]));
+  });
   it('spans past both edges and keeps a gentle slope on narrow screens', async () => {
     const { ribbonPoints } = await import('@/lib/ribbon-math');
     const phone = ribbonPoints(375, 520);

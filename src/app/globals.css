@@ -275,6 +275,33 @@ a {
   stroke-width: 46;
 }
 
+.ribbon-fallback,
+.ribbon > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ribbon-fallback {
+  overflow: visible;
+}
+
+.ribbon > canvas,
+.ribbon[data-silk-ready='true'] > .ribbon-fallback {
+  visibility: hidden;
+}
+
+.ribbon[data-silk-ready='true'] > canvas {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon[data-silk-ready='true'] > .ribbon-fallback { visibility: visible; }
+  .ribbon[data-silk-ready='true'] > canvas { visibility: hidden; }
+}
+
 .ribbon-body {
   fill: none;
   stroke: var(--hot);
