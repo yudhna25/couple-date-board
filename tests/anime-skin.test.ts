@@ -22,7 +22,7 @@ it('mounts world frames in the sign and sheet only for worlds that provide them'
     expect(render(style, sign)).toContain('world-frame-sign');
     expect(render(style, sheet)).toContain('world-frame-sheet-head');
   }
-  expect(render('illustration', sign)).not.toContain('world-frame');
+  expect(render('illustration', sign)).toContain('world-frame-sign');
   expect(render('illustration', sheet)).not.toContain('world-frame');
 });
 

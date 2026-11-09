@@ -8,6 +8,7 @@ import { ICON_NAMES, missingIcons } from '@/worlds/ui';
 import { WORLD_PACKS } from '@/worlds';
 import { pixelIcon } from '@/lib/pixel-icon';
 import { pixelWorld } from '@/worlds/pixel/world';
+import illustrationUi from '@/worlds/illustration/ui';
 import { ARTWORLD_TOKEN_KEYS } from '@/worlds/types';
 import type { ArtStyle } from '@/types/domain';
 
@@ -47,8 +48,12 @@ describe('world icons', () => {
     expect(render('illustration', React.createElement(Icon, { name: 'plus', size: 22 }))).toContain('width="22" height="22"');
   });
 
-  it('renders no frame for a world without one', () => {
-    expect(render('illustration', React.createElement(WorldFrame, { part: 'sign' }))).toBe('');
+  it('provides and renders Illustration’s decorative sign frame without fixed colors', () => {
+    expect(illustrationUi.frames?.sign).toBeTypeOf('function');
+    const markup = render('illustration', React.createElement(WorldFrame, { part: 'sign' }));
+    expect(markup).toContain('world-frame-sign');
+    expect(markup).toContain('<svg');
+    expect(markup).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 
   it('reports missing icons per world without failing', () => {

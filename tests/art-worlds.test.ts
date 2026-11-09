@@ -175,6 +175,12 @@ describe('manifest boundaries', () => {
       expect(vars[token].length).toBeGreaterThan(0);
     }
   });
+
+  it('keeps Illustration’s card radius irregular while leaving its sign radius intact', () => {
+    const vars = resolveThemeVariables(theme('illustration'));
+    expect(vars['--world-card-radius']).toBe('24px 26px 23px 25px');
+    expect(vars['--world-sign-radius']).toBe('28px');
+  });
 });
 
 describe('Studio drafts', () => {
