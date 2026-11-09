@@ -48,7 +48,7 @@ describe('world theme resolution', () => {
     expect(vars['--bg']).toBe('#111827');
     expect(vars['--card']).toBe('#1B263B');
     expect(vars['--sun']).toBe('#FFD166');
-    expect(vars['--world-card-radius']).toBe('12px');
+    expect(vars['--world-card-radius']).toBe('0');
   });
 
   it('applies the world default palette when a world is selected', () => {

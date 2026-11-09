@@ -2,8 +2,37 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { WORLD_UI } from '../src/worlds/ui';
 import { cyberpunkWorld } from '../src/worlds/cyberpunk/world';
+import { resolveThemeVariables } from '../src/lib/theme';
+import postcss from 'postcss';
 
 const css = readFileSync('src/worlds/cyberpunk/skin.css', 'utf8');
+const rules = postcss.parse(css);
+const declarations = (selector: string, property: string) => {
+  const values: string[] = [];
+  rules.walkRules((rule) => {
+    if (rule.selectors.includes(`:root[data-art-style='cyberpunk'] ${selector}`))
+      rule.walkDecls(property, (decl) => { values.push(decl.value); });
+  });
+  return values;
+};
+
+it('resolves every radius token to zero', () => {
+  const vars = resolveThemeVariables({ palettePreset: 'warm_sun', mascotPack: 'elements', ribbonText: '', fontPair: 'playful', applyScope: 'both', lowScoreThreshold: 6, artStyle: 'cyberpunk' });
+  for (const [key, value] of Object.entries(vars).filter(([key]) => key.includes('radius'))) expect(value, key).toBe('0');
+});
+
+it('draws neon diagonals on cut surfaces and controls', () => {
+  for (const selector of ['.tactile-card', '.sheet-modal', '.tabbar-track', '.pin-gate', '.tactile-btn', '.notification-bell']) {
+    expect(declarations(selector, 'background-image').join(' '), selector).toMatch(/linear-gradient[\s\S]*var\(--water\)/);
+  }
+  expect(declarations('.notification-bell', 'border-radius')).toContain('0');
+});
+
+it('removes ancestor clipping while a descendant has keyboard focus', () => {
+  for (const selector of ['.tactile-card', '.sign', '.mini-sign', '.sheet-modal', '.notification-sheet', '.notification-toast', '.undo-bar', '.tabbar-track', '.event-card', '.st', '.pin-gate']) {
+    expect(declarations(`${selector}:focus-within`, 'clip-path'), selector).toContain('none');
+  }
+});
 
 it('uses palette-driven cut panels across the actual component groups', () => {
   expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|border-image|data:image|border-color\s*:/i);

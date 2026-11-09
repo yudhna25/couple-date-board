@@ -11,7 +11,7 @@ export const cyberpunkWorld: WorldPack = {
     '--water': '#6DE8EE', '--border': '#718BAA', '--danger': '#C53252', '--danger-ink': '#FF9DAE',
   },
   tokens: { ...angularRadii, '--world-corner': 'cut', '--world-press-offset': '1px', '--world-press-shadow': '0 1px 0 var(--water)', '--shadow-sm': '0 1px 0 var(--water)', '--shadow-md': '0 2px 0 var(--water)', '--shadow-lg': '0 3px 0 var(--water)', '--motion-ease': 'cubic-bezier(.22,1,.36,1)', '--motion-ease-pop': 'cubic-bezier(.22,1,.36,1)', '--motion-dur-fast': '100ms', '--motion-dur-base': '180ms', '--motion-dur-slow': '360ms', '--motion-steps': '0', '--motion-curve-1': 'var(--motion-ease-pop)', '--motion-curve-2': 'var(--motion-ease)', '--motion-curve-3': 'var(--motion-ease)', '--motion-curve-4': 'var(--motion-ease-pop)', '--motion-curve-5': 'var(--motion-ease)', '--motion-curve-6': 'var(--motion-ease)', '--motion-curve-7': 'var(--motion-ease)', '--motion-curve-8': 'var(--motion-ease-pop)', '--motion-curve-9': 'var(--motion-ease-pop)', '--motion-curve-10': 'var(--motion-ease)', '--motion-curve-11': 'var(--motion-ease-pop)', '--world-pattern': 'none',
-    '--world-pattern-size': '24px 24px', '--world-card-radius': '12px', '--world-sign-radius': '0',
+    '--world-pattern-size': '24px 24px', '--world-sign-radius': '0',
     '--world-button-radius': '0', '--world-border-width': '1px', '--world-display-tracking': '0.06em',
     '--world-display-transform': 'uppercase' , '--font-display': "var(--ff-tektur), 'Tektur', sans-serif", '--font-sans': "var(--ff-chakra), 'Chakra Petch', -apple-system, sans-serif" },
   mascots: 'pack',
