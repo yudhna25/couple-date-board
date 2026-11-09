@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
-import { Preloader } from '@/components/Preloader';
+import { Preloader } from '@/components/preloader/Preloader';
 import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';

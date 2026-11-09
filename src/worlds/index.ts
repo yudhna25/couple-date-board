@@ -1,3 +1,4 @@
+import { DEFAULT_PRELOADER } from './defaults';
 import { illustrationWorld } from './illustration/world';
 import { animeWorld } from './anime/world';
 import { cyberpunkWorld } from './cyberpunk/world';
@@ -23,4 +24,8 @@ export function isRegisteredWorld(id: unknown): id is string {
 
 export function getWorldPack(id: unknown): WorldPack {
   return WORLD_PACKS.find((pack) => pack.id === id) ?? illustrationWorld;
+}
+
+export function getPreloaderSkin(id: unknown): import('./types').PreloaderSkin {
+  return { ...DEFAULT_PRELOADER, ...getWorldPack(id).preloader };
 }

@@ -1,3 +1,7 @@
+import type { PreloaderSkin } from './types';
+
+export const DEFAULT_PRELOADER: PreloaderSkin = { counter: 'ink', curtain: 'tear', ribbonClass: 'ribbon-fabric' };
+
 import type { MaterialToken } from './art-worlds';
 
 export const DEFAULT_TOKENS: Record<MaterialToken | '--font-display' | '--font-sans', string> = {
