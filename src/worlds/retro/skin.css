@@ -1,4 +1,4 @@
-/* CRT glass is shaded only at the edge; the stripe occupies its own space. */
+/* CRT glass and the sunset band stay at the card edge. */
 :root[data-art-style='retro'] .tactile-card,
 :root[data-art-style='retro'] .sign,
 :root[data-art-style='retro'] .mini-sign,
@@ -14,11 +14,11 @@
   background-image: none;
   box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--ink) 8%, transparent), 0 3px 0 var(--border);
 }
-:root[data-art-style='retro'] .tactile-card::before {
-  content: ''; display: block; height: 6px; margin-bottom: 10px;
-  border-radius: 6px;
-  background: linear-gradient(to bottom, var(--hot) 0 2px, var(--sun) 2px 4px, var(--water) 4px 6px);
-  pointer-events: none;
+:root[data-art-style='retro'] .tactile-card {
+  background-image: linear-gradient(to bottom, var(--hot) 0 2px, var(--sun) 2px 4px, var(--water) 4px 6px);
+  background-size: 100% 6px;
+  background-position: top center;
+  background-repeat: no-repeat;
 }
 :root[data-art-style='retro'] .tactile-btn,
 :root[data-art-style='retro'] .chip,
@@ -57,10 +57,16 @@
 :root[data-art-style='retro'] .book-left-base,
 :root[data-art-style='retro'] .leaf-face { box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--ink) 8%, transparent); }
 :root[data-art-style='retro'] .ui-icon { stroke-width: 3; }
-:root[data-art-style='retro'] .theme-live-preview { background-image: none; }
+:root[data-art-style='retro'] .theme-live-preview[data-art-style='retro'] { background-image: none; }
+@media (max-width: 899px) {
+  :root[data-art-style='retro'] .create-btn { border-radius: 50%; }
+}
+@media (max-width: 719px) {
+  :root[data-art-style='retro'] .sheet-modal { border-radius: 18px 18px 0 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-art-style='retro'] .tactile-card::before { animation: retro-roll 900ms var(--motion-ease) 1; }
-  @keyframes retro-roll { from { transform: scaleX(.9); opacity: .5; } }
+  :root[data-art-style='retro'] .tactile-card { animation: retro-roll 900ms var(--motion-ease) 1; }
+  @keyframes retro-roll { from { background-size: 90% 6px; } }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='retro'] .tactile-btn:active:not(:disabled),

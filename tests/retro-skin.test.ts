@@ -22,12 +22,25 @@ it('resolves CRT and cassette-key tokens in the effective theme', () => {
   expect(vars['--world-pattern']).toBe('none');
 });
 
-it('draws the inset CRT frame and a separate six-pixel sunset band', () => {
+it('keeps the sunset band out of grid and flex card layout', () => {
   expect(declarations('.tactile-card', 'box-shadow').join(' ')).toContain('inset');
-  expect(declarations('.tactile-card::before', 'height')).toContain('6px');
-  const band = declarations('.tactile-card::before', 'background').join(' ');
+  const band = declarations('.tactile-card', 'background-image').join(' ');
   for (const color of ['--hot', '--sun', '--water']) expect(band).toContain(`var(${color})`);
-  expect(declarations('.tactile-card::before', 'display')).toContain('block');
+  expect(declarations('.tactile-card', 'background-size')).toContain('100% 6px');
+  for (const pseudo of ['.tactile-card::before', '.tactile-card::after']) {
+    expect(declarations(pseudo, 'content')).toEqual([]);
+  }
+});
+
+it('preserves mobile control shapes and other world previews', () => {
+  const mobileRules: string[] = [];
+  rules.walkAtRules('media', (media) => {
+    if (media.params === '(max-width: 899px)' || media.params === '(max-width: 719px)') mobileRules.push(media.toString());
+  });
+  expect(mobileRules.join(' ')).toMatch(/\.create-btn\s*\{[^}]*border-radius:\s*50%/);
+  expect(mobileRules.join(' ')).toMatch(/\.sheet-modal\s*\{[^}]*border-radius:\s*18px 18px 0 0/);
+  expect(declarations('.theme-live-preview', 'background-image')).toEqual([]);
+  expect(declarations(".theme-live-preview[data-art-style='retro']", 'background-image')).toContain('none');
 });
 
 it('covers all component groups with palette-driven styling and field states', () => {
