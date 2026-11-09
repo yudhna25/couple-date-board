@@ -6,6 +6,9 @@ import { Icon } from '@/components/Icon';
 import { WorldFrame } from '@/components/WorldFrame';
 import { ICON_NAMES, missingIcons } from '@/worlds/ui';
 import { WORLD_PACKS } from '@/worlds';
+import { pixelIcon } from '@/lib/pixel-icon';
+import { pixelWorld } from '@/worlds/pixel/world';
+import { ARTWORLD_TOKEN_KEYS } from '@/worlds/types';
 import type { ArtStyle } from '@/types/domain';
 
 function render(artStyle: ArtStyle, node: React.ReactElement): string {
@@ -18,9 +21,9 @@ describe('world icons', () => {
   });
 
   it('falls back to Illustration for icons a world does not draw', () => {
-    const closePath = 'M6 6l12 12M18 6L6 18';
-    expect(render('illustration', React.createElement(Icon, { name: 'close' }))).toContain(closePath);
-    expect(render('pixel', React.createElement(Icon, { name: 'close' }))).toContain(closePath);
+    const closePath = 'M6 14l6-6 6 6';
+    expect(render('illustration', React.createElement(Icon, { name: 'arrow-up' }))).toContain(closePath);
+    expect(render('pixel', React.createElement(Icon, { name: 'arrow-up' }))).toContain(closePath);
   });
 
   it('is decorative without a label and an image with one', () => {
@@ -56,5 +59,27 @@ describe('world icons', () => {
       if (missing.length) console.warn(`[world:${pack.id}] icons falling back to Illustration: ${missing.join(', ')}`);
     }
     warn.mockRestore();
+  });
+});
+
+
+describe('pixel world', () => {
+  it('validates the 16 by 16 grid', () => {
+    expect(() => pixelIcon(Array(15).fill('.'.repeat(16)))).toThrow();
+    expect(() => pixelIcon(Array(16).fill('.'.repeat(15)))).toThrow();
+  });
+
+  it('merges horizontal pixels into a crisp filled path', () => {
+    const rows = ['##..'.padEnd(16, '.'), ...Array(15).fill('.'.repeat(16))];
+    const markup = renderToStaticMarkup(pixelIcon(rows));
+    expect(markup).toContain('shape-rendering="crispEdges"');
+    expect(markup).toContain('M0 0h2v1h-2z');
+    expect(markup).not.toContain('stroke=');
+  });
+
+  it('provides the required icons and square radius tokens', () => {
+    expect(missingIcons('pixel')).not.toEqual(expect.arrayContaining(['tab-now', 'tab-calendar', 'tab-scrapbook', 'tab-couple', 'tab-theme', 'close', 'plus', 'check', 'bell']));
+    for (const name of ['tab-now', 'tab-calendar', 'tab-scrapbook', 'tab-couple', 'tab-theme', 'close', 'plus', 'check', 'bell'] as const) expect(missingIcons('pixel')).not.toContain(name);
+    for (const key of ARTWORLD_TOKEN_KEYS.filter((key) => key.includes('radius'))) expect(pixelWorld.tokens?.[key]).toBe('0');
   });
 });

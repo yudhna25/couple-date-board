@@ -101,7 +101,7 @@ describe('world theme resolution', () => {
   it('preserves world materials when another palette is selected', () => {
     const vars = resolveThemeVariables(theme('pixel', { palettePreset: 'ocean_breeze' }));
     expect(vars['--bg']).toBe('#F0F8FF');
-    expect(vars['--world-card-radius']).toBe('4px');
+    expect(vars['--world-card-radius']).toBe('0');
     expect(vars['--world-border-style']).toBe('solid');
   });
 });
