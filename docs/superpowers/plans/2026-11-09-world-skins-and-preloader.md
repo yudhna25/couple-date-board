@@ -602,3 +602,90 @@ Make one task and one commit per world, in this order, following the World skin 
 - [ ] **Step 5: Performance.** On the Current tab at 375×812 in Pixel and in Cyberpunk, record 5 s: 60 fps and no long frames. Check that only the active world's fonts are requested.
 - [ ] **Step 6: Release.** Push with `git push origin master:main`. Wait for the Vercel deploy, then load the live URL logged out: the preloader plays, and the PIN gate appears.
 - [ ] **Step 7: Hand over.** Tell the user, in Vietnamese, to run `supabase/migrations/20261109120000_open_art_style.sql` in the Supabase SQL editor before saving a newly added world, and that the six existing worlds work without it.
+
+
+---
+
+## Preloader v2 — silk gift wrap (spec §3B)
+
+Executor: GPT 6.1 Sol (high). Tasks 17–20 replace the visual story of Tasks 14–15. They keep the engine pieces from those tasks:
+- the controller
+- intro memory
+- counter variants
+- layout tests
+- reduced motion
+- skip and replay
+
+Task 21 is the final fix wave. Task 16 (verification and release) runs last.
+
+### Task 17: Shared WebGL silk ribbon
+**Files:**
+- Create `src/lib/silk-ribbon.ts`: pure geometry (strip vertices, normals and uv along a 3D Catmull-Rom path with twist) plus the text-texture layout.
+- Create `src/components/silk/SilkRibbon.tsx`: the three.js renderer, exposing an imperative handle `setPath(points3d)` and `setProgress`.
+- Create `src/components/silk/useSilkSupport.ts`: decides between silk and fallback (WebGL support, reduced motion, frame time).
+- Add `silk` material params to `WorldPack` and to each `world.ts`.
+- Add tests in `tests/silk-ribbon.test.ts`.
+
+**Interfaces:**
+- `buildStrip(points: [number,number,number][], opts: { width: number; twist: number; segments: number })` returns `{ positions: Float32Array; normals: Float32Array; uvs: Float32Array; indices: Uint16Array }`.
+- `SilkMaterial = { kind: 'satin'|'toon'|'neon'|'matte-stripe'|'candy'|'pixel'; base: string; edge: string; stripe?: string; sheen: number; steps?: number }`. Colours are CSS-token names resolved at runtime.
+- `shouldUseSilk(env)` returns a boolean.
+
+**Tests:**
+- The strip has (segments+1)*2 vertices.
+- Normals are unit length.
+- Twist rotates the normals by the requested angle over the length.
+- uv.x is monotonic.
+- Every registered world has a `silk` material whose colours are tokens only.
+- The fallback decision covers no WebGL, reduced motion and slow frames.
+- The text texture reaches contrast ≥ 4.5:1 for each world's default palette.
+
+### Task 18: Hero ribbon becomes silk
+**Files:** `src/components/tab1-current/HangingSignsHero.tsx` and its CSS.
+
+**Behaviour:**
+- The physics path from `ribbonPoints` drives `SilkRibbon.setPath`.
+- The SVG ribbon stays as the fallback and as the reduced-motion version.
+- The selected sign's rect and the ribbon's current path are exposed for the intro handoff (a small module-level registry or `data-` attributes).
+- Lite mode, the scroll pause and the offscreen pause all keep working.
+
+**Tests:**
+- The fallback path renders the SVG ribbon.
+- The handoff registry returns the sign rect and path.
+
+### Task 19: Intro v2 — gift wrap, tug, unwrap into the page
+**Files:** `src/components/preloader/*`, `src/lib/intro-layout.ts`, `src/styles/intro.css`.
+
+**Timeline:** follows §3B.3, about 9.5 s. Labels are exported and tested.
+
+**Behaviour:**
+- The intro owns its own `SilkRibbon`.
+- The wrap path wraps the board twice and ends at the bow. The bow stays per world.
+- The unwrap morphs the path into the hero's registered path.
+- The board FLIPs into the selected hero sign's rect.
+- The root background fades to reveal the page and hands off to the hero ribbon, with the same material and path.
+- Guest path: the ribbon drifts behind and the board shrinks into the PIN card.
+- The curtain variants are replaced; the counter variants are kept.
+
+**Tests:** extend the layout tests to the new beats. The title and the days line are never covered at the five viewports.
+
+### Task 20: Per-world atmosphere
+**Files:** `src/worlds/<id>/atmosphere.tsx`, registered as `WORLD_UI[id].atmosphere`, plus the intro CSS.
+
+**Behaviour:** follows §3B.4.
+- Only transform and opacity are animated.
+- It is off under reduced motion.
+- Colours come from palette tokens.
+- It never sits under text.
+- It fades into the page background at the handoff.
+
+**Tests:**
+- Every world provides an atmosphere.
+- No fixed hex values.
+
+### Task 21: Final fix wave
+Covers every ledger item marked `minor (deferred → final fix wave)` and every checkpoint observation:
+- the Illustration sign flourish (eyelets, non-scaling stroke)
+- the Anime card shadow being clipped
+- the Lollipop disabled and press shadows, and the polka rings
+- anything the Task 17–20 reviews defer

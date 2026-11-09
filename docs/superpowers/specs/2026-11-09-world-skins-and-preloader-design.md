@@ -242,3 +242,87 @@ Mỗi bước tự đứng được và deploy được:
 ## Nguồn tham khảo preloader
 
 Awwwards Inspiration: [Monolith](https://www.awwwards.com/inspiration/pre-loader-monolith), [The Future Label](https://www.awwwards.com/inspiration/pre-loader-the-future-label), [Double Play](https://www.awwwards.com/inspiration/preloader-double-play), [Steven.com](https://www.awwwards.com/inspiration/preloader-steven-com). Mẫu chung: chữ lớn lộ qua mặt nạ, bộ đếm, rèm hoặc khung mở ra, chuyển thẳng vào trang chính.
+
+
+## 3B. Preloader v2: gói quà lụa (thay §3.1–3.2, duyệt ngày 2026-11-09)
+
+Người dùng xem bản intro đầu ở điểm duyệt 2 và yêu cầu:
+- ruy băng gói quà ở mọi style, mỗi style một ruy băng khác;
+- đoạn chuyển vào trang chính phải "gỡ quà", rồi dải ruy băng nối thành ruy băng ở trang chính, tấm bảng cũng vậy;
+- dải ruy băng mượt như lụa, cảm giác 3D như Designathon;
+- nhịp chậm và cảm xúc hơn;
+- có nền và không khí theo style.
+
+Người dùng duyệt thiết kế dưới đây ("Duyệt, làm đi"). Thợ chính: GPT 6.1 Sol, effort high.
+
+Tham khảo: Designathon dựng ruy băng bằng một canvas WebGL (`canvas.rb3d`). Dải ruy băng xoắn, đổ sáng theo nếp và có in chữ, chạy liền từ intro vào trang chính.
+
+### 3B.1 Dải lụa 3D dùng chung
+- **Renderer:** một renderer WebGL (three.js, đã có trong dependencies) vẽ dải ruy băng:
+  - lưới dải (strip mesh) đi dọc một đường Catmull-Rom 3D, xoắn (twist) theo chiều dài;
+  - đổ sáng hai mặt theo pháp tuyến;
+  - chữ của ribbonText in lên mặt vải bằng texture vẽ từ canvas 2D, lặp liên tục và cuộn theo thời gian.
+- **Dùng chung** cho intro và ruy băng ở hero trang chính, thay ruy băng SVG. Đường cong ở hero vẫn do physics hiện có (ribbonPoints) điều khiển.
+- **Fallback về ruy băng SVG hiện tại** khi:
+  - trình duyệt không có WebGL;
+  - người dùng bật prefers-reduced-motion: reduce;
+  - bộ đo khung hình thấy quá chậm (trung bình > 24 ms trong 1 giây đầu).
+- **Điện thoại:**
+  - DPR tối đa 1,5;
+  - số đoạn lưới ≤ 160;
+  - dừng vẽ khi canvas ra ngoài màn hình hoặc tab bị ẩn;
+  - giữ chế độ lite và tạm dừng khi cuộn như hero hiện có.
+
+### 3B.2 Chất vải theo style (khai báo trong world.ts → silk)
+| Style | Chất vải |
+|---|---|
+| Illustration | Satin đỏ (--hot), viền mực (--border), bóng mềm |
+| Anime | Toon 2 tông (cel), viền mực đậm |
+| Cyberpunk | Dải phát sáng, mép neon (--water/--hot), nền gần trong suốt |
+| Retro | Vải mờ có sọc (--hot, --sun, --water) |
+| Lollipop | Sọc kẹo xoắn, bóng cao |
+| Pixel | Đổ bóng lượng tử hóa (bậc), lọc nearest, mép răng cưa |
+
+Màu luôn đọc từ token của bảng màu đang dùng, kể cả bảng tự pha. Chữ in trên lụa phải đọc được: tương phản với màu vải ≥ 4,5:1.
+
+### 3B.3 Kịch bản (~9,5 giây)
+Bấm Bỏ qua hoặc Esc để bỏ được. Mỗi phiên chỉ phát 1 lần, nút Xem lại intro vẫn giữ.
+
+| Thời điểm | Diễn biến |
+|---|---|
+| 0–1,5 s | Nền và không khí của style hiện dần. Bộ đếm ngày chạy, giữ biến thể counter của từng style |
+| 1,5–4 s | Tiêu đề lộ ra trên tấm bảng (mặt hộp quà). Dải lụa bay vào từ ngoài màn hình, quấn quanh bảng hai vòng (đi sau rồi trước bảng), thắt nơ ở góc dưới bên phải (nơ theo style) |
+| 4–6 s | Mascot đi vào, cầm đuôi ruy băng kéo nhẹ; bảng rung theo |
+| 6–9,5 s | Gỡ quà (xem bên dưới) |
+
+Đoạn gỡ quà (6–9,5 s) diễn ra theo thứ tự:
+1. Nơ lỏng ra. Dải lụa trượt khỏi bảng và uốn dài thành đúng đường ruy băng của hero.
+2. Tấm bảng bay lên và thu nhỏ đúng vào hình chữ nhật của bảng treo đang chọn ở hero (FLIP). Dây treo thả xuống.
+3. Nền intro mờ dần, lộ trang chính.
+4. Intro bàn giao cho hero. Đường cong, chất vải và vị trí khớp nhau nên không giật.
+
+Trường hợp đặc biệt và ràng buộc:
+- **Chưa đăng nhập (màn PIN):** dải lụa gỡ ra rồi trôi xuống nằm phía sau, bảng thu vào khung PIN.
+- **Không có số ngày (máy mới):** bỏ đoạn đếm, mọi mốc phía sau dịch sớm 1,5 s.
+- **Giảm chuyển động:** hiện khung cuối 0,4 s rồi mờ.
+- **Không che, không tràn:**
+  - tiêu đề và dòng số ngày không bao giờ bị lụa, nơ hay mascot che;
+  - không có gì tràn khỏi màn hình ở 320×568, 375×812, 812×375 và 1440×900.
+
+### 3B.4 Không khí theo style
+Chỉ có trong intro, rồi tan vào nền trang.
+
+| Style | Nền |
+|---|---|
+| Illustration | Giấy kem, tim vẽ tay lơ lửng |
+| Anime | Screentone, cánh hoa anh đào |
+| Cyberpunk | Lưới thành phố neon, mưa, vạch quét |
+| Retro | Hoàng hôn, lưới chân trời, nhiễu VHS |
+| Lollipop | Bong bóng kẹo mờ |
+| Pixel | Mây và sao pixel trôi |
+
+Ràng buộc chung cho mọi nền:
+- chỉ animate transform/opacity;
+- tắt khi bật reduced motion;
+- dùng token bảng màu;
+- không nằm đè lên chữ.
