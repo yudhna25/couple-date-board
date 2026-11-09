@@ -30,6 +30,27 @@ describe('world intro atmospheres', () => {
     expect(markup).toMatch(/<(?:svg|i)\b/);
   });
 
+  it.each(WORLD_PACKS)('$id keeps SVG motifs proportional on narrow and tall screens', ({ id }) => {
+    const Scene = WORLD_UI[id].atmosphere!;
+    const markup = renderToStaticMarkup(<Scene />);
+    expect(markup).not.toMatch(/preserveAspectRatio="none"/);
+    for (const [svg] of markup.matchAll(/<svg\b[^>]*>/g)) {
+      expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+      if (id === 'pixel') expect(svg).toContain('shape-rendering="crispEdges"');
+    }
+  });
+
+  it.each(['-webkit-mask-image', 'mask-image'])('%s keeps the text corridor clear without palette tokens', property => {
+    const css = readFileSync('src/styles/intro.css', 'utf8');
+    const rule = css.match(/\.intro-atmosphere\s*\{([^}]*)\}/s)![1];
+    const mask = rule.split(';').map(declaration => declaration.trim()).find(declaration => declaration.startsWith(`${property}:`));
+    expect(mask).toBeDefined();
+    expect(mask).toContain('black 0 var(--intro-atmosphere-top, 25%)');
+    expect(mask).toContain('transparent var(--intro-atmosphere-top, 25%) var(--intro-atmosphere-bottom, 75%)');
+    expect(mask).toContain('black var(--intro-atmosphere-bottom, 75%) 100%');
+    expect(mask).not.toContain('var(--ink');
+  });
+
   it('gates every loop, disables interaction, and masks the central text corridor', () => {
     const css = readFileSync('src/styles/intro.css', 'utf8');
     const atmosphereCss = css.slice(css.indexOf('/* The fixed clear band'));
