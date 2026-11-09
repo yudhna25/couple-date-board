@@ -60,3 +60,10 @@ it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s font stacks go through sel
 });
 it('readableToggle is set for Pixel only', () =>
   expect(WORLD_PACKS.filter(w => w.readableToggle).map(w => w.id)).toEqual(['pixel']));
+
+it('readable-body override is scoped to Pixel', () => {
+  const css = readFileSync('src/styles/art-worlds.css', 'utf8');
+  const selectors = css.match(/[^{}]*data-readable-body[^{}]*(?=\{)/g) ?? [];
+  expect(selectors.length).toBeGreaterThan(0);
+  for (const sel of selectors) expect(sel.trim().startsWith(":root[data-art-style='pixel']"), sel).toBe(true);
+});
