@@ -780,3 +780,13 @@ INSERT INTO date_event_logs (id, date_id, event_id, type, prompt_text, media_url
 INSERT INTO date_ratings (id, date_id, partner_id, score, comment, low_score_reason, created_at) VALUES ('rat-mem-a', 'date-mem-1', 'partner_a', 9, 'Phim siêu cảm động, nắm tay em suốt buổi chiếu thích lắm!', NULL, '2026-10-24T22:30:00+07:00') ON CONFLICT (id) DO NOTHING;
 INSERT INTO date_ratings (id, date_id, partner_id, score, comment, low_score_reason, created_at) VALUES ('rat-mem-b', 'date-mem-1', 'partner_b', 5.5, 'Không gian đẹp nhưng lúc về hơi mệt vì kẹt xe và gió lạnh.', 'Sân thượng tối gió hơi lạnh mà tụi mình quên mang áo khoác, lần sau nhớ dặn nhau mang áo ấm nha!', '2026-10-24T22:35:00+07:00') ON CONFLICT (id) DO NOTHING;
 INSERT INTO theme_settings (id, palette_preset, custom_vars, mascot_pack, ribbon_text, font_pair, apply_scope, low_score_threshold) VALUES ('global', 'romantic_rose', '{}'::jsonb, 'elements', 'minthuw ♥ jue  ✦  OUR DATE BOARD', 'editorial', 'both', 6) ON CONFLICT (id) DO NOTHING;
+
+
+-- ===== 20261109120000_open_art_style.sql =====
+DO $$ DECLARE c text; BEGIN
+  FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'public.theme_settings'::regclass AND contype = 'c'
+           AND pg_get_constraintdef(oid) ILIKE '%art_style%' LOOP
+    EXECUTE format('ALTER TABLE public.theme_settings DROP CONSTRAINT %I', c);
+  END LOOP;
+END $$;
+ALTER TABLE public.theme_settings ADD CONSTRAINT theme_art_style_format CHECK (art_style ~ '^[a-z][a-z0-9-]{1,31}$');

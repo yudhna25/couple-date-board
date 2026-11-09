@@ -25,6 +25,14 @@ describe('real PostgreSQL transaction in a disposable local database', () => {
   }, 60000);
   afterAll(async () => { await db?.close(); });
 
+  it('accepts an open-ended well-formed art style id', async () => {
+    await db.exec("UPDATE public.theme_settings SET art_style = 'vaporwave' WHERE id = 'global'");
+    expect((await db.query<{ art_style: string }>("SELECT art_style FROM public.theme_settings WHERE id = 'global'")).rows[0].art_style).toBe('vaporwave');
+  });
+  it('rejects an art style id with invalid format', async () => {
+    await expect(db.exec("UPDATE public.theme_settings SET art_style = 'Bad Id' WHERE id = 'global'")).rejects.toThrow('check constraint');
+  });
+
   it('creates event and updates the board atomically, preserving media not in the patch', async () => {
     await commit([{ table: 'date_event_logs', key: 'id', id: 'db-photo', before: { answer_text: null }, after: { id: 'db-photo', answer_text: 'Hello' } }], draft('card.completed'));
     const row = await db.query<{ media_url: string; answer_text: string }>("SELECT media_url,answer_text FROM public.date_event_logs WHERE id='db-photo'");
