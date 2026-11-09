@@ -65,7 +65,7 @@ Quy tắc chung:
 - **Màu:** bảng màu mặc định của từng style giữ như hiện có, vẫn tự pha màu được.
 - **Đọc được:** chữ nội dung đạt tương phản AA trên mọi bảng màu mặc định. Trang trí (họa tiết, vạch HUD, speed lines) không nằm dưới hay đè lên chữ nội dung.
 - **Giảm chuyển động:** `prefers-reduced-motion: reduce` tắt glitch, giật, nảy, và chỉ giữ chuyển cảnh mờ ngắn.
-- **Pixel dễ đọc:** Pixel có tùy chọn "chữ dễ đọc" là cài đặt riêng của từng máy (`localStorage[cdb-readable-body]`, bọc try/catch), không lưu vào theme và không cần cột database mới. Khi bật, chữ nội dung dùng Manrope; tiêu đề, nút và khung vẫn pixel.
+- **Pixel dễ đọc:** Pixel có tùy chọn "chữ dễ đọc" là cài đặt riêng của từng máy (`localStorage['cdb-readable-body']`, bọc try/catch), không lưu vào theme và không cần cột database mới. Khi bật, chữ nội dung dùng Manrope; tiêu đề, nút và khung vẫn pixel.
 
 ## 2. Hệ "gói style"
 
