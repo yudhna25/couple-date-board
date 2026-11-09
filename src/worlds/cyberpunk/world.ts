@@ -3,6 +3,7 @@ import { ARTWORLD_TOKEN_KEYS, type WorldPack } from '../types';
 const angularRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.includes('radius')).map((key) => [key, '0']));
 
 export const cyberpunkWorld: WorldPack = {
+  preloader: { counter: 'glitch', curtain: 'scan', ribbonClass: 'ribbon-neon' },
   ...{ id: 'cyberpunk', label: 'Cyberpunk', description: 'Mực đêm, nét cyan và tín hiệu hồng từ tương lai.', paletteLabel: 'Đêm tín hiệu', fontPair: 'rounded' },
   fonts: { display: 'Tektur', body: 'Chakra Petch' },
   colors: {

@@ -24,3 +24,28 @@
 .intro-couple { width: 100%; height: 100%; }
 .intro-skip { top: max(16px, env(safe-area-inset-top)) !important; display: grid; place-items: center; padding: 0; background: var(--card); color: var(--ink); border: var(--world-border-width) var(--world-border-style) var(--border); border-radius: var(--world-button-radius); font: 700 13px var(--font-sans); cursor: pointer; }
 .intro-skip:focus-visible { outline: 3px solid var(--water); outline-offset: 3px; }
+.intro-digit-column { display: inline-block; height: 1em; overflow: hidden; vertical-align: top; }
+.intro-digit-strip, .intro-digit-strip span { display: block; }
+.intro-flap { display: block; height: .5em; overflow: hidden; backface-visibility: hidden; }
+.intro-flap-top { transform-origin: bottom; }
+.intro-flap-bottom { transform-origin: top; line-height: 0; }
+.intro-world-anime .intro-count { position: relative; font-weight: 900; }
+.intro-world-anime .intro-count::before, .intro-world-anime .intro-count::after { content: ''; position: absolute; top: 50%; width: 35vw; height: 2px; background: var(--ink); }
+.intro-world-anime .intro-count::before { right: calc(100% + 12px); box-shadow: 0 -12px var(--border), 0 12px var(--border); }
+.intro-world-anime .intro-count::after { left: calc(100% + 12px); box-shadow: 0 -12px var(--border), 0 12px var(--border); }
+.intro-world-cyberpunk .intro-count { position: relative; }
+.intro-world-cyberpunk .intro-count::after { content: attr(data-glitch); position: absolute; inset: 0; color: var(--ink); text-shadow: -2px 0 var(--hot), 2px 0 var(--water); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .intro-world-cyberpunk .intro-count.intro-glitch-active::after { animation: intro-glitch-pulse .12s steps(2) 5; }
+  @keyframes intro-glitch-pulse { 50% { opacity: 1; } }
+}
+.intro-scan, .intro-flash { position: absolute; pointer-events: none; opacity: 0; }
+.intro-scan { top: 50%; left: 7%; width: 86%; height: 4px; background: var(--water); box-shadow: 0 0 12px var(--water); z-index: 1; }
+.intro-flash { inset: 0; background: var(--card); z-index: 2; }
+.ribbon-ink { background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 5px 5px, var(--ink); border-style: solid; }
+.ribbon-neon { background: repeating-linear-gradient(90deg, var(--ink) 0 18px, var(--water) 18px 20px, var(--ink) 20px 28px); border: 2px solid var(--water); box-shadow: inset 0 0 0 2px var(--hot); }
+.ribbon-tape { background: var(--earth); border-style: double; }
+.ribbon-candy { background: repeating-linear-gradient(125deg, var(--hot) 0 12px, var(--card) 12px 20px); }
+.ribbon-pixel { background: var(--ink); border: 4px solid var(--border); box-shadow: inset 0 0 0 3px var(--water); }
+.intro-world-anime .intro-marquee-track, .intro-world-cyberpunk .intro-marquee-track, .intro-world-retro .intro-marquee-track, .intro-world-lollipop .intro-marquee-track, .intro-world-pixel .intro-marquee-track { background: var(--ink); color: var(--card); }
+.intro-world-pixel .intro-bow { color: var(--hot); }

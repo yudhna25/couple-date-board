@@ -92,10 +92,11 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
   }, [replay]);
   if (done) return null;
   const line = ribbonText.trim() || 'OUR DATE BOARD';
-  return <div ref={rootRef} className="intro" role="dialog" aria-modal="true" aria-label="Our Date Board" tabIndex={-1}>
+  return <div ref={rootRef} className={`intro intro-world-${style}`} role="dialog" aria-modal="true" aria-label="Our Date Board" tabIndex={-1}>
     <div className="intro-board-motion">
       {['left', 'right'].map(side => <div key={side} className={`intro-half intro-half-${side}`} aria-hidden={side === 'right' ? true : undefined}><div className="intro-board"><div className="intro-frame" /><div className="intro-title-position"><div className="intro-title-mask"><h1>Our Date<br />Board</h1>{daysCount !== null && <p>{daysCount.toLocaleString('vi-VN')} ngày bên nhau</p>}</div></div></div></div>)}
     </div>
+    <div className="intro-scan" aria-hidden="true" /><div className="intro-flash" aria-hidden="true" />
     <div className="intro-count-block" data-ready={daysCount !== null}><span className="intro-count">0</span><span>ngày bên nhau</span></div>
     <div className={`intro-ribbon-v ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true" />
     <div className={`intro-ribbon-h ${getPreloaderSkin(style).ribbonClass}`} aria-hidden="true"><div className="intro-marquee-track"><span>{line} &nbsp; · &nbsp; </span><span>{line} &nbsp; · &nbsp; </span></div></div>

@@ -3,6 +3,7 @@ import { ARTWORLD_TOKEN_KEYS, type WorldPack } from '../types';
 const squareRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.includes('radius')).map((key) => [key, '0']));
 
 export const pixelWorld: WorldPack = {
+  preloader: { counter: 'step', curtain: 'blocks', ribbonClass: 'ribbon-pixel' },
   ...{ id: 'pixel', label: 'Pixel', description: 'Sprite rõ khối, ô lưới nhỏ và một chuyến phiêu lưu hai người.', paletteLabel: 'Đồng cỏ 8-bit', fontPair: 'playful' },
   fonts: { display: 'Tiny5', body: 'VT323' },
   colors: {

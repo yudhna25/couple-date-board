@@ -3,6 +3,7 @@ import { ARTWORLD_TOKEN_KEYS, type WorldPack } from '../types';
 const roundRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.includes('radius')).map((key) => [key, '24px']));
 
 export const lollipopWorld: WorldPack = {
+  preloader: { counter: 'jelly', curtain: 'drip', ribbonClass: 'ribbon-candy' },
   ...{ id: 'lollipop', label: 'Lollipop', description: 'Kẹo hồng, mint mát và những đường cong tròn xoe.', paletteLabel: 'Kẹo hồng & mint', fontPair: 'rounded' },
   fonts: { display: 'Baloo 2', body: 'Nunito' },
   colors: {

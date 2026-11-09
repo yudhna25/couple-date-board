@@ -1,6 +1,7 @@
 import type { WorldPack } from '../types';
 
 export const retroWorld: WorldPack = {
+  preloader: { counter: 'flip', curtain: 'crt', ribbonClass: 'ribbon-tape' },
   ...{ id: 'retro', label: 'Retro 80s', description: 'Màu in ấm, cam đất và teal của những ngày băng cát-sét.', paletteLabel: 'Cam & đĩa nhạc', fontPair: 'editorial' },
   fonts: { display: 'Bungee', body: 'Plus Jakarta Sans' },
   colors: {
