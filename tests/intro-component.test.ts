@@ -450,6 +450,19 @@ describe('Intro component', () => {
     expect(rider.remove).toHaveBeenCalled();
   });
 
+  it('rides the pair inside the ribbon layer on phones too (behind the sign)', async () => {
+    const hero = setupHeroTarget();
+    const stageNode = new FakeNode();
+    (hero.ribbon as unknown as { parentElement: FakeNode }).parentElement = stageNode;
+    expect(win.innerWidth).toBe(375);
+    renderIntro();
+    await prepIntro();
+    await vi.advanceTimersByTimeAsync(5200);
+    expect(hero.ribbon.children).toHaveLength(1);
+    expect(stageNode.children).toHaveLength(0);
+    expect(hero.ribbon.children[0].className).not.toContain('is-front');
+  });
+
   it('completes a full run without a hero target: no lease calls, onReveal at 3.47 s, onComplete at guest introDuration', async () => {
     const tree = renderIntro();
     expect(tree).not.toBeNull();

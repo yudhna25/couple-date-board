@@ -670,4 +670,15 @@ describe('silk renderer lifecycle', () => {
       expect(minAbsCos).toBeLessThan(0.6);
     }
   });
+
+  it('tieStart flattens the flex at the join', () => {
+    const path: [number, number, number][] = [[0, 0, 0], [300, 120, 0], [700, -40, 0], [1100, 160, 0]];
+    // phase 1.6 folds the start strongly without the tie
+    const loose = fillStrip(path, { width: 56, twist: 0, wave: 1.45, segments: 160, phase: 1.6 });
+    expect(Math.abs(loose.normals[2])).toBeLessThan(0.99);
+    const tied = fillStrip(path, { width: 56, twist: 0, wave: 1.45, segments: 160, phase: 1.6, tieStart: true });
+    expect(Math.abs(tied.normals[2])).toBeGreaterThan(0.999);
+    const w0 = Math.hypot(tied.positions[3] - tied.positions[0], tied.positions[4] - tied.positions[1]);
+    expect(w0).toBeCloseTo(56, 3);
+  });
 });

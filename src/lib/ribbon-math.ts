@@ -111,6 +111,8 @@ interface RibbonPointOptions {
   centerY?: number;
   /** Total climb from the left end to the right end; defaults to a width-capped slope. */
   rise?: number;
+  /** Pins point 0 (the left end) on screen; the page ribbon joins the hero here. */
+  startAt?: { x: number; y: number };
   lead?: { x: number; y: number };
   wave?: (k: number) => number;
 }
@@ -136,5 +138,6 @@ export function ribbonPoints(
     target[i][0] = f * W + leadX * pull;
     target[i][1] = yc + rise * (0.5 - f) + leadY * pull + (i === 0 || i === 4 ? 0 : opts.wave?.(i) ?? 0);
   }
+  if (opts.startAt) { target[0][0] = opts.startAt.x; target[0][1] = opts.startAt.y; }
   return target;
 }

@@ -200,9 +200,8 @@
   }
 }
 
-/* The pair that pulls the ribbon. Desktop: inside the hero's .ribbon layer
-   (below the signs), passing behind the board like the ribbon. Phones: the band
-   runs under the sign, so the rider is placed in front of it (.is-front). */
+/* The pair that pulls the ribbon rides inside the hero's .ribbon layer (below
+   the signs), passing behind the board the same way the ribbon does. */
 .intro-rider {
   position: absolute;
   left: 0;
@@ -212,10 +211,6 @@
   opacity: 0;
   pointer-events: none;
   will-change: translate, opacity;
-}
-
-.intro-rider.is-front {
-  z-index: 3;
 }
 
 .intro-rider > img {

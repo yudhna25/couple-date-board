@@ -128,10 +128,10 @@ it('feeds physics into the same reusable CSS-pixel path and respects pause/resum
   expect(setPath).toHaveBeenCalledOnce();
   const path = setPath.mock.calls[0][0];
   const tuples = [...path];
-  // Phone: the band runs just under the sign (bottom 290 in layer space + 0.15 × 64)
-  // with a gentle 0.35 × 64 rise, so its print is not hidden behind the sign.
-  expect(path[0][0]).toBe(-22.5); expect(path[0][1]).toBeCloseTo(312.144); expect(path[0][2]).toBe(0);
-  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(287.056); expect(Math.abs(path[4][2])).toBeGreaterThan(5);
+  // Phone runs bottom-left → top-right like desktop: point 0 is the on-screen join
+  // at (0.5·band, H − 0.5·band); the right end climbs well above the hero's midline.
+  expect(path[0][0]).toBe(32); expect(path[0][1]).toBe(488); expect(path[0][2]).toBe(0);
+  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeLessThan(488 - 0.5 * 520); expect(Math.abs(path[4][2])).toBeGreaterThan(5);
   tick(16); tick(32);
   expect(setPath.mock.calls.at(-1)![0]).toBe(path);
   path.forEach((p: unknown, i: number) => expect(p).toBe(tuples[i]));
@@ -160,6 +160,8 @@ it.each([[375, 64], [1440, 108], [1920, 116]])('sizes the rolling silk for a %i 
   expect(silkProps!.twist).toBe(0);
   expect(silkProps!.wave).toBeGreaterThan(1);
   expect(silkProps!.wave).toBeLessThan(Math.PI / 2);
+  // the flex is flat at the join so the page ribbon meets it without a kink
+  expect(silkProps!.tieStart).toBe(true);
   expect(silkProps!.twistSpeed).toBeGreaterThan(0);
 });
 
@@ -170,7 +172,8 @@ it('tracks full-bleed viewport resizing even when the centered hero dimensions s
   nodes.get('ribbon')!.clientWidth = 1440;
   resize([], {} as ResizeObserver); render();
   expect(silkProps!.width).toBe(108);
-  expect(setPath.mock.calls.at(-1)![0][0][0]).toBeCloseTo(-86.4);
+  // desktop join is on screen too: 0.5 × 108
+  expect(setPath.mock.calls.at(-1)![0][0][0]).toBe(54);
 });
 
 it('restores a current SVG immediately when a painted renderer becomes unavailable offscreen', () => {
@@ -181,7 +184,9 @@ it('restores a current SVG immediately when a painted renderer becomes unavailab
   expect(silkProps!.onNotReady).toBeTypeOf('function');
   silkProps!.onNotReady!();
   expect(nodes.get('ribbon')!.dataset.silkReady).toBe('false');
-  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/^M-30.0,/);
+  // rebuilt for the current 500 px layer: the right end sits at 1.06 × 500
+  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/^M32\.0,/);
+  expect(nodes.get('ribbon-body')!.attrs.d).toMatch(/ 530\.0,[\d.-]+$/);
   expect(frames.size).toBe(0);
 });
 
@@ -193,7 +198,9 @@ it('refreshes the handoff centerline on read while the physics loop is idle', as
   now = 3000;
   nodes.get('ribbon')!.clientWidth = 500;
   const current = getHeroHandoff().ribbonPath!;
-  expect(current[0][0]).toBe(-46);
+  // the join stays pinned; the right end follows the new 500 px width (530 − 16 viewport offset)
+  expect(current[0][0]).toBe(16);
+  expect(current[4][0]).toBe(514);
   expect(current[2][2]).not.toBe(previous);
 });
 
@@ -218,8 +225,8 @@ it('publishes ready layout, reads the selected sign and current viewport path, a
   let handoff = getHeroHandoff();
   expect(handoff.signRect).toMatchObject({ x: 25, y: 150, width: 300, height: 240 });
   expect(handoff.ribbonViewport).toMatchObject({ x: -16, y: 100, width: 375, height: 520 });
-  expect(handoff.ribbonPath![0][0]).toBe(-38.5);
-  expect(handoff.ribbonPath![0][1]).toBeCloseTo(412.144);
+  expect(handoff.ribbonPath![0][0]).toBe(16);
+  expect(handoff.ribbonPath![0][1]).toBe(588);
   nodes.get('signwrap1')!.getBoundingClientRect = () => rect(40, 180, 250, 200);
   render('b'); handoff = getHeroHandoff();
   expect(handoff.signRect).toMatchObject({ x: 40, y: 180 });

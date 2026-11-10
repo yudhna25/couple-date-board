@@ -578,11 +578,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         // Ride inside the hero's ribbon layer (below the signs), like the ribbon
         // itself, so the pair passes behind the board instead of across its face.
         // This node is ours, not React's: we create it and remove it in finish().
-        // Desktop: the band crosses behind the sign, so the rider stays in the
-        // ribbon layer and passes behind it too. Phones: the band runs just under
-        // the sign and the rider stands on it, so it rides in front of the sign.
-        const narrow = (window.innerWidth || 0) < 600;
-        const host = (narrow ? ribbonEl?.parentElement : ribbonEl) ?? ribbonEl;
+        // The band crosses behind the sign on every viewport, so the rider rides
+        // in the ribbon layer and passes behind the sign with it.
+        const host = ribbonEl;
         const layerRect = host?.getBoundingClientRect?.();
         let riderWrap: HTMLElement | null = pairWrapRef.current;
         let riderImg: HTMLElement | null = pairImgRef.current;
@@ -590,7 +588,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         let originY = 0;
         if (host && layerRect && typeof document.createElement === 'function' && typeof host.appendChild === 'function') {
           const wrap = document.createElement('div');
-          wrap.className = `intro-rider intro-world-${world}${narrow ? ' is-front' : ''}`;
+          wrap.className = `intro-rider intro-world-${world}`;
           wrap.setAttribute('aria-hidden', 'true');
           const img = document.createElement('img');
           img.src = pairAsset.src;

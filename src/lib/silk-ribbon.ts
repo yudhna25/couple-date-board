@@ -3,10 +3,11 @@ import { contrastRatio } from './theme';
 import type { SilkMaterial } from '@/worlds/types';
 
 export type RibbonPoint = [number, number, number];
-/** twist: linear roll over the length (radians). wave: peak of a bounded,
+/** tieStart: hold the wave flex at 0 at u = 0 so a joined band meets it flat.
+ * twist: linear roll over the length (radians). wave: peak of a bounded,
  * travelling silk flex (radians, keep < π/2) — the band narrows and swells
  * but never turns its back, so the print stays readable. phase drives both. */
-export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number };
+export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number; tieStart?: boolean };
 
 export function isValidRibbonPath(points: RibbonPoint[]) {
   if (points.length < 2) return false;
@@ -95,7 +96,9 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     let angle = u * opts.twist;
     if (wave > 0) {
       const k = 2 * Math.PI * waveCycles * u;
-      angle += wave * (0.79 * Math.sin(k - phase) + 0.21 * Math.sin(k * 2.35 + 2 * phase));
+      // tieStart: flat at u = 0 (the join), full flex by 6 % of the length.
+      const tie = opts.tieStart ? Math.min(1, u / 0.06) : 1;
+      angle += tie * wave * (0.79 * Math.sin(k - phase) + 0.21 * Math.sin(k * 2.35 + 2 * phase));
     } else {
       angle += phase;
     }
