@@ -335,7 +335,10 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       if (document.body) document.body.style.overflow = prevBodyOverflow;
       if (document.documentElement) document.documentElement.style.overflow = prevDocOverflow;
 
-      root.remove?.();
+      // React owns this node and unmounts it after setDone(true); hide it now
+      // instead of removing it, or React's removeChild throws and the app crashes.
+      root.style.visibility = 'hidden';
+      root.style.pointerEvents = 'none';
 
       fireReveal();
       fireComplete();
@@ -549,7 +552,6 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
 
       scheduleTimer(() => {
         if (!lease || !stage.hasTarget) return;
-        pairWrapRef.current?.remove?.();
         finish();
       }, totalWithRibbonMs);
     };

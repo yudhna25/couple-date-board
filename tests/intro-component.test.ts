@@ -417,7 +417,10 @@ describe('Intro component', () => {
 
       expect(onReveal).toHaveBeenCalledOnce();
       expect(onComplete).toHaveBeenCalledOnce();
-      expect(rootNode.remove).toHaveBeenCalled();
+      // React owns the overlay node: the intro hides it and lets React unmount it.
+      // Removing it by hand makes React's own removeChild throw and crashes the app.
+      expect(rootNode.remove).not.toHaveBeenCalled();
+      expect(rootNode.style.visibility).toBe('hidden');
       expect(hero.sign.style.opacity).toBe('');
       expect(hero.ribbon.style.opacity).toBe('');
       expect(hero.getCurrentReveal()).toBe(1);

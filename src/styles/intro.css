@@ -66,11 +66,7 @@
   padding: 20px 18px 24px;
   box-sizing: border-box;
   text-align: center;
-  background: var(--paper, var(--card));
-  color: var(--fg, var(--ink));
-  border: var(--world-border-width) var(--world-border-style) var(--border);
-  border-radius: var(--world-sign-radius);
-  box-shadow: var(--shadow-lg);
+  /* Wear the world's own .sign skin so the landing hands over to an identical board. */
   transform-origin: 50% 50%;
   will-change: transform, translate, scale, rotate, opacity;
 }
@@ -93,11 +89,11 @@
   gap: 0.28em;
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.45rem, 4.6vw, 2.25rem);
-  line-height: 1.08;
+  font-size: min(3.2rem, 14cqw);
+  line-height: 1.04;
   letter-spacing: var(--world-display-tracking);
   text-transform: var(--world-display-transform);
-  color: var(--fg, var(--ink));
+  color: inherit;
 }
 
 .intro-word {
@@ -108,9 +104,9 @@
 }
 
 .intro-line {
-  margin: 8px 0 0;
-  font-size: clamp(0.88rem, 2.5vw, 1.02rem);
-  color: var(--muted);
+  margin: 10px 0 0;
+  font-size: min(1.05rem, 4.6cqw);
+  color: inherit;
   opacity: 0;
   will-change: transform, translate, opacity;
 }

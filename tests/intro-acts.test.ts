@@ -178,4 +178,26 @@ describe('intro acts', () => {
       expect(svg).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     }
   });
+
+  it('illustration acts carry anticipation and settle', () => {
+    const sig = getIntroSignature('illustration');
+    const [pop] = boardAct(sig, mobileStage);
+    expect(pop.keyframes.length).toBeGreaterThanOrEqual(4);
+    // overshoot past 1 then settle back to exactly 1
+    const scales = pop.keyframes.map((kf) => Number(String(kf.scale)));
+    expect(Math.max(...scales)).toBeGreaterThan(1);
+    expect(scales[scales.length - 1]).toBe(1);
+
+    for (const who of ['girl', 'boy'] as const) {
+      expect(enterAct(sig, mobileStage, who).keyframes.length).toBeGreaterThanOrEqual(5);
+    }
+
+    // toss wind-up: the couple crouches (moves down) before leaping up
+    const { couple } = tossActs(sig, mobileStage);
+    for (const act of couple) {
+      const ys = act.keyframes.map((kf) => Number(String(kf.translate).split(/\s+/)[1]?.replace('px', '')));
+      expect(ys[1]).toBeGreaterThan(0);
+      expect(ys[2]).toBeLessThan(0);
+    }
+  });
 });
