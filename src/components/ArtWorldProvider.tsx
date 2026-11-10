@@ -15,14 +15,10 @@ export interface ArtWorldProviderProps {
 export function ArtWorldProvider({ artStyle, children }: ArtWorldProviderProps) {
   const style = resolveArtStyle(artStyle);
   useEffect(() => {
+    // Undefined means the page has not applied a theme yet. Preserve boot memory.
     if (artStyle === undefined) return;
-    const root = document.documentElement;
-    const previous = root.getAttribute('data-art-style');
-    root.setAttribute('data-art-style', style);
-    return () => {
-      if (previous === null) root.removeAttribute('data-art-style');
-      else root.setAttribute('data-art-style', previous);
-    };
+    // This provider owns the active root style; cleanup must not undo it.
+    document.documentElement.setAttribute('data-art-style', style);
   }, [artStyle, style]);
   return <ArtWorldContext.Provider value={style}>{children}</ArtWorldContext.Provider>;
 }

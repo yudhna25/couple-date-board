@@ -20,6 +20,7 @@ import { NotificationCenter } from '@/components/notifications/NotificationCente
 import { requestMutation, readMutationData, setMutationViewer } from '@/lib/request';
 import { themeEditPatch } from '@/lib/theme-edit';
 import { resolveThemeVariables } from '@/lib/theme';
+import { resolveArtStyle } from '@/lib/art-worlds';
 import { parseIntroMemory, serializeIntroMemory } from '@/lib/intro-memory';
 import { SEED_THEME } from '@/lib/seed-data';
 import { burstHearts } from '@/lib/hearts';
@@ -120,7 +121,7 @@ export default function CoupleDateBoardApp() {
     for (const [k, v] of Object.entries(vars)) {
       document.documentElement.style.setProperty(k, v);
     }
-    setPreviewStyle(cfg.artStyle);
+    setPreviewStyle(resolveArtStyle(cfg.artStyle));
   }, []);
 
   /** Puts one /api/dates response on screen. Returns false when the session has expired. */

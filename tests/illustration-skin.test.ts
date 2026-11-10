@@ -22,7 +22,12 @@ it('draws four small undistorted corners with non-scaling strokes', () => {
   for (const [path] of markup.matchAll(/<path\b[^>]*>/g)) expect(path).toContain('vector-effect="non-scaling-stroke"');
   expect(declarations('.illustration-sign-flourish', 'width')).toContain('14px');
   expect(declarations('.illustration-sign-flourish', 'height')).toContain('14px');
+  expect(declarations('.illustration-sign-flourish', 'position')).toContain('absolute');
+  expect(declarations('.illustration-sign-flourish', 'fill')).toContain('none');
+  expect(declarations('.illustration-sign-flourish', 'stroke')).toContain('currentColor');
   expect(declarations('.illustration-sign-flourish', 'stroke-width')).toContain('1.5');
+  expect(declarations('.world-frame-sign', 'width')).toContain('calc(100% - 8px)');
+  expect(declarations('.world-frame-sign', 'height')).toContain('calc(100% - 8px)');
 });
 
 it('keeps corners in the side gutters below the eyelets and away from sign content', () => {
