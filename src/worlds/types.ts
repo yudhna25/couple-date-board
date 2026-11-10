@@ -1,4 +1,4 @@
-﻿import type { FontPair } from '@/types/domain';
+import type { FontPair } from '@/types/domain';
 import type { ArtColorToken, WorldToken } from './art-worlds';
 
 export type WorldTokenKey = WorldToken;
@@ -15,6 +15,20 @@ export interface PreloaderSkin {
   ribbonClass: string;
 }
 
+export interface IntroSignature {
+  board: 'pop' | 'slam' | 'glitch' | 'crt' | 'bubble' | 'drop';
+  enter: 'hop' | 'dash' | 'blink' | 'roll' | 'bounce' | 'step';
+  toss: 'spring' | 'impact' | 'pulse' | 'double' | 'jelly' | 'step';
+  run: 'glide' | 'sprint' | 'hover' | 'skate' | 'skip' | 'sprite';
+  particle: 'heart' | 'petal' | 'spark' | 'note' | 'candy' | 'coin';
+  overshoot: number;
+  squash: number;
+  steps: number;
+}
+
+export type Fit = { scale?: number; dx?: number; dy?: number };
+export type IntroFit = { girl?: Fit; boy?: Fit; pair?: Fit };
+
 export type SilkMaterial = {
   kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel';
   /** CSS custom-property names, resolved from the active palette at runtime. */
@@ -27,6 +41,8 @@ export type SilkMaterial = {
 
 export interface WorldPack {
   silk: SilkMaterial;
+  intro?: Partial<IntroSignature>;
+  introFit?: IntroFit;
   id: string;
   label: string;
   description: string;

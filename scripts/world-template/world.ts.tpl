@@ -4,6 +4,17 @@ import type { WorldPack } from '../types';
 // Mọi chỗ có chữ "SỬA" bên dưới là chỗ bạn nên thay.
 export const __CAMEL__World: WorldPack = {
   silk: { kind: 'satin', base: '--hot', edge: '--border', sheen: 0.45 },
+  // SỬA: chữ ký intro của style (thiếu trường nào sẽ lấy mặc định của Illustration).
+  intro: {
+    board: 'pop',
+    enter: 'hop',
+    toss: 'spring',
+    run: 'glide',
+    particle: 'heart',
+    overshoot: 0.06,
+    squash: 0.14,
+    steps: 0,
+  },
   // SỬA: id giữ nguyên (khớp tên thư mục); label/description/paletteLabel hiện trong tab Theme.
   id: '__ID__',
   label: '__LABEL__',

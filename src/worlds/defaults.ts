@@ -1,6 +1,17 @@
-import type { PreloaderSkin } from './types';
+import type { IntroSignature, PreloaderSkin } from './types';
 
 export const DEFAULT_PRELOADER: PreloaderSkin = { counter: 'ink', ribbonClass: 'ribbon-fabric' };
+
+export const DEFAULT_INTRO: IntroSignature = {
+  board: 'pop',
+  enter: 'hop',
+  toss: 'spring',
+  run: 'glide',
+  particle: 'heart',
+  overshoot: 0.06,
+  squash: 0.14,
+  steps: 0,
+};
 
 import type { MaterialToken } from './art-worlds';
 

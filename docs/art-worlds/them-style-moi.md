@@ -18,7 +18,7 @@ Id dùng chữ thường, số và dấu gạch ngang, bắt đầu bằng chữ
 
 | File | Vai trò |
 | --- | --- |
-| `world.ts` | Dữ liệu thuần: tên, mô tả, font, bảng màu, token, kiểu mascot. Chạy được ở server. |
+| `world.ts` | Dữ liệu thuần: tên, mô tả, font, bảng màu, token, chữ ký `intro`, kiểu mascot. Chạy được ở server. |
 | `skin.css` | CSS trang trí riêng cho world. |
 | `ui.tsx` | Phần giao diện client: gom `icons`, `bow` (và `frames` nếu có). |
 | `icons.tsx` | Icon riêng của world. Icon nào không vẽ sẽ dùng icon của Illustration. |
@@ -40,6 +40,7 @@ Trong `world.ts` có tuỳ chọn `readableToggle: true`: bật nếu font body 
 
 - Icon thiếu trong pack: dùng icon cùng tên của Illustration (không báo lỗi).
 - Token thiếu trong `tokens`: lấy giá trị mặc định từ `src/worlds/defaults.ts`.
+- Chữ ký `intro`: khai báo khối `intro: { board, enter, toss, run, particle, overshoot, squash, steps }` (và tuỳ chọn `introFit`) trong `world.ts`. Nếu bỏ trống `intro` hoặc có trường ngoài danh sách/khoảng cho phép, trường đó tự rơi về `DEFAULT_INTRO` (chữ ký của Illustration).
 - Mascot: `mascots: 'illustration'` dùng chung ảnh Illustration; `mascots: 'pack'` cần đủ 12 ảnh, ảnh lỗi sẽ rơi về ảnh Illustration.
 - Theme đã lưu có `artStyle` không còn đăng ký (pack bị xoá): hiển thị như Illustration ở mọi nơi, không báo lỗi.
 
