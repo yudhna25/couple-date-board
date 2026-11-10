@@ -27,6 +27,12 @@
   font-family: var(--font-sans);
 }
 
+/* Set by the boot script when the intro already played this session (or motion
+   is reduced): the SSR overlay must not flash while JS loads. */
+:root[data-intro-skip] .intro:not(.is-replay) {
+  display: none;
+}
+
 .intro:focus {
   outline: none;
 }
@@ -186,4 +192,34 @@
   .intro {
     display: none !important;
   }
+}
+
+/* The pair that pulls the ribbon. Desktop: inside the hero's .ribbon layer
+   (below the signs), passing behind the board like the ribbon. Phones: the band
+   runs under the sign, so the rider is placed in front of it (.is-front). */
+.intro-rider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: clamp(116px, 12vw, 180px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: translate, opacity;
+}
+
+.intro-rider.is-front {
+  z-index: 3;
+}
+
+.intro-rider > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 80%;
+  will-change: transform;
+}
+
+.intro-rider.intro-world-pixel > img {
+  image-rendering: pixelated;
 }

@@ -12,6 +12,8 @@ export interface SilkRendererOptions {
   width: number;
   twist: number;
   twistSpeed?: number;
+  /** Bounded silk flex peak in radians (see StripOptions.wave). */
+  wave?: number;
   frame?: SilkFrame | null;
   segments: number;
   /** Omit to follow documentElement.dataset.artStyle. */
@@ -45,7 +47,7 @@ const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
   const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
-  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0 };
+  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0 };
   let currentPoints = options.points;
   const twistSpeed = Number.isFinite(options.twistSpeed) ? options.twistSpeed! : 0;
   let hasPath = isValidRibbonPath(options.points), needsClear = false, hasDrawn = false;

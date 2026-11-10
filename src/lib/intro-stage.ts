@@ -8,6 +8,7 @@ export interface IntroStage {
   floorY: number;              // y the couple land on
   flightPeakY: number;         // top of the flight arc (desktop) or off-screen y (mobile)
   hasTarget: boolean;          // signRect !== null
+  vh: number;                  // viewport height, so falls can leave the screen
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -34,7 +35,8 @@ export function introStage(input: {
   const boardW = signRect ? signRect.w : fallbackW;
   const boardH = signRect ? signRect.h : fallbackH;
 
-  let coupleHeight = clamp(vw * 0.3, 96, 190);
+  // Big, Designathon-scale characters: each about 40 % of a phone's width.
+  let coupleHeight = desktop ? clamp(vh * 0.42, 200, 400) : clamp(vw * 0.6, 120, 260);
   let scale = desktop ? clamp((vh - 70 - coupleHeight) / boardH, 1, 1.3) : 1;
 
   // Ensure the centred board + couple (overlapping by 12 px) fit within the viewport height (e.g. 812×375 landscape).
@@ -75,7 +77,8 @@ export function introStage(input: {
 
   const girlW = coupleHeight * girlAspect;
   const boyW = coupleHeight * boyAspect;
-  const gap = clamp((centredW - girlW - boyW) * 0.18, 8, 28);
+  // They lean into each other: a small negative gap overlaps the pair.
+  const gap = -Math.round(Math.min(girlW, boyW) * (desktop ? 0.08 : 0.14));
   const pairW = girlW + gap + boyW;
   const pairLeft = clamp((vw - pairW) / 2, 0, Math.max(0, vw - pairW));
 
@@ -108,5 +111,6 @@ export function introStage(input: {
     floorY,
     flightPeakY,
     hasTarget,
+    vh,
   };
 }

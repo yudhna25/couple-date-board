@@ -27,7 +27,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="vi" data-theme-mode="auto" className={fontVariableClasses} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: `try{(${bootIntro.toString()})(document.documentElement,localStorage.getItem('cdb-intro'),${JSON.stringify(ART_STYLES)});if(localStorage.getItem('cdb-readable-body')==='1')document.documentElement.setAttribute('data-readable-body','1')}catch(e){}` }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: `try{(${bootIntro.toString()})(document.documentElement,localStorage.getItem('cdb-intro'),${JSON.stringify(ART_STYLES)});try{if(sessionStorage.getItem('cdb-preloader-seen')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('data-intro-skip','1')}catch(e){}if(localStorage.getItem('cdb-readable-body')==='1')document.documentElement.setAttribute('data-readable-body','1')}catch(e){}` }} /></head>
       <body>{children}</body>
     </html>
   );

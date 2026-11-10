@@ -109,6 +109,8 @@ export function catmullRomToSvgPath(points: ReadonlyArray<readonly [number, numb
  */
 interface RibbonPointOptions {
   centerY?: number;
+  /** Total climb from the left end to the right end; defaults to a width-capped slope. */
+  rise?: number;
   lead?: { x: number; y: number };
   wave?: (k: number) => number;
 }
@@ -126,7 +128,7 @@ export function ribbonPoints(
   target: Array<[number, number] | [number, number, number]> = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 ): Array<[number, number] | [number, number, number]> {
   const yc = opts.centerY ?? H * 0.62;
-  const rise = Math.min(H * 0.42, W * 0.22);
+  const rise = opts.rise ?? Math.min(H * 0.42, W * 0.22);
   const leadX = opts.lead?.x ?? 0, leadY = opts.lead?.y ?? 0;
   for (let i = 0; i < RIBBON_FRACTIONS.length; i++) {
     const f = RIBBON_FRACTIONS[i];

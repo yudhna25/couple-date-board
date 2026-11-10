@@ -4,6 +4,7 @@ import { registerHeroHandoff } from '@/lib/hero-handoff';
 import { INTRO_BEATS, flightSeconds, introDuration } from '@/components/intro/sequence';
 
 const hooks = vi.hoisted(() => ({
+  lastRan: false,
   cursor: 0,
   slots: [] as any[],
   effects: [] as (() => void)[],
@@ -133,6 +134,12 @@ class FakeNode extends EventTarget {
     allAnimations.push(anim);
     return anim as unknown as Animation;
   }
+  children: FakeNode[] = [];
+  className = '';
+  appendChild(child: FakeNode) {
+    this.children.push(child);
+    return child;
+  }
   querySelector(sel: string) {
     return getNode(sel);
   }
@@ -157,7 +164,15 @@ function getNode(key: string): FakeNode {
   return nodes.get(key)!;
 }
 
+// Render until no layout/effects are queued, the way React settles a commit:
+// the first pass is the hydration-safe shell, the second mounts the stage.
 function renderIntro(replay = false): React.ReactElement<Record<string, any>> | null {
+  let tree = renderOnce(replay);
+  for (let i = 0; i < 3 && hooks.lastRan; i++) tree = renderOnce(replay);
+  return tree;
+}
+
+function renderOnce(replay: boolean): React.ReactElement<Record<string, any>> | null {
   hooks.cursor = 0;
   const tree = Intro({
     replay,
@@ -191,7 +206,9 @@ function renderIntro(replay = false): React.ReactElement<Record<string, any>> | 
   }
 
   if (tree) visit(tree);
-  hooks.effects.splice(0).forEach((fn) => fn());
+  const queued = hooks.effects.splice(0);
+  hooks.lastRan = queued.length > 0;
+  queued.forEach((fn) => fn());
   return tree;
 }
 
@@ -304,6 +321,7 @@ beforeEach(() => {
     documentElement: docEl,
     fonts: { ready: Promise.resolve() },
     querySelector: (sel: string) => (nodes.has(sel) ? nodes.get(sel)! : null),
+    createElement: () => new FakeNode(),
   });
   win = Object.assign(new EventTarget(), {
     innerWidth: 375,
@@ -351,6 +369,19 @@ describe('Intro component', () => {
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
+  it('first render matches the server even when already seen in a non-default world (no hydration mismatch)', () => {
+    stored.set('cdb-preloader-seen', '1');
+    doc.documentElement.setAttribute('data-art-style', 'pixel');
+    hooks.cursor = 0;
+    const first = renderOnce(false);
+    expect(first).not.toBeNull();
+    expect(first!.props.className).toBe('intro intro-world-illustration');
+    // settling then skips without ever playing
+    renderIntro();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(renderIntro()).toBeNull();
+  });
+
   it('completes a full run with a hero target: onReveal at 3.47 s, land at flight end, ribbon 0 -> 1, onComplete at introDuration', async () => {
     const hero = setupHeroTarget();
     const tree = renderIntro();
@@ -385,6 +416,29 @@ describe('Intro component', () => {
     expect(onComplete).toHaveBeenCalledOnce();
     expect(hero.getCurrentReveal()).toBe(1);
     expect(renderIntro()).toBeNull();
+  });
+
+  it('drops the title off the board at take-off and rides the pair inside the ribbon layer, removing it at the end', async () => {
+    const hero = setupHeroTarget();
+    renderIntro();
+    await prepIntro();
+
+    await vi.advanceTimersByTimeAsync(Math.round(INTRO_BEATS.land * 1000) + 10);
+    const title = getNode('display-title sign-title intro-title');
+    const fall = title.animations.at(-1)!;
+    expect(fall.keyframes.at(-1)).toMatchObject({ opacity: 0 });
+
+    await vi.advanceTimersByTimeAsync(5200 - Math.round(INTRO_BEATS.land * 1000) - 10);
+    expect(hero.ribbon.children).toHaveLength(1);
+    const rider = hero.ribbon.children[0];
+    expect(rider.className).toContain('intro-rider');
+    // tip at viewport (x, 200) minus the layer origin (0, 80)
+    expect(rider.style.translate).toMatch(/px 120px$/);
+    expect(rider.style.opacity).toBe('1');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(rider.remove).toHaveBeenCalled();
   });
 
   it('completes a full run without a hero target: no lease calls, onReveal at 3.47 s, onComplete at guest introDuration', async () => {

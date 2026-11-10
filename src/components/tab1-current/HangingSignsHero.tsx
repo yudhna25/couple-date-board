@@ -157,6 +157,20 @@ export function HangingSignsHero({
         if (!el) return;
         boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
       });
+      // Phones: the sign covers most of the width, so a ribbon through its middle
+      // hides behind it. Run the band just under the sign instead, its right end
+      // tucking behind the corner, so the print reads across the whole screen.
+      const layer = ribbonLayerRef.current?.getBoundingClientRect();
+      const sign = signRefs.current[selectedIndexRef.current] ?? signRefs.current[0];
+      const signRect = sign?.getBoundingClientRect();
+      if (layer && signRect && ribbonW < 600 && signRect.height > 0) {
+        const below = signRect.bottom - layer.top + ribbonWidth * 0.15;
+        ribbonOptions.centerY = Math.min(heroH - ribbonWidth * 0.5 - 4, below);
+        ribbonOptions.rise = ribbonWidth * 0.35;
+      } else {
+        ribbonOptions.centerY = undefined;
+        ribbonOptions.rise = undefined;
+      }
       const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
       if (textEl && typeof textEl.getComputedTextLength === 'function') {
         ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
@@ -197,7 +211,7 @@ export function HangingSignsHero({
     let held = false;
     let heldAt = 0, heldMs = 0;
     const wave = (k: number) => (reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
-    const ribbonOptions = { lead: springs.current[0], wave };
+    const ribbonOptions: { lead: { x: number; y: number }; wave: (k: number) => number; centerY?: number; rise?: number } = { lead: springs.current[0], wave };
     const updateRibbonPath = (now: number) => {
       if (held) return ribbonPathRef.current;
       ribbonTime = reducedMotion ? 0 : (now-heldMs) * 0.001;
@@ -633,7 +647,7 @@ export function HangingSignsHero({
             </text>
           </svg>
           <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
-            width={silkWidth} twist={Math.PI * 2.5} twistSpeed={0.22} pauseWhileScrolling
+            width={silkWidth} twist={0} wave={1.45} twistSpeed={0.5} pauseWhileScrolling
             onReady={() => {
               if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
             }}

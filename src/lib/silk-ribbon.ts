@@ -3,7 +3,10 @@ import { contrastRatio } from './theme';
 import type { SilkMaterial } from '@/worlds/types';
 
 export type RibbonPoint = [number, number, number];
-export type StripOptions = { width: number; twist: number; segments: number; phase?: number };
+/** twist: linear roll over the length (radians). wave: peak of a bounded,
+ * travelling silk flex (radians, keep < π/2) — the band narrows and swells
+ * but never turns its back, so the print stays readable. phase drives both. */
+export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number };
 
 export function isValidRibbonPath(points: RibbonPoint[]) {
   if (points.length < 2) return false;
@@ -60,6 +63,9 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     distances[i] = distances[i - 1] + Math.hypot(centers[at] - centers[prev], centers[at + 1] - centers[prev + 1], centers[at + 2] - centers[prev + 2]);
   }
   target.totalLength = distances[segments];
+  const wave = Number.isFinite(opts.wave) ? Math.max(0, opts.wave!) : 0;
+  // About one full flex every 18 band-widths, at least most of one per ribbon.
+  const waveCycles = Math.max(0.8, target.totalLength / (opts.width * 18));
   let sx = 0, sy = 1, sz = 0;
   for (let i = 0; i <= segments; i++) {
     const prev = Math.max(0, i - 1) * 3;
@@ -85,7 +91,14 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     sx = px / magnitude; sy = py / magnitude; sz = pz / magnitude;
     const nx = ty * sz - tz * sy, ny = tz * sx - tx * sz, nz = tx * sy - ty * sx;
     const u = distances[segments] > 1e-7 ? distances[i] / distances[segments] : i / segments;
-    const angle = u * opts.twist + (opts.phase ?? 0);
+    const phase = opts.phase ?? 0;
+    let angle = u * opts.twist;
+    if (wave > 0) {
+      const k = 2 * Math.PI * waveCycles * u;
+      angle += wave * (0.79 * Math.sin(k - phase) + 0.21 * Math.sin(k * 2.35 + 2 * phase));
+    } else {
+      angle += phase;
+    }
     const c = Math.cos(angle), s = Math.sin(angle);
     // +v follows the twisted side, not the transported untwisted frame. After
     // the model/camera reflections, its y is CSS y: negative points screen-up.

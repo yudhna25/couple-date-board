@@ -128,8 +128,10 @@ it('feeds physics into the same reusable CSS-pixel path and respects pause/resum
   expect(setPath).toHaveBeenCalledOnce();
   const path = setPath.mock.calls[0][0];
   const tuples = [...path];
-  expect(path[0][0]).toBe(-22.5); expect(path[0][1]).toBeCloseTo(368.6); expect(path[0][2]).toBe(0);
-  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(276.2); expect(Math.abs(path[4][2])).toBeGreaterThan(5);
+  // Phone: the band runs just under the sign (bottom 290 in layer space + 0.15 × 64)
+  // with a gentle 0.35 × 64 rise, so its print is not hidden behind the sign.
+  expect(path[0][0]).toBe(-22.5); expect(path[0][1]).toBeCloseTo(312.144); expect(path[0][2]).toBe(0);
+  expect(path[4][0]).toBe(397.5); expect(path[4][1]).toBeCloseTo(287.056); expect(Math.abs(path[4][2])).toBeGreaterThan(5);
   tick(16); tick(32);
   expect(setPath.mock.calls.at(-1)![0]).toBe(path);
   path.forEach((p: unknown, i: number) => expect(p).toBe(tuples[i]));
@@ -154,8 +156,10 @@ it.each([[375, 64], [1440, 108], [1920, 116]])('sizes the rolling silk for a %i 
   Object.assign(win, { innerWidth: viewport });
   render(); render();
   expect(silkProps!.width).toBe(width);
-  expect(silkProps!.twist).toBeGreaterThanOrEqual(2 * Math.PI);
-  expect(silkProps!.twist).toBeLessThanOrEqual(3 * Math.PI);
+  // A full roll shows the blank back; a bounded flex keeps the print facing out.
+  expect(silkProps!.twist).toBe(0);
+  expect(silkProps!.wave).toBeGreaterThan(1);
+  expect(silkProps!.wave).toBeLessThan(Math.PI / 2);
   expect(silkProps!.twistSpeed).toBeGreaterThan(0);
 });
 
@@ -215,12 +219,15 @@ it('publishes ready layout, reads the selected sign and current viewport path, a
   expect(handoff.signRect).toMatchObject({ x: 25, y: 150, width: 300, height: 240 });
   expect(handoff.ribbonViewport).toMatchObject({ x: -16, y: 100, width: 375, height: 520 });
   expect(handoff.ribbonPath![0][0]).toBe(-38.5);
-  expect(handoff.ribbonPath![0][1]).toBeCloseTo(468.6);
+  expect(handoff.ribbonPath![0][1]).toBeCloseTo(412.144);
   nodes.get('signwrap1')!.getBoundingClientRect = () => rect(40, 180, 250, 200);
   render('b'); handoff = getHeroHandoff();
   expect(handoff.signRect).toMatchObject({ x: 40, y: 180 });
+  const beforeScroll = handoff.ribbonPath![0][1];
+  // A 200 px scroll moves the layer and the sign together; the viewport path follows.
   nodes.get('ribbon')!.getBoundingClientRect = () => rect(-16, -100, 375, 520);
-  expect(getHeroHandoff().ribbonPath![0][1]).toBeCloseTo(268.6);
+  nodes.get('signwrap1')!.getBoundingClientRect = () => rect(40, -20, 250, 200);
+  expect(getHeroHandoff().ribbonPath![0][1]).toBeCloseTo(beforeScroll - 200);
   const late = vi.fn(); const stopLate = subscribeHeroHandoff(late); expect(late).toHaveBeenCalledOnce();
   unsubscribe(); stopLate();
   for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();

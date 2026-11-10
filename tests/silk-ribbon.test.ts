@@ -55,12 +55,15 @@ describe('silk strip', () => {
     expect(print.g).toBeCloseTo(printV);
     expect(print.a).toBe(1);
   });
-  it('suppresses print through either orientation switch and keeps reverse faces plain', () => {
+  it('suppresses print through either orientation switch and prints the reverse face upright', () => {
     for (const direction of [-.1, 0, .1]) expect(samplePrint(direction, 1).a).toBe(0);
     for (const side of [-.1, 0, .1]) expect(samplePrint(1, side).a).toBe(0);
     expect(samplePrint(1, .21).a).toBeCloseTo(.5);
     expect(samplePrint(1, -.21).a).toBeCloseTo(.5);
-    expect(samplePrint(-1, -1, false).a).toBe(0);
+    // The reverse face carries the same upright, unmirrored print as the front.
+    const back = samplePrint(-1, -1, false), front = samplePrint(-1, -1, true);
+    expect(back.a).toBe(1);
+    expect([back.r, back.g]).toEqual([front.r, front.g]);
     expect(samplePrint(1, 1, true, 0).a).toBe(0);
   });
   it('uses zero side direction when the twisted width has no screen projection', () => {
@@ -650,5 +653,21 @@ describe('silk renderer lifecycle', () => {
     loaded(); for (let i = 0; i < 4; i++) await Promise.resolve();
     expect(context.fillText).not.toHaveBeenCalled();
     expect(doc.createElement).not.toHaveBeenCalled();
+  });
+
+  it('wave twist bends the band like silk but never turns its back', () => {
+    const path: [number, number, number][] = [[0, 0, 0], [300, 120, 0], [700, -40, 0], [1100, 160, 0]];
+    for (const phase of [0, 0.7, 2.1, 4.4, 6.1]) {
+      const strip = fillStrip(path, { width: 56, twist: 0, wave: 1.45, segments: 160, phase });
+      let minAbsCos = 1;
+      const first = Math.sign(strip.normals[2]);
+      for (let i = 0; i <= 160; i++) {
+        const nz = strip.normals[i * 6 + 2];
+        expect(Math.sign(nz)).toBe(first);
+        minAbsCos = Math.min(minAbsCos, Math.abs(nz));
+      }
+      // it still visibly folds somewhere (narrows), the way silk does
+      expect(minAbsCos).toBeLessThan(0.6);
+    }
   });
 });

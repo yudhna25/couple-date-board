@@ -103,6 +103,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const boardInnerRef = useRef<HTMLDivElement | null>(null);
   const boardAccentRef = useRef<HTMLDivElement | null>(null);
   const lineRef = useRef<HTMLParagraphElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const girlWrapRef = useRef<HTMLDivElement | null>(null);
   const girlIdleRef = useRef<HTMLDivElement | null>(null);
   const girlImgRef = useRef<HTMLImageElement | null>(null);
@@ -123,8 +124,15 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const completedRef = useRef(false);
   const finishRef = useRef<() => void>(() => {});
 
-  const [done, setDone] = useState<boolean>(() => shouldSkipInitially(replay));
-  const [world] = useState<ArtStyle>(() => readInitialWorld());
+  // Server and first client render must match: start neutral, then resolve the
+  // world and the skip decision in a layout effect, before the first paint.
+  const [done, setDone] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [world, setWorld] = useState<ArtStyle>('illustration');
+  useLayoutEffect(() => {
+    setWorld(readInitialWorld());
+    setMounted(true);
+  }, []);
 
   const girlAsset = resolveArtAsset(world, 'girl');
   const boyAsset = resolveArtAsset(world, 'boy');
@@ -156,6 +164,10 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       completeCallbackRef.current();
     };
 
+    if (!mounted) return;
+    if (replay) {
+      try { document.documentElement?.removeAttribute?.('data-intro-skip'); } catch { /* ignore */ }
+    }
     if (done || shouldSkipInitially(replay)) {
       fireReveal();
       fireComplete();
@@ -179,6 +191,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const rafs = new Set<number>();
     const animations: Animation[] = [];
+    let rider: HTMLElement | null = null;
 
     const previousFocus = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
     const prevBodyOverflow = document.body?.style.overflow ?? '';
@@ -321,6 +334,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         unsubHero = null;
       }
 
+      rider?.remove();
+      rider = null;
+
       if (lease) {
         const activeLease = lease;
         lease = null;
@@ -446,6 +462,23 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         runAct(boardXRef.current, flight.x);
         runAct(boardYRef.current, flight.y);
 
+        // The words fall off the board as it takes off, so it lands clean and
+        // the real sign's own content takes over without a text swap.
+        const fallOff: Act = {
+          keyframes: [
+            { offset: 0, opacity: 1, translate: '0px 0px', rotate: '0deg' },
+            { offset: 0.3, opacity: 1, translate: '0px 10px', rotate: '3deg' },
+            { offset: 1, opacity: 0, translate: '0px 90px', rotate: '8deg' },
+          ],
+          options: {
+            duration: 420,
+            easing: sig.steps > 0 ? `steps(${sig.steps})` : 'cubic-bezier(0.5, 0, 0.9, 0.6)',
+            fill: 'forwards',
+          },
+        };
+        runAct(titleRef.current, fallOff);
+        runAct(lineRef.current, { ...fallOff, options: { ...fallOff.options, delay: 40 } });
+
         runAct(backdropRef.current, {
           keyframes: [
             { offset: 0, opacity: 1 },
@@ -498,6 +531,37 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         let hasTip = false;
         let elapsedMs = 0;
 
+        // Ride inside the hero's ribbon layer (below the signs), like the ribbon
+        // itself, so the pair passes behind the board instead of across its face.
+        // This node is ours, not React's: we create it and remove it in finish().
+        // Desktop: the band crosses behind the sign, so the rider stays in the
+        // ribbon layer and passes behind it too. Phones: the band runs just under
+        // the sign and the rider stands on it, so it rides in front of the sign.
+        const narrow = (window.innerWidth || 0) < 600;
+        const host = (narrow ? ribbonEl?.parentElement : ribbonEl) ?? ribbonEl;
+        const layerRect = host?.getBoundingClientRect?.();
+        let riderWrap: HTMLElement | null = pairWrapRef.current;
+        let riderImg: HTMLElement | null = pairImgRef.current;
+        let originX = 0;
+        let originY = 0;
+        if (host && layerRect && typeof document.createElement === 'function' && typeof host.appendChild === 'function') {
+          const wrap = document.createElement('div');
+          wrap.className = `intro-rider intro-world-${world}${narrow ? ' is-front' : ''}`;
+          wrap.setAttribute('aria-hidden', 'true');
+          const img = document.createElement('img');
+          img.src = pairAsset.src;
+          img.alt = '';
+          img.draggable = false;
+          img.className = 'couple-art intro-pair-img';
+          wrap.appendChild(img);
+          host.appendChild(wrap);
+          rider = wrap;
+          riderWrap = wrap;
+          riderImg = img;
+          originX = layerRect.left;
+          originY = layerRect.top;
+        }
+
         const applyTip = (x: number, y: number, tx: number, ty: number, progress: number) => {
           if (!hasTip) {
             smoothTx = tx;
@@ -507,12 +571,12 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
             smoothTx += (tx - smoothTx) * 0.2;
             smoothTy += (ty - smoothTy) * 0.2;
           }
-          if (pairWrapRef.current) {
-            pairWrapRef.current.style.opacity = '1';
-            pairWrapRef.current.style.translate = `${Math.round(x * 10) / 10}px ${Math.round(y * 10) / 10}px`;
+          if (riderWrap) {
+            riderWrap.style.opacity = '1';
+            riderWrap.style.translate = `${Math.round((x - originX) * 10) / 10}px ${Math.round((y - originY) * 10) / 10}px`;
           }
-          if (pairImgRef.current) {
-            pairImgRef.current.style.transform = runPose(sig, smoothTx, smoothTy, progress);
+          if (riderImg) {
+            riderImg.style.transform = runPose(sig, smoothTx, smoothTy, progress);
           }
         };
 
@@ -542,8 +606,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
           stepPull(progress);
           if (!disposed && progress < 1) {
             scheduleRaf(tick);
-          } else if (!disposed && pairWrapRef.current) {
-            pairWrapRef.current.style.opacity = '0';
+          } else if (!disposed && riderWrap) {
+            riderWrap.style.opacity = '0';
           }
         };
 
@@ -670,14 +734,14 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         finish();
       }
     };
-  }, [replay]);
+  }, [replay, mounted]);
 
   if (done) return null;
 
   return (
     <div
       ref={rootRef}
-      className={`intro intro-world-${world}`}
+      className={`intro intro-world-${world}${replay ? ' is-replay' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Our Date Board"
@@ -687,6 +751,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     >
       <div ref={backdropRef} className="intro-backdrop" aria-hidden="true" />
 
+      {mounted && (<>
+
       <div ref={boardXRef} className="intro-board-x" aria-hidden="true">
         <div ref={boardYRef} className="intro-board-y">
           <div ref={boardDipRef} className="intro-board-dip">
@@ -695,7 +761,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
               <div className="eye l" />
               <div className="eye r" />
               <div ref={boardAccentRef} className="intro-board-accent" />
-              <h1 className="display-title sign-title intro-title">
+              <h1 ref={titleRef} className="display-title sign-title intro-title">
                 {TITLE_WORDS.map((word, i) => (
                   <span
                     key={word}
@@ -772,6 +838,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
           className="couple-art intro-pair-img"
         />
       </div>
+      </>)}
     </div>
   );
 }

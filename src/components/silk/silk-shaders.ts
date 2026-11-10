@@ -64,7 +64,7 @@ export const silkFragment = /* glsl */ `
       vec3 halfVector = normalize(light + vec3(0.0, 0.0, 1.0));
       float shine = max(dot(n, halfVector), 0.0);
       float specular = (pow(shine, 24.0) * 1.6 + pow(shine, 5.0) * 0.2) * uSheen;
-      if (!gl_FrontFacing) { shade *= 0.68; specular *= 0.28; }
+      if (!gl_FrontFacing) { shade *= 0.9; specular *= 0.6; }
       vec3 lit = mix(fabric * shade, uHighlight, min(0.85, specular));
       if (uKind < 0.5 || (uKind > 3.5 && uKind < 4.5)) {
         lit *= 1.0 - 0.18 * smoothstep(0.65, 1.0, across);
@@ -73,9 +73,10 @@ export const silkFragment = /* glsl */ `
       float alpha = uKind > 1.5 && uKind < 2.5 ? 0.12 : 1.0;
       // Text and its narrow fabric-colour halo are unlit printed ink. Thus
       // neither fold highlights nor decorative stripes compromise contrast.
-      // The reverse is plain cloth: sampling print on both sides mirrors it.
+      // Print on both faces: u and v are each re-oriented to screen right/down
+      // below, so the text reads upright and unmirrored whichever face shows.
       vec4 print = vec4(0.0);
-      if (gl_FrontFacing) {
+      {
         // Orient print in screen space independently along and across the band.
         // Cloth UVs and the travelling phase remain continuous through bends.
         float printU = fract(vUv.x * uRepeat + uOffset);

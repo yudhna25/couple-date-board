@@ -153,7 +153,6 @@ export function idleAct(sig: IntroSignature, who: 'girl' | 'boy'): Act {
 }
 
 export function tossActs(sig: IntroSignature, stage: IntroStage): { couple: Act[]; boardDip: Act } {
-  const dropY = Math.ceil(stage.floorY * 0.65 + 260);
   const crouchX = round(1 + sig.squash * 1.2);
   const crouchY = round(1 - sig.squash * 1.1);
   const leapX = round(1 - sig.squash * 0.7);
@@ -161,19 +160,26 @@ export function tossActs(sig: IntroSignature, stage: IntroStage): { couple: Act[
 
   const couple = (['girl', 'boy'] as const).map((who) => {
     const dir = who === 'girl' ? -1 : 1;
+    const box = who === 'girl' ? stage.girl : stage.boy;
+    // Fall clear of the bottom edge: no fade, they tumble out of frame.
+    const fallY = Math.ceil(stage.vh - box.y + 60);
+    const spin = 18 * dir;
     const act: Act = {
       keyframes: [
-        { offset: 0, opacity: 1, translate: '0px 0px', scale: '1 1', rotate: '0deg' },
-        { offset: 0.28, opacity: 1, translate: '0px 18px', scale: `${crouchX} ${crouchY}`, rotate: `${4 * dir}deg` },
-        { offset: 0.5, opacity: 1, translate: `${6 * dir}px -48px`, scale: `${leapX} ${leapY}`, rotate: `${-8 * dir}deg` },
-        { offset: 1, opacity: 0, translate: `${24 * dir}px ${dropY}px`, scale: '0.92 1.06', rotate: `${14 * dir}deg` },
+        { offset: 0, opacity: 1, translate: '0px 0px', scale: '1 1', rotate: '0deg', easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
+        { offset: 0.2, opacity: 1, translate: '0px 18px', scale: `${crouchX} ${crouchY}`, rotate: `${4 * dir}deg`, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+        { offset: 0.36, opacity: 1, translate: `0px -56px`, scale: `${leapX} ${leapY}`, rotate: '0deg', easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
+        { offset: 0.5, opacity: 1, translate: `${14 * dir}px -80px`, scale: '1 1', rotate: `${round(spin * 0.4)}deg`, easing: 'cubic-bezier(0.5, 0, 0.85, 0.5)' },
+        { offset: 1, opacity: 1, translate: `${70 * dir}px ${fallY}px`, scale: '1 1', rotate: `${spin * 3}deg` },
       ],
       options: {
-        duration: 780,
+        duration: 1000,
         fill: 'forwards',
       },
     };
-    return finalizeAct(act, sig, 'cubic-bezier(0.22, 1, 0.36, 1)');
+    // Linear overall: each leg carries its own easing, so the fall accelerates
+    // out of frame instead of drifting to a stop.
+    return finalizeAct(act, sig, 'linear');
   });
 
   const boardDip: Act = finalizeAct(
