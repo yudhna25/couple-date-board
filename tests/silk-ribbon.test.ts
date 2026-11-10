@@ -15,6 +15,28 @@ vi.mock('@/lib/silk-ribbon', async original => {
 
 describe('silk strip', () => {
   const path: [number, number, number][] = [[0, 0, 0], [5, 2, 1], [10, 0, 3]];
+  it.each([
+    {points:[[0,0,0],[100,0,40]],want:1},
+    {points:[[100,0,40],[0,0,0]],want:-1},
+    {points:[[0,0,0],[0,100,40]],want:0},
+    {points:[[0,0,0],[60,80,40]],want:.6},
+    {points:[[0,0,0],[0,0,0]],want:0},
+  ])('passes the projected horizontal text direction $want to both vertices',({points,want})=>{
+    const strip=fillStrip(points as [number,number,number][],{width:64,twist:Math.PI*2.5,segments:40,phase:1.2});
+    expect(strip.screenDirections).toHaveLength(82);
+    for(const direction of strip.screenDirections)expect(direction).toBeCloseTo(want,5);
+  });
+  it('changes text direction smoothly through a wrap turnaround using the same buffer',()=>{
+    const opts={width:64,twist:0,segments:40};
+    const strip=fillStrip([[0,0,0],[100,0,0]],opts);
+    const directions=strip.screenDirections;
+    fillStrip([[0,0,0],[100,100,0],[0,200,0]],opts,strip);
+    expect(strip.screenDirections).toBe(directions);
+    expect(directions[0]).toBeGreaterThan(.5);
+    expect(directions[40]).toBeCloseTo(0);
+    expect(directions[80]).toBeLessThan(-.5);
+    for(let i=0;i<=40;i++)expect(directions[i*2]).toBe(directions[i*2+1]);
+  });
   it('travels the roll phase while retaining width, centerline and buffer storage', () => {
     const straight: typeof path = [[0, 0, 0], [100, 0, 0]];
     const opts = { width: 64, twist: 2.5 * Math.PI, segments: 120, phase: 0 };
@@ -187,6 +209,22 @@ describe('silk renderer lifecycle', () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
     return { controller, canvas };
   }
+  it('uploads changing screen direction to the shared print shader without replacing the attribute',async()=>{
+    const {controller}=await start();tick(0);
+    const mesh=gpu.instances[0].render.mock.calls[0][0].children[0] as import('three').Mesh<import('three').BufferGeometry,import('three').ShaderMaterial>;
+    const direction=mesh.geometry.getAttribute('screenDirection') as import('three').BufferAttribute;
+    expect(direction).toBeDefined();
+    expect(direction.itemSize).toBe(1);
+    expect(direction.count).toBe(mesh.geometry.getAttribute('position').count);
+    expect([...direction.array].every(value=>value===1)).toBe(true);
+    const array=direction.array,version=direction.version;
+    controller.setPathAndFrame([[375,100,0],[0,100,0]],{phase:0,offset:.3});tick(64);
+    expect(mesh.geometry.getAttribute('screenDirection')).toBe(direction);
+    expect(direction.array).toBe(array);
+    expect([...direction.array].every(value=>value===-1)).toBe(true);
+    expect(direction.version).toBeGreaterThan(version);
+    controller.dispose();
+  });
   it('animates folds in reused geometry only during active draw time', async () => {
     const { controller } = await start(vi.fn(), { twist: 2.5 * Math.PI, twistSpeed: 0.2 });
     tick(0);

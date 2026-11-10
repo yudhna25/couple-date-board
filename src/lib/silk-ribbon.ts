@@ -18,6 +18,7 @@ export interface StripBuffers {
   positions: Float32Array;
   normals: Float32Array;
   uvs: Float32Array;
+  screenDirections: Float32Array;
   indices: Uint16Array;
   centers: Float32Array;
   distances: Float32Array;
@@ -38,6 +39,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       positions: new Float32Array((segments + 1) * 6),
       normals: new Float32Array((segments + 1) * 6),
       uvs: new Float32Array((segments + 1) * 4),
+      screenDirections: new Float32Array((segments + 1) * 2),
       indices: new Uint16Array(segments * 6),
       centers: new Float32Array((segments + 1) * 3),
       distances: new Float32Array(segments + 1),
@@ -49,7 +51,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       target.indices[offset + 3] = a + 1; target.indices[offset + 4] = a + 2; target.indices[offset + 5] = a + 3;
     }
   }
-  const { centers, positions, normals, uvs, distances } = target;
+  const { centers, positions, normals, uvs, screenDirections, distances } = target;
   fillRibbonSplineBuffer(points, centers, segments);
   for (let i = 1; i <= segments; i++) {
     const at = i * 3, prev = at - 3;
@@ -61,6 +63,11 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     const prev = Math.max(0, i - 1) * 3;
     const next = Math.min(segments, i + 1) * 3;
     let tx = centers[next] - centers[prev], ty = centers[next + 1] - centers[prev + 1], tz = centers[next + 2] - centers[prev + 2];
+    // The orthographic camera preserves screen x (only model y is reflected).
+    // Keep the projected cosine, rather than a hard sign, to fade print before
+    // its reading direction switches at a near-vertical turnaround.
+    const projectedLength = Math.hypot(tx, ty);
+    screenDirections[i * 2] = screenDirections[i * 2 + 1] = projectedLength > 1e-7 ? tx / projectedLength : 0;
     let length = Math.hypot(tx, ty, tz);
     if (length < 1e-7) { tx = 1; ty = 0; tz = 0; length = 1; }
     tx /= length; ty /= length; tz /= length;

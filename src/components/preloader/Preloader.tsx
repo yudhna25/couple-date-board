@@ -54,7 +54,9 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
     let frameFrom: {phase:number;offset:number} | null = null;
     let boardFrom = {x:0,y:0,scaleX:1,scaleY:1}, boardTarget = {...boardFrom};
     const boardPose = {...boardFrom};
-    const boardSetters = (['x','y','scaleX','scaleY'] as const).map(key=>({key,set:gsap.quickSetter(board,key)}));
+    // quickSetter does not infer CSS units. Unitless nonzero translations make
+    // the entire transform invalid, so the browser would discard the FLIP.
+    const boardSetters = (['x','y','scaleX','scaleY'] as const).map(key=>({key,set:gsap.quickSetter(board,key,key==='x'||key==='y'?'px':undefined)}));
     let boardStart = BEATS.morph as number;
     const fabricFrame = { phase:0, offset:0 };
     let targetFrame = {phase:0,offset:0};
