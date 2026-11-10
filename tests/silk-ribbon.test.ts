@@ -6,6 +6,20 @@ import { contrastRatio } from '@/lib/theme';
 import type { SilkMaterial } from '@/worlds/types';
 import { readFileSync } from 'node:fs';
 import { renderTemplate } from '../scripts/world-scaffold.mjs';
+import { silkFragment } from '@/components/silk/silk-shaders';
+
+// Execute the scalar GLSL print branch with a coordinate-encoded texture. This
+// checks its sampled UV/alpha without a browser, GPU, or duplicate print logic.
+function samplePrint(direction: number, sideDirection: number, front = true, normalZ = 1) {
+  const branch = silkFragment.slice(silkFragment.indexOf('vec4 print ='), silkFragment.indexOf('gl_FragColor = vec4(mix(lit'));
+  const evaluate = new Function('vScreenDirection', 'vScreenSideDirection', 'gl_FrontFacing', 'vNormal', 'vUv', 'uRepeat', 'uOffset', 'uText', 'fract', 'abs', 'smoothstep', 'vec2', 'vec4', 'texture2D',
+    `${branch.replace(/\b(?:float|vec4)\s+(\w+)\s*=/g, 'let $1 =')} return print;`);
+  return evaluate(direction, sideDirection, front, { z: normalZ }, { x: .125, y: .2 }, 2, .125, null,
+    (x: number) => x - Math.floor(x), Math.abs,
+    (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); },
+    (x: number, y: number) => ({ x, y }), (x: number) => ({ r: x, g: x, b: x, a: x }),
+    (_texture: unknown, uv: { x: number; y: number }) => ({ r: uv.x, g: uv.y, b: 0, a: 1 })) as { r: number; g: number; a: number };
+}
 
 const stripFills = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/silk-ribbon', async original => {
@@ -15,6 +29,54 @@ vi.mock('@/lib/silk-ribbon', async original => {
 
 describe('silk strip', () => {
   const path: [number, number, number][] = [[0, 0, 0], [5, 2, 1], [10, 0, 3]];
+  const turn: typeof path = [[0, 0, 0], [100, 0, 0], [150, 50, 0], [100, 100, 0], [0, 100, 0], [-100, 100, 0]];
+  it('samples glyph tops toward screen-up on a leftward pass with side up', () => {
+    const print = samplePrint(-1, -1);
+    expect(print.r).toBe(.625);
+    expect(print.g).toBe(.8);
+  });
+  it.each([
+    { name: 'rightward hero with side down: no flips', points: [[0, 0, 0], [100, 0, 0]], phase: 0, tangent: 1, side: 1, printU: .375, printV: .2 },
+    { name: 'leftward U-turn with side up: both flips', points: turn, phase: 0, tangent: -1, side: -1, printU: .625, printV: .8 },
+    { name: 'leftward half twist with side down: u only', points: turn, phase: Math.PI, tangent: -1, side: 1, printU: .625, printV: .2 },
+  ])('orients print for $name', ({ points, phase, tangent, side, printU, printV }) => {
+    const strip = fillStrip(points as typeof path, { width: 64, twist: 0, segments: 120, phase });
+    expect(strip.screenSideDirections).toHaveLength(242);
+    expect(strip.screenDirections[240]).toBeCloseTo(tangent, 5);
+    expect(strip.screenSideDirections[240]).toBeCloseTo(side, 5);
+    for (let i = 0; i <= 120; i++) {
+      const dx = strip.positions[i * 6 + 3] - strip.positions[i * 6];
+      const dy = strip.positions[i * 6 + 4] - strip.positions[i * 6 + 1];
+      expect(strip.screenSideDirections[i * 2]).toBeCloseTo(dy / Math.hypot(dx, dy), 5);
+      expect(strip.screenSideDirections[i * 2 + 1]).toBe(strip.screenSideDirections[i * 2]);
+    }
+    const print = samplePrint(strip.screenDirections[240], strip.screenSideDirections[240]);
+    expect(print.r).toBeCloseTo(printU);
+    expect(print.g).toBeCloseTo(printV);
+    expect(print.a).toBe(1);
+  });
+  it('suppresses print through either orientation switch and keeps reverse faces plain', () => {
+    for (const direction of [-.1, 0, .1]) expect(samplePrint(direction, 1).a).toBe(0);
+    for (const side of [-.1, 0, .1]) expect(samplePrint(1, side).a).toBe(0);
+    expect(samplePrint(1, .21).a).toBeCloseTo(.5);
+    expect(samplePrint(1, -.21).a).toBeCloseTo(.5);
+    expect(samplePrint(-1, -1, false).a).toBe(0);
+    expect(samplePrint(1, 1, true, 0).a).toBe(0);
+  });
+  it('uses zero side direction when the twisted width has no screen projection', () => {
+    const strip = fillStrip([[0, 0, 0], [100, 0, 0]], { width: 64, twist: 0, segments: 40, phase: Math.PI / 2 });
+    expect(strip.screenSideDirections).toHaveLength(82);
+    for (const side of strip.screenSideDirections) expect(side).toBe(0);
+  });
+  it('fades a projected horizontal side even when the tangent remains diagonal', () => {
+    const strip = fillStrip([[0, 0, 0], [100, 100, 100]], { width: 64, twist: 0, segments: 40, phase: Math.PI / 2 });
+    expect(strip.screenSideDirections).toHaveLength(82);
+    for (let i = 0; i <= 40; i++) {
+      expect(strip.screenDirections[i * 2]).toBeCloseTo(Math.SQRT1_2);
+      expect(strip.screenSideDirections[i * 2]).toBeCloseTo(0);
+      expect(samplePrint(strip.screenDirections[i * 2], strip.screenSideDirections[i * 2]).a).toBe(0);
+    }
+  });
   it.each([
     {points:[[0,0,0],[100,0,40]],want:1},
     {points:[[100,0,40],[0,0,0]],want:-1},
@@ -58,11 +120,11 @@ describe('silk strip', () => {
   it('fills consecutive paths without replacing any buffers and matches the pure builder', () => {
     const opts = { width: 2, twist: 1, segments: 160 };
     const first = fillStrip(path, opts);
-    const arrays = [first.positions, first.normals, first.uvs, first.indices, first.centers, first.distances];
+    const arrays = [first.positions, first.normals, first.uvs, first.indices, first.centers, first.distances, first.screenDirections, first.screenSideDirections];
     const next: typeof path = [[0, 4, 0], [4, 8, 2], [12, 1, 5]];
     const second = fillStrip(next, opts, first);
     expect(second).toBe(first);
-    [second.positions, second.normals, second.uvs, second.indices, second.centers, second.distances].forEach((array, i) => expect(array).toBe(arrays[i]));
+    [second.positions, second.normals, second.uvs, second.indices, second.centers, second.distances, second.screenDirections, second.screenSideDirections].forEach((array, i) => expect(array).toBe(arrays[i]));
     const expected = buildStrip(next, opts);
     expect(second.positions).toEqual(expected.positions);
     expect(second.normals).toEqual(expected.normals);
@@ -223,6 +285,22 @@ describe('silk renderer lifecycle', () => {
     expect(direction.array).toBe(array);
     expect([...direction.array].every(value=>value===-1)).toBe(true);
     expect(direction.version).toBeGreaterThan(version);
+    controller.dispose();
+  });
+  it('uploads twisted screen side direction while retaining its buffer and GPU attribute', async () => {
+    const { controller } = await start(vi.fn(), { twist: 0 }); tick(0);
+    const mesh = gpu.instances[0].render.mock.calls[0][0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    const side = mesh.geometry.getAttribute('screenSideDirection') as import('three').BufferAttribute;
+    expect(side).toBeDefined();
+    expect(side.itemSize).toBe(1);
+    expect(side.count).toBe(mesh.geometry.getAttribute('position').count);
+    expect([...side.array].every(value => value === 1)).toBe(true);
+    const array = side.array, version = side.version;
+    controller.setPathAndFrame([[0, 100, 0], [375, 100, 0]], { phase: Math.PI, offset: .3 }); tick(64);
+    expect(mesh.geometry.getAttribute('screenSideDirection')).toBe(side);
+    expect(side.array).toBe(array);
+    expect([...side.array].every(value => value === -1)).toBe(true);
+    expect(side.version).toBeGreaterThan(version);
     controller.dispose();
   });
   it('animates folds in reused geometry only during active draw time', async () => {

@@ -19,6 +19,7 @@ export interface StripBuffers {
   normals: Float32Array;
   uvs: Float32Array;
   screenDirections: Float32Array;
+  screenSideDirections: Float32Array;
   indices: Uint16Array;
   centers: Float32Array;
   distances: Float32Array;
@@ -40,6 +41,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       normals: new Float32Array((segments + 1) * 6),
       uvs: new Float32Array((segments + 1) * 4),
       screenDirections: new Float32Array((segments + 1) * 2),
+      screenSideDirections: new Float32Array((segments + 1) * 2),
       indices: new Uint16Array(segments * 6),
       centers: new Float32Array((segments + 1) * 3),
       distances: new Float32Array(segments + 1),
@@ -51,7 +53,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       target.indices[offset + 3] = a + 1; target.indices[offset + 4] = a + 2; target.indices[offset + 5] = a + 3;
     }
   }
-  const { centers, positions, normals, uvs, screenDirections, distances } = target;
+  const { centers, positions, normals, uvs, screenDirections, screenSideDirections, distances } = target;
   fillRibbonSplineBuffer(points, centers, segments);
   for (let i = 1; i <= segments; i++) {
     const at = i * 3, prev = at - 3;
@@ -85,6 +87,12 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     const u = distances[segments] > 1e-7 ? distances[i] / distances[segments] : i / segments;
     const angle = u * opts.twist + (opts.phase ?? 0);
     const c = Math.cos(angle), s = Math.sin(angle);
+    // +v follows the twisted side, not the transported untwisted frame. After
+    // the model/camera reflections, its y is CSS y: negative points screen-up.
+    // Retain its projected cosine so print fades before the vertical flip.
+    const sideX = sx * c + nx * s, sideY = sy * c + ny * s;
+    const projectedSideLength = Math.hypot(sideX, sideY);
+    screenSideDirections[i * 2] = screenSideDirections[i * 2 + 1] = projectedSideLength > 1e-7 ? sideY / projectedSideLength : 0;
     for (let k = 0; k < 3; k++) {
       const side = k === 0 ? sx : k === 1 ? sy : sz;
       const normal = k === 0 ? nx : k === 1 ? ny : nz;

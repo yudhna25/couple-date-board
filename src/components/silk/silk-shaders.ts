@@ -1,11 +1,14 @@
 export const silkVertex = /* glsl */ `
   attribute float screenDirection;
+  attribute float screenSideDirection;
   varying float vScreenDirection;
+  varying float vScreenSideDirection;
   varying vec2 vUv;
   varying vec3 vNormal;
   void main() {
     vUv = uv;
     vScreenDirection = screenDirection;
+    vScreenSideDirection = screenSideDirection;
     vNormal = normalize(normalMatrix * normal);
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * view;
@@ -26,6 +29,7 @@ export const silkFragment = /* glsl */ `
   uniform float uEdgePass;
   uniform sampler2D uText;
   varying float vScreenDirection;
+  varying float vScreenSideDirection;
   varying vec2 vUv;
   varying vec3 vNormal;
   void main() {
@@ -72,12 +76,15 @@ export const silkFragment = /* glsl */ `
       // The reverse is plain cloth: sampling print on both sides mirrors it.
       vec4 print = vec4(0.0);
       if (gl_FrontFacing) {
-        // Reverse only the print within each repeat cell on leftward runs.
+        // Orient print in screen space independently along and across the band.
         // Cloth UVs and the travelling phase remain continuous through bends.
         float printU = fract(vUv.x * uRepeat + uOffset);
+        float printV = vUv.y;
         if (vScreenDirection < 0.0) printU = 1.0 - printU;
-        print = texture2D(uText, vec2(printU, vUv.y));
+        if (vScreenSideDirection < 0.0) printV = 1.0 - printV;
+        print = texture2D(uText, vec2(printU, printV));
         print.a *= smoothstep(0.12, 0.30, abs(vScreenDirection));
+        print.a *= smoothstep(0.12, 0.30, abs(vScreenSideDirection));
         print.a *= smoothstep(0.18, 0.5, abs(vNormal.z));
       }
       gl_FragColor = vec4(mix(lit, print.rgb, print.a), max(alpha, print.a));

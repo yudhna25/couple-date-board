@@ -68,10 +68,12 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     const normalAttribute = new THREE.BufferAttribute(strip.normals, 3).setUsage(THREE.DynamicDrawUsage);
     const uvAttribute = new THREE.BufferAttribute(strip.uvs, 2).setUsage(THREE.DynamicDrawUsage);
     const directionAttribute = new THREE.BufferAttribute(strip.screenDirections, 1).setUsage(THREE.DynamicDrawUsage);
+    const sideDirectionAttribute = new THREE.BufferAttribute(strip.screenSideDirections, 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', positionAttribute);
     geometry.setAttribute('normal', normalAttribute);
     geometry.setAttribute('uv', uvAttribute);
     geometry.setAttribute('screenDirection', directionAttribute);
+    geometry.setAttribute('screenSideDirection', sideDirectionAttribute);
     geometry.setIndex(new THREE.BufferAttribute(strip.indices, 1));
     geometry.setDrawRange(0, hasPath ? strip.indices.length : 0);
     const uniforms = {
@@ -151,6 +153,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       normalAttribute.needsUpdate = true;
       uvAttribute.needsUpdate = true;
       directionAttribute.needsUpdate = true;
+      sideDirectionAttribute.needsUpdate = true;
       updateRepeat(tileWidth, tileHeight);
     }
     let fabricKey = '';
