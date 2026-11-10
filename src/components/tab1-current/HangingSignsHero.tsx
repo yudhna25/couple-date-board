@@ -13,6 +13,7 @@ import { catmullRomToSvgPath, ribbonPoints } from '@/lib/ribbon-math';
 import { registerHeroHandoff } from '@/lib/hero-handoff';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
 import { SilkRibbon, type SilkRibbonHandle } from '@/components/silk/SilkRibbon';
+import type { RibbonTipCallback } from '@/components/silk/silk-renderer';
 import {
   formatCountdownParts,
   formatVnDateTime,
@@ -225,8 +226,53 @@ export function HangingSignsHero({
           silkRef.current?.setFrame?.(fabric);
           return () => { heldMs += performance.now()-heldAt; held = false; silkRef.current?.setFrame?.(null); };
         },
+        reveal: setRibbonReveal,
+        land: ({ vx, vy, vr }: { vx: number; vy: number; vr: number }) => {
+          const i = selectedIndexRef.current;
+          const s = springs.current[i];
+          if (!s) return;
+          springs.current[i] = { ...s, dragging: false, vx: s.vx + vx, vy: s.vy + vy, vr: s.vr + vr };
+          ensureLoopRef.current();
+        },
       };
     };
+    // The ribbon stays fully revealed unless an intro lease drives it.
+    let ribbonReveal = 1;
+    let tipTarget: RibbonTipCallback | undefined;
+    let tipLeft = 0, tipTop = 0;
+    const viewportTip: RibbonTipCallback = (x, y, tx, ty) => tipTarget?.(x + tipLeft, y + tipTop, tx, ty);
+    const roundPx = (value: number) => String(Math.round(value * 10) / 10);
+    /** The SVG fallback's outline, body and text share one dash offset. */
+    const applySvgReveal = (onTip?: RibbonTipCallback) => {
+      const body = ribbonBodyRef.current;
+      if (!body) return;
+      const strokes = [ribbonOutlineRef.current, body, ribbonTextRef.current];
+      const length = typeof body.getTotalLength === 'function' ? body.getTotalLength() : 0;
+      const cut = ribbonReveal < 1 && length > 0;
+      for (const el of strokes) {
+        if (!el) continue;
+        el.style.strokeDasharray = cut ? `${roundPx(length)} ${roundPx(length)}` : '';
+        el.style.strokeDashoffset = cut ? roundPx(length - length * ribbonReveal) : '';
+      }
+      if (!onTip || length <= 0) return;
+      const at = length * ribbonReveal;
+      const point = body.getPointAtLength(at);
+      const before = body.getPointAtLength(Math.max(0, at - 1));
+      const after = body.getPointAtLength(Math.min(length, at + 1));
+      const dx = after.x - before.x, dy = after.y - before.y, d = Math.hypot(dx, dy);
+      onTip(point.x + tipLeft, point.y + tipTop, d > 1e-7 ? dx / d : 1, d > 1e-7 ? dy / d : 0);
+    };
+    function setRibbonReveal(reveal: number, onTip?: RibbonTipCallback) {
+      ribbonReveal = Number.isFinite(reveal) ? Math.max(0, Math.min(1, reveal)) : 1;
+      tipTarget = onTip;
+      if (onTip) {
+        const viewport = ribbonLayerRef.current?.getBoundingClientRect();
+        tipLeft = viewport?.left ?? 0; tipTop = viewport?.top ?? 0;
+      }
+      const silkReady = ribbonLayerRef.current?.dataset.silkReady === 'true';
+      silkRef.current?.setReveal(ribbonReveal, onTip && silkReady ? viewportTip : undefined);
+      applySvgReveal(silkReady ? undefined : onTip);
+    }
     let unregisterHandoff: (() => void) | undefined;
     const drawRibbon = (now: number) => {
       const outline = ribbonOutlineRef.current;
@@ -241,6 +287,7 @@ export function HangingSignsHero({
         const d = catmullRomToSvgPath(points);
         outline.setAttribute('d', d);
         body.setAttribute('d', d);
+        if (ribbonReveal < 1) applySvgReveal();
       }
       // Characters drift against the lead sign for parallax and bob gently on their own.
       for (let k = 0; k < artRefs.current.length; k++) {

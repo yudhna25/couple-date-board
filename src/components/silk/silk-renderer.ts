@@ -1,6 +1,6 @@
 // Imported only by SilkRibbon's client effect, after the capability check.
 import * as THREE from 'three';
-import { fillStrip, isValidRibbonPath, layoutRibbonText, type RibbonPoint } from '@/lib/silk-ribbon';
+import { fillStrip, isValidRibbonPath, layoutRibbonText, ribbonTipAt, type RibbonPoint } from '@/lib/silk-ribbon';
 import { getWorldPack } from '@/worlds';
 import { LITE_IDLE_FRAME_MS } from '@/lib/physics';
 import { shouldUseSilk } from './useSilkSupport';
@@ -25,11 +25,14 @@ export interface SilkRendererOptions {
 }
 
 export interface SilkFrame { phase: number; offset: number }
+export type RibbonTipCallback = (x: number, y: number, tx: number, ty: number) => void;
 export interface SilkRibbonHandle {
   /** Pixel coordinates: x right, y down, positive z toward the viewer. */
   setPath(points: RibbonPoint[]): void;
-  /** Visible fraction along the path, clamped to [0, 1]. */
-  setProgress(progress: number): void;
+  /** Visible fraction along the path, clamped to [0, 1]; default 1. onTip runs on
+   * each rendered frame with the centreline point at the cut and its unit
+   * tangent, in canvas CSS pixels. Omitting it clears the callback. */
+  setReveal(reveal: number, onTip?: RibbonTipCallback): void;
   /** Hold/paint a shared fabric frame; null resumes without a phase jump. */
   setFrame?(frame: SilkFrame | null): void;
   /** Queue one path/frame update for RAF; flush only at the ownership boundary. */
@@ -97,9 +100,20 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     const stop = () => { cancelAnimationFrame(raf); raf = 0; last = null; dirty = true; };
     const fallback = () => {
       if (disposed || failed) return;
-      failed = true; stop(); options.onFallback();
+      failed = true; onTip = undefined; stop(); options.onFallback();
     };
     const canDraw = () => !disposed && !failed && !document.hidden && visible && !paused && !scrolling && (hasPath || needsClear) && !!uniforms.uText.value;
+    let onTip: RibbonTipCallback | undefined;
+    const tip = new Float32Array(4);
+    /** One GPU draw; reports the reveal tip of a painted path. False after fallback. */
+    const draw = () => {
+      try { renderer.render(scene, camera); } catch { fallback(); return false; }
+      if (onTip && hasPath) {
+        ribbonTipAt(currentPoints, uniforms.uProgress.value, tip);
+        onTip(tip[0], tip[1], tip[2], tip[3]);
+      }
+      return true;
+    };
     const sync = () => {
       if (!canDraw()) stop();
       else if (!raf) raf = requestAnimationFrame(frame);
@@ -126,7 +140,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         // Reuse the path, scratch buffers and GPU attributes. Paused time never
         // advances the roll, and lite mode only refills on an actual draw.
         if (hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();
-        try { renderer.render(scene, camera); } catch { fallback(); return; }
+        if (!draw()) return;
         if (hasPath && !ready) { ready = true; options.onReady?.(); }
         hasDrawn = hasPath; needsClear = false;
         dirty = false; sinceDraw = 0;
@@ -264,7 +278,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         dirty = stripDirty = true;
         if (flush && canDraw()) {
           if (hasPath) updateStrip();
-          try { renderer.render(scene, camera); } catch { fallback(); return; }
+          if (!draw()) return;
           if (hasPath && !ready) { ready = true; options.onReady?.(); }
           hasDrawn = hasPath; needsClear = false; dirty = false; sinceDraw = 0;
         }
@@ -283,7 +297,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         // The ownership swap happens in one JS turn, before the browser paints.
         // A ready hero must contain this exact frame before its layer is shown.
         if (canDraw()) {
-          try { renderer.render(scene, camera); } catch { fallback(); return; }
+          if (!draw()) return;
         }
         sync();
       },
@@ -299,8 +313,11 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         }
         sync();
       },
-      setProgress(progress: number) {
-        if (Number.isFinite(progress)) { uniforms.uProgress.value = THREE.MathUtils.clamp(progress, 0, 1); dirty = true; }
+      setReveal(reveal: number, nextTip?: RibbonTipCallback) {
+        if (disposed || failed) return;
+        onTip = nextTip;
+        if (Number.isFinite(reveal)) uniforms.uProgress.value = THREE.MathUtils.clamp(reveal, 0, 1);
+        dirty = true; sync();
       },
       setPaused(value: boolean) { paused = value; sync(); },
       dispose,

@@ -1,11 +1,12 @@
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { SilkFrame } from '@/components/silk/silk-renderer';
+import type { RibbonTipCallback, SilkFrame } from '@/components/silk/silk-renderer';
 
 export interface HeroHandoff {
   signRect: DOMRect | null;
   ribbonPath: RibbonPoint[] | null;
   ribbonViewport: DOMRect | null;
 }
+export interface SignKick { vx: number; vy: number; vr: number }
 interface HeroTargets {
   sign: HTMLElement | null;
   ribbon: HTMLElement;
@@ -13,6 +14,10 @@ interface HeroTargets {
   hold?: () => () => void;
   frame?: SilkFrame | null;
   strings?: SVGSVGElement | null;
+  /** Reveal fraction of the hero ribbon; the tip is in viewport CSS pixels. */
+  reveal?: (reveal: number, onTip?: RibbonTipCallback) => void;
+  /** Start the selected sign's spring with this velocity. */
+  land?: (kick: SignKick) => void;
 }
 let source: (() => HeroTargets) | null = null;
 const listeners = new Set<() => void>();
@@ -22,19 +27,37 @@ export function acquireHeroHandoff() {
   if (!source) return null;
   let targets = source();
   if (!targets.sign || targets.points.length < 2) return null;
-  const resume = targets.hold?.();
+  let resume = targets.hold?.();
   targets = source();
   const snapshot = getHeroHandoff();
   const elements = [targets.sign!, targets.ribbon, targets.strings].filter((el): el is HTMLElement | SVGSVGElement => !!el);
   const opacities = elements.map(el => el.style.opacity);
   elements.forEach(el => { el.style.opacity = '0'; });
+  const show = (el: HTMLElement | SVGSVGElement | null | undefined) => {
+    const i = el ? elements.indexOf(el) : -1;
+    if (i >= 0) elements[i].style.opacity = opacities[i];
+  };
   let released = false;
   return { ...snapshot, frame: targets.frame ?? null,
     revealSign(progress: number) { if (!released) targets.sign!.style.opacity = String((Number(opacities[0] || 1))*Math.max(0,Math.min(1,progress))); },
+    /** Shows the hero ribbon and cuts it at `reveal` (0..1). */
+    setRibbonReveal(reveal: number, onTip?: RibbonTipCallback) {
+      if (released) return;
+      show(targets.ribbon);
+      targets.reveal?.(reveal, onTip);
+    },
+    /** Shows the real sign and its strings, ends the hold, and kicks its spring. */
+    land(kick: SignKick) {
+      if (released) return;
+      show(targets.sign); show(targets.strings);
+      resume?.(); resume = undefined;
+      targets.land?.(kick);
+    },
     release() {
     if (released) return;
     released = true;
     resume?.();
+    targets.reveal?.(1);
     elements.forEach((el,i) => { el.style.opacity = opacities[i]; });
   } };
 }

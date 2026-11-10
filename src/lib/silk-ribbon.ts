@@ -112,6 +112,43 @@ export function buildStrip(points: RibbonPoint[], opts: StripOptions) {
   return { positions, normals, uvs, indices };
 }
 
+const TIP_SEGMENTS = 160;
+const tipCenters = new Float32Array((TIP_SEGMENTS + 1) * 3);
+const tipDistances = new Float32Array(TIP_SEGMENTS + 1);
+
+/** Writes [x, y, tx, ty] for the strip centreline at a revealed arc-length
+ * fraction (the shader's uv.x cut). The tangent is the unit screen direction. */
+export function ribbonTipAt(points: RibbonPoint[], reveal: number, out: Float32Array): void {
+  if (!isValidRibbonPath(points)) { out[0] = out[1] = out[3] = 0; out[2] = 1; return; }
+  const r = Number.isFinite(reveal) ? Math.max(0, Math.min(1, reveal)) : 1;
+  fillRibbonSplineBuffer(points, tipCenters, TIP_SEGMENTS);
+  for (let i = 1; i <= TIP_SEGMENTS; i++) {
+    const at = i * 3, prev = at - 3;
+    tipDistances[i] = tipDistances[i - 1] + Math.hypot(tipCenters[at] - tipCenters[prev], tipCenters[at + 1] - tipCenters[prev + 1], tipCenters[at + 2] - tipCenters[prev + 2]);
+  }
+  const total = tipDistances[TIP_SEGMENTS];
+  let i = 0, t = r;
+  if (total > 1e-7) {
+    const target = r * total;
+    while (i < TIP_SEGMENTS - 1 && tipDistances[i + 1] < target) i++;
+    const span = tipDistances[i + 1] - tipDistances[i];
+    t = span > 1e-7 ? Math.max(0, Math.min(1, (target - tipDistances[i]) / span)) : 0;
+  } else {
+    i = Math.min(TIP_SEGMENTS - 1, Math.floor(r * TIP_SEGMENTS)); t = r * TIP_SEGMENTS - i;
+  }
+  const a = i * 3, b = a + 3;
+  out[0] = tipCenters[a] + (tipCenters[b] - tipCenters[a]) * t;
+  out[1] = tipCenters[a + 1] + (tipCenters[b + 1] - tipCenters[a + 1]) * t;
+  // Scan for a non-degenerate chord so a stalled spline end still has a heading.
+  let tx = 0, ty = 0;
+  for (let k = 0; k < TIP_SEGMENTS && Math.hypot(tx, ty) < 1e-7; k++) {
+    const lo = Math.max(0, i - k) * 3, hi = Math.min(TIP_SEGMENTS, i + 1 + k) * 3;
+    tx = tipCenters[hi] - tipCenters[lo]; ty = tipCenters[hi + 1] - tipCenters[lo + 1];
+  }
+  const length = Math.hypot(tx, ty);
+  if (length < 1e-7) { out[2] = 1; out[3] = 0; } else { out[2] = tx / length; out[3] = ty / length; }
+}
+
 /** measure() measures at 64px; a bounded, repeating tile includes a fabric-colour
  * ink halo so highlights and stripes cannot reduce printed text contrast. */
 export function layoutRibbonText(text: string, measure: (text: string) => number, colors: Record<string, string>, material: SilkMaterial) {

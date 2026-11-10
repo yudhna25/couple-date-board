@@ -42,7 +42,7 @@ let resizeTargets: unknown[];
 let motion: EventTarget & { matches: boolean; addListener: () => void; removeListener: () => void };
 let nodes: Map<string, ReturnType<typeof node>>;
 let silkProps: (SilkRibbonProps & { ref: React.RefObject<SilkRibbonHandle> }) | undefined;
-const setPath = vi.fn();
+const setPath = vi.fn(), setReveal = vi.fn();
 function rect(x: number, y: number, width: number, height: number): DOMRect {
   return { x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON() {} };
 }
@@ -52,6 +52,7 @@ function node(key: string) {
     clientHeight: 520, offsetWidth: 300, offsetHeight: 240, offsetTop: 52,
     getBoundingClientRect: () => key.startsWith('signwrap') ? rect(25, 150, 300, 240) : rect(-16, 100, 375, 520),
     setAttribute: (name: string, value: string) => { attrs[name] = value; }, attrs,
+    getTotalLength: () => 400, getPointAtLength: (length: number) => ({ x: length, y: 50 }),
   };
 }
 function render(selectedDateId = 'a') {
@@ -65,7 +66,7 @@ function render(selectedDateId = 'a') {
     const el = value as Element; found.push(el);
     if (el.type === SilkRibbon) {
       silkProps = el.props as typeof silkProps;
-      silkProps!.ref.current = { setPath, setProgress: vi.fn() };
+      silkProps!.ref.current = { setPath, setReveal };
     } else if (el.props.ref) {
       let key = el.props.className || el.type;
       if (key === 'signwrap') key += sign++;
@@ -87,7 +88,7 @@ function tick(time: number) {
 }
 beforeEach(() => {
   hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
-  nodes = new Map(); frames = new Map(); resizeTargets = []; serial = 0; now = 0; reduced = false; setPath.mockReset();
+  nodes = new Map(); frames = new Map(); resizeTargets = []; serial = 0; now = 0; reduced = false; setPath.mockReset(); setReveal.mockReset();
   win = Object.assign(new EventTarget(), { innerWidth: 375, devicePixelRatio: 3,
     matchMedia: (query: string) => {
       if (query.includes('reduce')) { motion.matches = reduced; return motion; }
@@ -256,4 +257,52 @@ it('switches an already painted ribbon to a static SVG when reduced motion chang
   for (let t = 32; t < 2000; t += 16) tick(t);
   expect(nodes.get('ribbon-body')!.attrs.d).toBe(path);
   expect(frames.size).toBe(0);
+});
+
+it('lets an intro lease reveal the silk with viewport tips, and release it fully revealed', async () => {
+  const { acquireHeroHandoff } = await import('@/lib/hero-handoff');
+  render(); silkProps!.onReady!(); tick(16);
+  expect(setReveal).not.toHaveBeenCalled();
+  const lease = acquireHeroHandoff()!;
+  const tip = vi.fn();
+  lease.setRibbonReveal(0.3, tip);
+  expect(setReveal).toHaveBeenLastCalledWith(0.3, expect.any(Function));
+  setReveal.mock.calls.at(-1)![1](10, 20, 1, 0);
+  expect(tip).toHaveBeenCalledWith(-6, 120, 1, 0);
+  lease.release();
+  expect(setReveal).toHaveBeenLastCalledWith(1, undefined);
+});
+
+it('reveals the SVG fallback with one shared dash offset and a tip from the stroke', async () => {
+  const { acquireHeroHandoff } = await import('@/lib/hero-handoff');
+  render(); tick(16);
+  const lease = acquireHeroHandoff()!;
+  const tip = vi.fn();
+  lease.setRibbonReveal(0.3, tip);
+  const body = nodes.get('ribbon-body')!.style as Record<string, string>;
+  for (const key of ['ribbon-outline', 'ribbon-body', 'textPath']) {
+    const style = nodes.get(key)!.style as Record<string, string>;
+    expect(style.strokeDasharray).toBe('400 400');
+    expect(style.strokeDashoffset).toBe('280');
+  }
+  expect(tip).toHaveBeenCalledOnce();
+  const [x, y, tx, ty] = tip.mock.calls[0];
+  expect(x).toBeCloseTo(104); expect(y).toBeCloseTo(150); expect(tx).toBeCloseTo(1); expect(ty).toBeCloseTo(0);
+  lease.release();
+  expect(body.strokeDashoffset).toBe('');
+  expect(body.strokeDasharray).toBe('');
+});
+
+it('lands the held sign: shows it and starts its spring with the given kick', async () => {
+  const { acquireHeroHandoff } = await import('@/lib/hero-handoff');
+  render(); for (let t = 16; t <= 5000; t += 16) tick(t);
+  const lease = acquireHeroHandoff()!;
+  const sign = nodes.get('signwrap0')!.style as Record<string, string>;
+  expect(sign.opacity).toBe('0');
+  lease.land({ vx: 0, vy: 760, vr: 0.9 });
+  expect(sign.opacity).toBeUndefined();
+  tick(now + 16);
+  const y = Number(/translate3d\([-\d.]+px, ([-\d.]+)px/.exec(sign.transform)![1]);
+  expect(y).toBeGreaterThan(5);
+  lease.release();
 });

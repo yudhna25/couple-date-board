@@ -43,7 +43,7 @@ function render(replay=false) {
   function visit(value:React.ReactNode) {
     if(!React.isValidElement(value)){if(Array.isArray(value))value.forEach(visit);return;}
     const el=value as Element;
-    if(el.type===SilkRibbon){silks.push(el);el.props.ref.current ??= {setPath:vi.fn(),setProgress:vi.fn(),setFrame:vi.fn(),setPathAndFrame:vi.fn()} satisfies SilkRibbonHandle;}
+    if(el.type===SilkRibbon){silks.push(el);el.props.ref.current ??= {setPath:vi.fn(),setReveal:vi.fn(),setFrame:vi.fn(),setPathAndFrame:vi.fn()} satisfies SilkRibbonHandle;}
     else if(el.props.ref) {const target=el.props.className?.startsWith('intro intro-world') ? root : getNode('.'+el.props.className);el.props.ref.current=target;}
     if(el.props.className==='intro-skip')skip=el;
     React.Children.forEach(el.props.children,visit);

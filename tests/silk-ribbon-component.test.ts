@@ -50,7 +50,7 @@ beforeEach(() => {
   hooks.slots = []; hooks.effects = []; hooks.cursor = 0;
   runtime.supported = true;
   runtime.create.mockReset(); runtime.setPath.mockReset(); runtime.dispose.mockReset();
-  runtime.create.mockReturnValue({ setPath: runtime.setPath, setProgress: vi.fn(), setPaused: vi.fn(), dispose: runtime.dispose });
+  runtime.create.mockReturnValue({ setPath: runtime.setPath, setReveal: vi.fn(), setPaused: vi.fn(), dispose: runtime.dispose });
 });
 it('retains an external phase and print offset through renderer recreation for seamless handoff', async () => {
   await render(seed());

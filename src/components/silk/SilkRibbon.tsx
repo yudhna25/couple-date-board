@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
+import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
 export type { SilkRibbonHandle } from './silk-renderer';
@@ -54,7 +54,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   const frameRef = useRef<SilkFrame | null>(null);
   useImperativeHandle(ref, () => ({
     setPath(next) { latest.current.points = next; controller.current?.setPath(next); },
-    setProgress(progress) { progressRef.current = progress; controller.current?.setProgress(progress); },
+    setReveal(reveal, onTip) { revealRef.current = { reveal, onTip }; controller.current?.setReveal(reveal, onTip); },
     setFrame(frame) { frameRef.current = frame; controller.current?.setFrame?.(frame); },
     setPathAndFrame(next, frame, flush = false) {
       latest.current.points = next; frameRef.current = frame;
@@ -62,7 +62,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     },
     getFrame() { return controller.current?.getFrame?.() ?? frameRef.current; },
   }), []);
-  const progressRef = useRef(1);
+  const revealRef = useRef<{ reveal: number; onTip?: RibbonTipCallback }>({ reveal: 1 });
   useEffect(() => {
     if ((supported === false || failed) && !notified.current) {
       notified.current = true; latest.current.onFallback?.();
@@ -88,7 +88,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
         },
       };
       controller.current = createSilkRenderer(target, options);
-      controller.current.setProgress(progressRef.current);
+      controller.current.setReveal(revealRef.current.reveal, revealRef.current.onTip);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => {
       cancelled = true;

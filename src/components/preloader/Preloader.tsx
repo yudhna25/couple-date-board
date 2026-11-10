@@ -88,8 +88,8 @@ export function Preloader({ ribbonText, replay = false, onComplete }: Props) {
         // Guest silk occupies the back compositing pass while the board departs.
         if (frontLayer) frontLayer.style.zIndex = lease ? '3' : '1';
       }
-      frontRef.current?.setProgress(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
-      backRef.current?.setProgress(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
+      frontRef.current?.setReveal(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
+      backRef.current?.setReveal(Math.max(0,Math.min(1,(time-BEATS.ribbon)/1.1)));
       frontRef.current?.setPathAndFrame?.(front,fabricFrame,flush);
       backRef.current?.setPathAndFrame?.(back,fabricFrame,flush);
     };

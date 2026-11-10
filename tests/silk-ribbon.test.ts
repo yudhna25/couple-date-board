@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildStrip, fillStrip, layoutRibbonText } from '@/lib/silk-ribbon';
+import { buildStrip, fillStrip, layoutRibbonText, ribbonTipAt } from '@/lib/silk-ribbon';
 import { shouldUseSilk } from '@/components/silk/useSilkSupport';
 import { WORLD_PACKS } from '@/worlds';
 import { contrastRatio } from '@/lib/theme';
@@ -208,6 +208,25 @@ describe('fabric and printed text', () => {
   });
 });
 
+describe('ribbon tip', () => {
+  it('follows the strip centreline by arc length and reuses the output buffer', () => {
+    const out = new Float32Array(4);
+    const straight: [number, number, number][] = [[0, 0, 0], [100, 0, 0]];
+    ribbonTipAt(straight, 0.5, out);
+    const half = [...out];
+    expect(half[0]).toBeCloseTo(50, 0); expect(Math.abs(half[1])).toBeLessThan(0.5);
+    expect(half[2]).toBeCloseTo(1); expect(half[3]).toBeCloseTo(0);
+    const buffer = out;
+    ribbonTipAt(straight, 0, out);
+    expect(out).toBe(buffer);
+    expect(out[0]).toBeCloseTo(0); expect(out[1]).toBeCloseTo(0); expect(out[2]).toBeCloseTo(1);
+    ribbonTipAt(straight, 1, out);
+    expect(out[0]).toBeCloseTo(100); expect(out[1]).toBeCloseTo(0); expect(out[2]).toBeCloseTo(1);
+    ribbonTipAt([[0, 0, 0], [0, 100, 0]], 2, out);
+    expect(out[1]).toBeCloseTo(100); expect(out[2]).toBeCloseTo(0); expect(out[3]).toBeCloseTo(1);
+  });
+});
+
 describe('silk fallback decision', () => {
   it.each([
     [{ webgl: false, reducedMotion: false }, false],
@@ -332,7 +351,7 @@ describe('silk renderer lifecycle', () => {
     const uv = mesh.geometry.getAttribute('uv');
     const arrays = [position.array, normal.array, uv.array];
     controller.setPath([[0, 40, 0], [375, 40, 20]]);
-    controller.setProgress(0.5);
+    controller.setReveal(0.5);
     expect(mesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(20);
     expect(mesh.material.uniforms.uProgress.value).toBe(0.5);
     expect(mesh.geometry.getAttribute('position')).toBe(position);
@@ -384,7 +403,7 @@ describe('silk renderer lifecycle', () => {
     for (let time = 16; time <= 64; time += 16) {
       const path: [number,number,number][] = [[0,time,0],[375,time,10]];
       controller.setPathAndFrame(path, {phase:time*.00022,offset:time*.000035});
-      controller.setProgress(time/64);
+      controller.setReveal(time/64);
       expect(stripFills).toHaveBeenCalledTimes(time/16-1);
       expect(renderer.render).toHaveBeenCalledTimes(time/16-1);
       tick(time);
@@ -493,6 +512,43 @@ describe('silk renderer lifecycle', () => {
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     expect(fallback).toHaveBeenCalledOnce();
     expect(frames.size).toBe(0);
+    controller.dispose();
+  });
+  it('cuts the strip at the reveal and reports the moving tip once per rendered frame', async () => {
+    const { controller } = await start(); tick(0);
+    const renderer = gpu.instances[0];
+    const mesh = renderer.render.mock.calls[0][0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    expect(mesh.material.uniforms.uProgress.value).toBe(1);
+    renderer.render.mockClear();
+    controller.setReveal(0.4);
+    expect(mesh.material.uniforms.uProgress.value).toBe(0.4);
+    tick(16); expect(renderer.render).toHaveBeenCalledOnce();
+    const tip = vi.fn();
+    controller.setReveal(0.4, tip);
+    tick(32);
+    expect(tip).toHaveBeenCalledOnce();
+    const [x, y, tx, ty] = tip.mock.calls[0];
+    for (const value of [x, y, tx, ty]) expect(Number.isFinite(value)).toBe(true);
+    expect(x).toBeCloseTo(150, 0); expect(y).toBeCloseTo(100, 0);
+    expect(tx).toBeCloseTo(1); expect(ty).toBeCloseTo(0);
+    controller.setReveal(7);
+    expect(mesh.material.uniforms.uProgress.value).toBe(1);
+    for (let time = 48; time <= 400; time += 16) tick(time);
+    expect(tip).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
+  it('never reports the tip again after a context loss', async () => {
+    const fallback = vi.fn(), tip = vi.fn();
+    const { controller, canvas } = await start(fallback); tick(0);
+    controller.setReveal(0.5, tip); tick(16);
+    expect(tip).toHaveBeenCalledOnce();
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    expect(fallback).toHaveBeenCalledOnce();
+    controller.setReveal(0.6, tip);
+    controller.setFrame({ phase: 1, offset: .2 });
+    controller.setPathAndFrame([[0, 50, 0], [375, 50, 0]], { phase: 1, offset: .2 }, true);
+    for (let time = 32; time <= 200; time += 16) tick(time);
+    expect(tip).toHaveBeenCalledOnce();
     controller.dispose();
   });
   it('keeps fast frames running past the first second and excludes a long hidden interval', async () => {
