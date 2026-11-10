@@ -1,5 +1,4 @@
 import type React from 'react';
-import type { AtmosphereProps } from './atmosphere';
 import illustrationUi from './illustration/ui';
 import animeUi from './anime/ui';
 import cyberpunkUi from './cyberpunk/ui';
@@ -18,10 +17,8 @@ export type IconName = (typeof ICON_NAMES)[number];
 export type FramePart = 'sign' | 'sheet-head';
 
 export interface WorldUi {
-  atmosphere?: (props: AtmosphereProps) => React.JSX.Element;
   icons?: Partial<Record<IconName, () => React.JSX.Element>>;
   frames?: Partial<Record<FramePart, () => React.JSX.Element>>;
-  bow?: () => React.JSX.Element;
 }
 
 /** Client-only UI slots per world id; world.ts stays server-safe data. */

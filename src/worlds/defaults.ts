@@ -1,6 +1,4 @@
-import type { IntroSignature, PreloaderSkin } from './types';
-
-export const DEFAULT_PRELOADER: PreloaderSkin = { counter: 'ink', ribbonClass: 'ribbon-fabric' };
+import type { IntroSignature } from './types';
 
 export const DEFAULT_INTRO: IntroSignature = {
   board: 'pop',

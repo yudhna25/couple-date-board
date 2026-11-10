@@ -1,39 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { WORLD_UI } from '../src/worlds/ui';
 import { cyberpunkWorld } from '../src/worlds/cyberpunk/world';
 import { resolveThemeVariables } from '../src/lib/theme';
 import postcss from 'postcss';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { Bow } from '@/worlds/cyberpunk/bow';
 
 const css = readFileSync('src/worlds/cyberpunk/skin.css', 'utf8');
-
-it('renders a neon wireframe bow with broad glow strokes behind crisp cores', () => {
-  // Vitest uses classic JSX; the existing bow relies on Next's automatic runtime.
-  vi.stubGlobal('React', React);
-  let markup: string;
-  try { markup = renderToStaticMarkup(React.createElement(Bow)); }
-  finally { vi.unstubAllGlobals(); }
-  expect(markup).not.toMatch(/filter|blur|#[0-9a-f]{3,8}\b/i);
-  const paths = [...markup.matchAll(/<path\b[^>]*>/g)].map(([path]) => path);
-  expect(paths.length).toBeGreaterThanOrEqual(4);
-  for (const path of paths) {
-    expect(path).toContain('fill="none"');
-    expect(path).toMatch(/stroke="var\(--(?:water|hot|ink)\)"/);
-    expect(Number(path.match(/stroke-width="([\d.]+)"/)?.[1])).toBeGreaterThanOrEqual(2);
-    expect(path).toContain('vector-effect="non-scaling-stroke"');
-  }
-  for (const glow of paths.filter(path => path.includes('opacity='))) {
-    const geometry = glow.match(/ d="([^"]+)"/)?.[1];
-    const core = paths.find(path => !path.includes('opacity=') && path.includes(`d="${geometry}"`));
-    expect(core).toBeDefined();
-    expect(Number(glow.match(/stroke-width="([\d.]+)"/)?.[1])).toBeGreaterThan(Number(core?.match(/stroke-width="([\d.]+)"/)?.[1]));
-    expect(paths.indexOf(glow)).toBeLessThan(paths.indexOf(core!));
-  }
-  expect(paths.some(path => path.includes('opacity='))).toBe(true);
-});
 const rules = postcss.parse(css);
 const declarations = (selector: string, property: string) => {
   const values: string[] = [];

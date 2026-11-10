@@ -1,4 +1,4 @@
-import { DEFAULT_INTRO, DEFAULT_PRELOADER } from './defaults';
+import { DEFAULT_INTRO } from './defaults';
 import { illustrationWorld } from './illustration/world';
 import { animeWorld } from './anime/world';
 import { cyberpunkWorld } from './cyberpunk/world';
@@ -6,9 +6,10 @@ import { retroWorld } from './retro/world';
 import { lollipopWorld } from './lollipop/world';
 import { pixelWorld } from './pixel/world';
 // @world-imports
-import type { IntroSignature, WorldPack } from './types';
+import type { IntroFit, IntroParticleKind, IntroSignature, WorldPack } from './types';
 
 export { DEFAULT_INTRO };
+export type { IntroFit, IntroParticleKind, IntroSignature, WorldPack };
 
 const INTRO_BOARDS = new Set<IntroSignature['board']>(['pop', 'slam', 'glitch', 'crt', 'bubble', 'drop']);
 const INTRO_ENTERS = new Set<IntroSignature['enter']>(['hop', 'dash', 'blink', 'roll', 'bounce', 'step']);
@@ -32,10 +33,6 @@ export function isRegisteredWorld(id: unknown): id is string {
 
 export function getWorldPack(id: unknown): WorldPack {
   return WORLD_PACKS.find((pack) => pack.id === id) ?? illustrationWorld;
-}
-
-export function getPreloaderSkin(id: unknown): import('./types').PreloaderSkin {
-  return { ...DEFAULT_PRELOADER, ...getWorldPack(id).preloader };
 }
 
 function inRange(value: unknown, min: number, max: number): value is number {

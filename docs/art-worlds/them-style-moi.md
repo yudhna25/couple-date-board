@@ -20,9 +20,8 @@ Id dùng chữ thường, số và dấu gạch ngang, bắt đầu bằng chữ
 | --- | --- |
 | `world.ts` | Dữ liệu thuần: tên, mô tả, font, bảng màu, token, chữ ký `intro`, kiểu mascot. Chạy được ở server. |
 | `skin.css` | CSS trang trí riêng cho world. |
-| `ui.tsx` | Phần giao diện client: gom `icons`, `bow` (và `frames` nếu có). |
+| `ui.tsx` | Phần giao diện client: gom `icons` (và `frames` nếu có). |
 | `icons.tsx` | Icon riêng của world. Icon nào không vẽ sẽ dùng icon của Illustration. |
-| `bow.tsx` | Chiếc nơ của màn chào (preloader). Template là hình tạm, hãy thay. |
 | `public/chars/worlds/<id>/*.webp` | 12 ảnh mascot: `greet, love, shy, sulk, hug, selfie, cheers, adventure, boy, girl, boyFace, girlFace`. |
 
 Trong `world.ts` có tuỳ chọn `readableToggle: true`: bật nếu font body khó đọc (ví dụ font pixel). Khi bật, tab Theme hiện công tắc "chữ dễ đọc" lưu trên thiết bị (`cdb-readable-body`) và chỉ áp dụng cho world đó. Nếu bật cho world mới, hãy thêm rule `data-readable-body` có tiền tố đúng world trong CSS.

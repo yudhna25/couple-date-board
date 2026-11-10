@@ -3,7 +3,6 @@ import type { WorldPack } from '../types';
 export const retroWorld: WorldPack = {
   silk: { kind: 'matte-stripe', base: '--hot', edge: '--sun', stripe: '--water', sheen: 0 },
   intro: { board: 'crt', enter: 'roll', toss: 'double', run: 'skate', particle: 'note', overshoot: 0.08, squash: 0.1, steps: 0 },
-  preloader: { counter: 'flip', ribbonClass: 'ribbon-tape' },
   ...{ id: 'retro', label: 'Retro 80s', description: 'Màu in ấm, cam đất và teal của những ngày băng cát-sét.', paletteLabel: 'Cam & đĩa nhạc', fontPair: 'editorial' },
   fonts: { display: 'Bungee', body: 'Plus Jakarta Sans' },
   colors: {

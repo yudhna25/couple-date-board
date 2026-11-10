@@ -24,7 +24,6 @@ const FILES = [
   ['skin.css.tpl', 'skin.css'],
   ['ui.tsx.tpl', 'ui.tsx'],
   ['icons.tsx.tpl', 'icons.tsx'],
-  ['bow.tsx.tpl', 'bow.tsx'],
 ];
 
 try {
@@ -59,7 +58,7 @@ try {
   for (const [file, text] of registry) writeFileSync(file, text);
 
   console.log(`Đã tạo world "${id}":`);
-  console.log(`  src/worlds/${id}/  (world.ts, skin.css, ui.tsx, icons.tsx, bow.tsx)`);
+  console.log(`  src/worlds/${id}/  (world.ts, skin.css, ui.tsx, icons.tsx)`);
   console.log(`  public/chars/worlds/${id}/README.md`);
   console.log('  Đã đăng ký trong src/worlds/index.ts, src/worlds/ui.tsx, src/worlds/skins.css');
   console.log('');

@@ -10,17 +10,14 @@ export const ARTWORLD_TOKEN_KEYS: readonly WorldTokenKey[] = [
   '--world-display-tracking', '--world-display-transform', '--font-display', '--font-sans',
 ];
 
-export interface PreloaderSkin {
-  counter: 'roll' | 'glitch' | 'flip' | 'jelly' | 'step' | 'ink';
-  ribbonClass: string;
-}
+export type IntroParticleKind = 'heart' | 'petal' | 'spark' | 'note' | 'candy' | 'coin';
 
 export interface IntroSignature {
   board: 'pop' | 'slam' | 'glitch' | 'crt' | 'bubble' | 'drop';
   enter: 'hop' | 'dash' | 'blink' | 'roll' | 'bounce' | 'step';
   toss: 'spring' | 'impact' | 'pulse' | 'double' | 'jelly' | 'step';
   run: 'glide' | 'sprint' | 'hover' | 'skate' | 'skip' | 'sprite';
-  particle: 'heart' | 'petal' | 'spark' | 'note' | 'candy' | 'coin';
+  particle: IntroParticleKind;
   overshoot: number;
   squash: number;
   steps: number;
@@ -55,5 +52,4 @@ export interface WorldPack {
   mascotSize?: number;
   /** Offers the device-local "readable body" switch in the Theme tab. */
   readableToggle?: boolean;
-  preloader?: Partial<PreloaderSkin>;
 }

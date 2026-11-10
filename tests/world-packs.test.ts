@@ -69,12 +69,6 @@ it('readable-body override is scoped to Pixel', () => {
   for (const sel of selectors) expect(sel.trim().startsWith(":root[data-art-style='pixel']"), sel).toBe(true);
 });
 
-it('every world resolves supported preloader variants', async () => {
-  const { getPreloaderSkin } = await import('@/worlds');
-  const { COUNTERS } = await import('@/components/preloader/variants');
-  for (const world of WORLD_PACKS) { const skin = getPreloaderSkin(world.id); expect(COUNTERS[skin.counter]).toBeTypeOf('function'); }
-});
-
 const EXPECTED_INTRO_SIGNATURES: Record<string, IntroSignature> = {
   illustration: { board: 'pop', enter: 'hop', toss: 'spring', run: 'glide', particle: 'heart', overshoot: 0.06, squash: 0.14, steps: 0 },
   anime: { board: 'slam', enter: 'dash', toss: 'impact', run: 'sprint', particle: 'petal', overshoot: 0.02, squash: 0.06, steps: 0 },

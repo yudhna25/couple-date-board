@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
-import { Preloader } from '@/components/preloader/Preloader';
+import { Intro } from '@/components/intro/Intro';
 import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
@@ -43,7 +43,8 @@ export default function CoupleDateBoardApp() {
   const [viewerId, setViewerId] = useState<PartnerId>('partner_a');
   const [authState, setAuthState] = useState<'checking' | 'guest' | 'authed'>('checking');
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-  const [preloaderDone, setPreloaderDone] = useState<boolean>(false);
+  const [introRevealed, setIntroRevealed] = useState<boolean>(false);
+  const [introDone, setIntroDone] = useState<boolean>(false);
   const [introKey, setIntroKey] = useState(0);
   const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(undefined);
   const boardLoaded = useRef(false);
@@ -244,8 +245,12 @@ export default function CoupleDateBoardApp() {
     return () => clearTimeout(t);
   }, [authState, nextRevealMs, viewerId, fetchBoardData]);
 
-  const handlePreloaderComplete = useCallback(() => {
-    setPreloaderDone(true);
+  const handleIntroReveal = useCallback(() => {
+    setIntroRevealed(true);
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroDone(true);
   }, []);
 
   const heroDates = selectHeroDates(dates, nowMs);
@@ -380,18 +385,18 @@ export default function CoupleDateBoardApp() {
 
   return (
     <ArtWorldProvider artStyle={previewStyle}>
-    <div id="app" style={{ paddingBottom: 92 }}>
-      {!preloaderDone && (
-        <Preloader
+    <div id="app" data-intro-revealed={introRevealed ? 'true' : 'false'} style={{ paddingBottom: 92 }}>
+      {!introDone && (
+        <Intro
           key={introKey}
           replay={introKey > 0}
-          mascotPack={theme.mascotPack}
           ribbonText={theme.ribbonText}
-          onComplete={handlePreloaderComplete}
+          onReveal={handleIntroReveal}
+          onComplete={handleIntroComplete}
         />
       )}
 
-      {preloaderDone && (authState === 'guest' || showAuthModal) && (
+      {introRevealed && (authState === 'guest' || showAuthModal) && (
         <AuthPinGate
           partners={partners}
           initialPartner={viewerId}
@@ -618,7 +623,7 @@ export default function CoupleDateBoardApp() {
 
         {activeTab === 'tab5' && (
           <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom}
-            onReplayIntro={() => { setIntroKey((n) => n + 1); setPreloaderDone(false); }} />
+            onReplayIntro={() => { setIntroKey((n) => n + 1); setIntroRevealed(false); setIntroDone(false); }} />
         )}
         </div>
       </main>

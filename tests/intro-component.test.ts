@@ -1,0 +1,558 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as React from 'react';
+import { registerHeroHandoff } from '@/lib/hero-handoff';
+import { INTRO_BEATS, flightSeconds, introDuration } from '@/components/intro/sequence';
+
+const hooks = vi.hoisted(() => ({
+  cursor: 0,
+  slots: [] as any[],
+  effects: [] as (() => void)[],
+}));
+
+vi.mock('react', async (original) => {
+  const actual = await original<typeof import('react')>();
+  return {
+    ...actual,
+    useRef(initial: unknown) {
+      const i = hooks.cursor++;
+      return hooks.slots[i] ?? (hooks.slots[i] = { current: initial });
+    },
+    useState(initial: unknown) {
+      const i = hooks.cursor++;
+      const state = hooks.slots[i] ?? (hooks.slots[i] = { value: typeof initial === 'function' ? (initial as () => unknown)() : initial });
+      return [
+        state.value,
+        (v: unknown) => {
+          state.value = typeof v === 'function' ? (v as (prev: unknown) => unknown)(state.value) : v;
+        },
+      ];
+    },
+    useLayoutEffect(effect: () => void | (() => void), deps?: unknown[]) {
+      const i = hooks.cursor++;
+      const old = hooks.slots[i];
+      if (!old || !deps || deps.some((d, k) => !Object.is(d, old.deps?.[k]))) {
+        hooks.effects.push(() => {
+          old?.cleanup?.();
+          hooks.slots[i] = { deps, cleanup: effect() };
+        });
+      }
+    },
+    useEffect(effect: () => void | (() => void), deps?: unknown[]) {
+      const i = hooks.cursor++;
+      const old = hooks.slots[i];
+      if (!old || !deps || deps.some((d, k) => !Object.is(d, old.deps?.[k]))) {
+        hooks.effects.push(() => {
+          old?.cleanup?.();
+          hooks.slots[i] = { deps, cleanup: effect() };
+        });
+      }
+    },
+  };
+});
+
+import { Intro } from '@/components/intro/Intro';
+
+type FakeAnimation = {
+  keyframes: Keyframe[];
+  options: KeyframeAnimationOptions;
+  cancelled: boolean;
+  cancel: ReturnType<typeof vi.fn>;
+  finish: ReturnType<typeof vi.fn>;
+  onfinish: (() => void) | null;
+};
+
+class FakeNode extends EventTarget {
+  clientWidth = 375;
+  clientHeight = 812;
+  isConnected = true;
+  style: Record<string, any> = {
+    opacity: '',
+    overflow: '',
+    transform: '',
+    translate: '',
+    scale: '',
+    rotate: '',
+    strokeDasharray: '',
+    strokeDashoffset: '',
+    setProperty(name: string, value: string) {
+      this[name] = value;
+    },
+  };
+  dataset: Record<string, string> = {};
+  attrs: Record<string, string> = {};
+  animations: FakeAnimation[] = [];
+  focus = vi.fn();
+  remove = vi.fn(() => {
+    this.isConnected = false;
+  });
+  decode = vi.fn(() => Promise.resolve());
+  setAttribute(name: string, value: string) {
+    this.attrs[name] = value;
+    if (name.startsWith('data-')) {
+      const camel = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+      this.dataset[camel] = value;
+    }
+  }
+  getAttribute(name: string) {
+    return this.attrs[name] ?? null;
+  }
+  removeAttribute(name: string) {
+    delete this.attrs[name];
+    if (name.startsWith('data-')) {
+      const camel = name
+        .slice(5)
+        .replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+      delete this.dataset[camel];
+    }
+  }
+  getBoundingClientRect = () => ({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    width: this.clientWidth,
+    height: this.clientHeight,
+    right: this.clientWidth,
+    bottom: this.clientHeight,
+    toJSON() {},
+  });
+  animate(keyframes: Keyframe[], options: KeyframeAnimationOptions = {}): Animation {
+    const anim: FakeAnimation = {
+      keyframes,
+      options,
+      cancelled: false,
+      onfinish: null,
+      cancel: vi.fn(() => {
+        anim.cancelled = true;
+      }),
+      finish: vi.fn(),
+    };
+    this.animations.push(anim);
+    allAnimations.push(anim);
+    return anim as unknown as Animation;
+  }
+  querySelector(sel: string) {
+    return getNode(sel);
+  }
+  querySelectorAll(sel: string) {
+    return [getNode(sel)];
+  }
+}
+
+let nodes: Map<string, FakeNode>;
+let allAnimations: FakeAnimation[];
+let doc: EventTarget & Record<string, any>;
+let win: EventTarget & Record<string, any>;
+let motion: EventTarget & { matches: boolean };
+let stored: Map<string, string>;
+let onReveal: ReturnType<typeof vi.fn>;
+let onComplete: ReturnType<typeof vi.fn>;
+let cleanHero: (() => void) | undefined;
+let rootNode: FakeNode;
+
+function getNode(key: string): FakeNode {
+  if (!nodes.has(key)) nodes.set(key, new FakeNode());
+  return nodes.get(key)!;
+}
+
+function renderIntro(replay = false): React.ReactElement<Record<string, any>> | null {
+  hooks.cursor = 0;
+  const tree = Intro({
+    replay,
+    ribbonText: 'Thương nhau mỗi ngày',
+    onReveal,
+    onComplete,
+  }) as React.ReactElement<Record<string, any>> | null;
+
+  let wordIdx = 0;
+  let particleIdx = 0;
+  function visit(node: React.ReactNode) {
+    if (!React.isValidElement(node)) {
+      if (Array.isArray(node)) node.forEach(visit);
+      return;
+    }
+    const el = node as React.ReactElement<Record<string, any>>;
+    if (el.props.ref) {
+      let key = el.props.className || String(el.type);
+      if (typeof key === 'string' && key.startsWith('intro ')) {
+        if (typeof el.props.ref === 'function') el.props.ref(rootNode);
+        else el.props.ref.current = rootNode;
+      } else {
+        if (key.includes('intro-word')) key = `intro-word-${wordIdx++}`;
+        if (key.includes('intro-particle')) key = `intro-particle-${particleIdx++}`;
+        const target = getNode(key);
+        if (typeof el.props.ref === 'function') el.props.ref(target);
+        else el.props.ref.current = target;
+      }
+    }
+    React.Children.forEach(el.props.children, visit);
+  }
+
+  if (tree) visit(tree);
+  hooks.effects.splice(0).forEach((fn) => fn());
+  return tree;
+}
+
+function setupHeroTarget(opts?: { silkReady?: boolean }) {
+  const sign = getNode('hero-sign');
+  sign.getBoundingClientRect = () => ({
+    x: 30,
+    y: 120,
+    left: 30,
+    top: 120,
+    width: 315,
+    height: 184,
+    right: 345,
+    bottom: 304,
+    toJSON() {},
+  });
+  const ribbon = getNode('.ribbon');
+  ribbon.dataset.silkReady = opts?.silkReady === false ? 'false' : 'true';
+  ribbon.getBoundingClientRect = () => ({
+    x: 0,
+    y: 80,
+    left: 0,
+    top: 80,
+    width: 375,
+    height: 480,
+    right: 375,
+    bottom: 560,
+    toJSON() {},
+  });
+  const strings = getNode('hero-strings');
+  const svgOutline = getNode('svg-outline');
+  const svgBody = getNode('svg-body');
+  const svgText = getNode('svg-text');
+
+  let currentReveal = 1;
+  const resume = vi.fn();
+  const hold = vi.fn(() => resume);
+  const land = vi.fn();
+  const reveal = vi.fn((r: number, onTip?: (x: number, y: number, tx: number, ty: number) => void) => {
+    currentReveal = r;
+    const cut = r < 1;
+    for (const s of [svgOutline, svgBody, svgText]) {
+      s.style.strokeDasharray = cut ? '400 400' : '';
+      s.style.strokeDashoffset = cut ? String(Math.round(400 * (1 - r))) : '';
+    }
+    if (onTip) {
+      onTip(30 + r * 300, 200, 1, 0);
+    }
+  });
+
+  const triggerSilkFallback = () => {
+    ribbon.dataset.silkReady = 'false';
+  };
+
+  cleanHero = registerHeroHandoff(() => ({
+    sign: sign as unknown as HTMLElement,
+    ribbon: ribbon as unknown as HTMLElement,
+    strings: strings as unknown as SVGSVGElement,
+    points: [
+      [0, 120, 0],
+      [180, 140, 8],
+      [375, 120, 0],
+    ],
+    hold,
+    land,
+    reveal,
+  }));
+
+  return {
+    sign,
+    ribbon,
+    strings,
+    svgOutline,
+    svgBody,
+    svgText,
+    hold,
+    resume,
+    land,
+    reveal,
+    getCurrentReveal: () => currentReveal,
+    triggerSilkFallback,
+  };
+}
+
+async function prepIntro() {
+  // Flush microtasks (fonts + decode) and the two prep animation frames
+  await Promise.resolve();
+  await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(0);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  hooks.cursor = 0;
+  hooks.slots = [];
+  hooks.effects = [];
+  nodes = new Map();
+  allAnimations = [];
+  stored = new Map();
+  onReveal = vi.fn();
+  onComplete = vi.fn();
+  rootNode = new FakeNode();
+
+  motion = Object.assign(new EventTarget(), { matches: false });
+  const docEl = new FakeNode();
+  doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    activeElement: getNode('previous-focus'),
+    body: new FakeNode(),
+    documentElement: docEl,
+    fonts: { ready: Promise.resolve() },
+    querySelector: (sel: string) => (nodes.has(sel) ? nodes.get(sel)! : null),
+  });
+  win = Object.assign(new EventTarget(), {
+    innerWidth: 375,
+    innerHeight: 812,
+    matchMedia: () => motion,
+  });
+
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      stored.set(k, v);
+    },
+  });
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      stored.set(k, v);
+    },
+  });
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
+    return setTimeout(() => fn(performance.now()), 16) as unknown as number;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    clearTimeout(id as unknown as ReturnType<typeof setTimeout>);
+  });
+});
+
+afterEach(() => {
+  for (const slot of hooks.slots) slot?.cleanup?.();
+  cleanHero?.();
+  cleanHero = undefined;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('Intro component', () => {
+  it.each([true, false])('renders nothing and calls onReveal and onComplete once under reduced motion (hasTarget=%s)', (withTarget) => {
+    if (withTarget) setupHeroTarget();
+    motion.matches = true;
+    const tree = renderIntro();
+    expect(tree).toBeNull();
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('completes a full run with a hero target: onReveal at 3.47 s, land at flight end, ribbon 0 -> 1, onComplete at introDuration', async () => {
+    const hero = setupHeroTarget();
+    const tree = renderIntro();
+    expect(tree).not.toBeNull();
+    expect(doc.documentElement.dataset.intro).toBe('on');
+
+    await prepIntro();
+
+    const desktop = false;
+    const flightEndMs = Math.round((INTRO_BEATS.land + flightSeconds(desktop)) * 1000);
+    const totalMs = Math.round(introDuration({ desktop, ribbon: true }) * 1000);
+
+    await vi.advanceTimersByTimeAsync(3469);
+    expect(onReveal).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(doc.documentElement.dataset.intro).toBe('reveal');
+
+    expect(hero.land).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(flightEndMs - 3470);
+    expect(hero.land).toHaveBeenCalledOnce();
+
+    // Advance into ribbon pull (starts at 5000 ms)
+    await vi.advanceTimersByTimeAsync(5000 - flightEndMs + 200);
+    const midCalls = hero.reveal.mock.calls.map((c) => c[0] as number);
+    expect(midCalls.some((v) => v >= 0 && v < 1)).toBe(true);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(totalMs - 5200);
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(hero.getCurrentReveal()).toBe(1);
+    expect(renderIntro()).toBeNull();
+  });
+
+  it('completes a full run without a hero target: no lease calls, onReveal at 3.47 s, onComplete at guest introDuration', async () => {
+    const tree = renderIntro();
+    expect(tree).not.toBeNull();
+    await prepIntro();
+
+    const totalMs = Math.round(introDuration({ desktop: false, ribbon: false }) * 1000);
+    expect(totalMs).toBe(4550);
+
+    await vi.advanceTimersByTimeAsync(3470);
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(totalMs - 3470);
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(renderIntro()).toBeNull();
+  });
+
+  it.each([0.2, 1.5, 3.1, 3.8, 5.4])(
+    'skips cleanly at %s s with a hero target: cancels animations, clears timers, removes overlay, releases lease, calls callbacks once',
+    async (skipSec) => {
+      const hero = setupHeroTarget();
+      const tree = renderIntro();
+      await prepIntro();
+
+      await vi.advanceTimersByTimeAsync(Math.round(skipSec * 1000));
+      tree?.props.onClick();
+
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+      expect(rootNode.remove).toHaveBeenCalled();
+      expect(hero.sign.style.opacity).toBe('');
+      expect(hero.ribbon.style.opacity).toBe('');
+      expect(hero.getCurrentReveal()).toBe(1);
+      expect(allAnimations.length).toBeGreaterThan(0);
+      for (const anim of allAnimations) {
+        expect(anim.cancelled).toBe(true);
+      }
+
+      // Advancing further fires nothing more
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+      expect(renderIntro()).toBeNull();
+    },
+  );
+
+  it.each([0.2, 1.5, 3.1, 3.8, 5.4])(
+    'skips cleanly at %s s without a hero target',
+    async (skipSec) => {
+      const tree = renderIntro();
+      await prepIntro();
+
+      await vi.advanceTimersByTimeAsync(Math.round(skipSec * 1000));
+      tree?.props.onClick();
+
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('stays on the guest path with no lease when the hero registers late at 3.1 s (after toss)', async () => {
+    renderIntro();
+    await prepIntro();
+
+    await vi.advanceTimersByTimeAsync(3100);
+    const hero = setupHeroTarget();
+
+    const guestTotalMs = Math.round(introDuration({ desktop: false, ribbon: false }) * 1000);
+    await vi.advanceTimersByTimeAsync(guestTotalMs - 3100);
+
+    expect(hero.hold).not.toHaveBeenCalled();
+    expect(hero.land).not.toHaveBeenCalled();
+    expect(hero.reveal).not.toHaveBeenCalled();
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('ends as a skip when a resize event fires at 2 s', async () => {
+    const hero = setupHeroTarget();
+    renderIntro();
+    await prepIntro();
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    win.innerWidth = 812;
+    win.innerHeight = 375;
+    win.dispatchEvent(new Event('resize'));
+
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(hero.getCurrentReveal()).toBe(1);
+    expect(hero.sign.style.opacity).toBe('');
+  });
+
+  it('reveals the SVG path fully and ends cleanly if silk triggers onFallback during the pull', async () => {
+    const hero = setupHeroTarget({ silkReady: true });
+    renderIntro();
+    await prepIntro();
+
+    // Advance into Beat 6 (5.3 s)
+    await vi.advanceTimersByTimeAsync(5300);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    hero.triggerSilkFallback();
+    await vi.advanceTimersByTimeAsync(32);
+
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(hero.getCurrentReveal()).toBe(1);
+    expect(hero.svgBody.style.strokeDasharray).toBe('');
+    expect(hero.svgBody.style.strokeDashoffset).toBe('');
+  });
+
+  it('waits when mounted while hidden, plays when shown, and ends when hidden mid-intro', async () => {
+    doc.hidden = true;
+    renderIntro();
+
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(onReveal).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await prepIntro();
+
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('swallows Tab and Arrow keys and ends on Escape, Enter, or Space', async () => {
+    renderIntro();
+    await prepIntro();
+
+    for (const key of ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageDown', 'Home', 'End']) {
+      const ev = new Event('keydown', { cancelable: true });
+      Object.assign(ev, { key });
+      doc.dispatchEvent(ev);
+      expect(ev.defaultPrevented, `expected ${key} to be preventDefaulted`).toBe(true);
+      expect(onComplete).not.toHaveBeenCalled();
+    }
+
+    for (const endKey of ['Escape', 'Enter', ' ']) {
+      for (const slot of hooks.slots) slot?.cleanup?.();
+      hooks.slots = [];
+      hooks.effects = [];
+      stored.clear();
+      onReveal.mockClear();
+      onComplete.mockClear();
+      renderIntro(true);
+      await prepIntro();
+
+      const ev = new Event('keydown', { cancelable: true });
+      Object.assign(ev, { key: endKey });
+      doc.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+    }
+  });
+});
