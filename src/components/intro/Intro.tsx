@@ -84,6 +84,15 @@ function readInitialWorld(): ArtStyle {
   return 'illustration';
 }
 
+/** The couple's own tag line (the ribbon's first segment, e.g. "An ♥ Bình"),
+ * shown as the board's pill so it opens like the real sign: pill, title, note. */
+export function introPill(ribbonText: string): string | null {
+  const first = ribbonText.split('✦')[0]?.trim() ?? '';
+  if (!first || first.length > 24) return null;
+  if (first.toLowerCase() === TITLE_WORDS.join(' ').toLowerCase()) return null;
+  return first;
+}
+
 function toSignBox(rect: DOMRect | undefined | null): Box | null {
   if (!rect || rect.width <= 0 || rect.height <= 0) return null;
   return {
@@ -104,6 +113,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const boardAccentRef = useRef<HTMLDivElement | null>(null);
   const lineRef = useRef<HTMLParagraphElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const headRef = useRef<HTMLDivElement | null>(null);
   const girlWrapRef = useRef<HTMLDivElement | null>(null);
   const girlIdleRef = useRef<HTMLDivElement | null>(null);
   const girlImgRef = useRef<HTMLImageElement | null>(null);
@@ -140,6 +150,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const pack = getWorldPack(world);
   const sig = getIntroSignature(world);
   const SignFrame = WORLD_UI[world]?.frames?.sign;
+  const pill = introPill(ribbonText);
 
   useLayoutEffect(() => {
     const fireReveal = () => {
@@ -390,6 +401,20 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
 
       // Beat 2 (0.35 s): Title words jump up one by one + subtitle line fades in
       scheduleTimer(() => {
+        if (headRef.current) {
+          runAct(headRef.current, {
+            keyframes: [
+              { offset: 0, opacity: 0, translate: '0px -8px', scale: '0.6' },
+              { offset: 0.6, opacity: 1, translate: '0px 1px', scale: `${1 + sig.overshoot}` },
+              { offset: 1, opacity: 1, translate: '0px 0px', scale: '1' },
+            ],
+            options: {
+              duration: 420,
+              easing: sig.steps > 0 ? `steps(${sig.steps})` : 'cubic-bezier(0.22, 1, 0.36, 1)',
+              fill: 'both',
+            },
+          });
+        }
         const acts = titleActs(sig, TITLE_WORDS.length);
         for (let i = 0; i < acts.length; i++) {
           runAct(wordRefs.current[i], acts[i]);
@@ -476,8 +501,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
             fill: 'forwards',
           },
         };
-        runAct(titleRef.current, fallOff);
-        runAct(lineRef.current, { ...fallOff, options: { ...fallOff.options, delay: 40 } });
+        runAct(headRef.current, { ...fallOff, options: { ...fallOff.options, delay: 0 } });
+        runAct(titleRef.current, { ...fallOff, options: { ...fallOff.options, delay: 30 } });
+        runAct(lineRef.current, { ...fallOff, options: { ...fallOff.options, delay: 60 } });
 
         runAct(backdropRef.current, {
           keyframes: [
@@ -507,7 +533,25 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         if (boardXRef.current) {
           boardXRef.current.style.opacity = '0';
         }
-        lease.land({ vx: 0, vy: 760, vr: 0.9 });
+        lease.land(stage.desktop ? { vx: -380, vy: 520, vr: -1.3 } : { vx: 0, vy: 760, vr: 0.9 });
+        // The clone arrived blank (its words fell off at take-off); the real
+        // sign's own face rolls in as it takes the hit, so there is no swap beat.
+        const face = document.querySelector?.('.hang-slot.is-selected .face-full') as HTMLElement | null;
+        const rows = face?.children ? Array.from(face.children) as HTMLElement[] : [];
+        rows.forEach((row, i) => {
+          runAct(row, {
+            keyframes: [
+              { offset: 0, opacity: 0, translate: '0px 14px' },
+              { offset: 1, opacity: 1, translate: '0px 0px' },
+            ],
+            options: {
+              duration: 320,
+              delay: 40 + i * 55,
+              easing: sig.steps > 0 ? `steps(${sig.steps})` : 'cubic-bezier(0.22, 1, 0.36, 1)',
+              fill: 'backwards',
+            },
+          });
+        });
       }, flightEndMs);
 
       // Beat 6 (5.0 s): Ribbon pull behind the running pair (only when lease/target exists)
@@ -761,6 +805,11 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
               <div className="eye l" />
               <div className="eye r" />
               <div ref={boardAccentRef} className="intro-board-accent" />
+              {pill ? (
+                <div ref={headRef} className="sign-head intro-head">
+                  <span className="sign-pill">{pill}</span>
+                </div>
+              ) : null}
               <h1 ref={titleRef} className="display-title sign-title intro-title">
                 {TITLE_WORDS.map((word, i) => (
                   <span

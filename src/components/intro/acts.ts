@@ -260,44 +260,53 @@ export function flightAct(sig: IntroSignature, stage: IntroStage): { x: Act; y: 
 
   const duration = Math.round(flightSeconds(stage.desktop) * 1000);
   const peakDy = round(stage.flightPeakY - stage.board.y);
-  const overY = round(6 + sig.overshoot * 40);
+  const midScale = round((sc + 1) / 2);
 
+  // No settle tail: the clone arrives moving, and the real sign's spring takes
+  // that momentum on the same frame (lease.land). Each leg carries its own
+  // easing over a linear overall timing, so nothing crawls into place.
   const x: Act = finalizeAct(
     {
       keyframes: [
         { offset: 0, translate: `${dx}px 0px`, scale: '1', rotate: '0deg' },
-        { offset: 0.55, translate: `${round(dx * 0.28)}px 0px`, scale: '1', rotate: `${stage.desktop ? -4 : 3}deg` },
-        { offset: 0.86, translate: `${round(-dx * sig.overshoot * 0.35)}px 0px`, scale: '1', rotate: '1.2deg' },
         { offset: 1, translate: '0px 0px', scale: '1', rotate: '0deg' },
       ],
-      options: {
-        duration,
-        fill: 'forwards',
-      },
+      options: { duration, fill: 'forwards' },
     },
     sig,
-    'cubic-bezier(0.22, 1, 0.36, 1)',
+    'cubic-bezier(0.32, 0.12, 0.42, 1)',
   );
 
   const y: Act = finalizeAct(
-    {
-      keyframes: [
-        { offset: 0, translate: `0px ${dy}px`, scale: `${sc}`, rotate: '0deg' },
-        { offset: 0.42, translate: `0px ${peakDy}px`, scale: `${round(1 + sig.overshoot)}`, rotate: '-5deg' },
-        { offset: 0.84, translate: `0px ${overY}px`, scale: `${round(1 - sig.squash * 0.25)}`, rotate: '1.5deg' },
-        { offset: 1, translate: '0px 0px', scale: '1', rotate: '0deg' },
-      ],
-      options: {
-        duration,
-        fill: 'forwards',
-      },
-    },
+    stage.desktop
+      ? {
+          keyframes: [
+            { offset: 0, translate: `0px ${dy}px`, scale: `${sc}`, rotate: '0deg', easing: 'cubic-bezier(0.18, 0.62, 0.36, 1)' },
+            { offset: 0.46, translate: `0px ${peakDy}px`, scale: `${midScale}`, rotate: '-13deg', easing: 'cubic-bezier(0.55, 0, 0.8, 0.45)' },
+            { offset: 1, translate: '0px 0px', scale: '1', rotate: '0deg' },
+          ],
+          options: { duration, fill: 'forwards' },
+        }
+      : {
+          // Phones: shoot up out of frame, flip the tilt while unseen, drop back onto the strings.
+          keyframes: [
+            { offset: 0, translate: `0px ${dy}px`, scale: `${sc}`, rotate: '0deg', easing: 'cubic-bezier(0.25, 0.55, 0.55, 1)' },
+            { offset: 0.4, translate: `0px ${peakDy}px`, scale: '1', rotate: '16deg', easing: 'steps(1, end)' },
+            { offset: 0.52, translate: `0px ${peakDy}px`, scale: '1', rotate: '-7deg', easing: 'cubic-bezier(0.5, 0, 0.85, 0.55)' },
+            { offset: 1, translate: '0px 0px', scale: '1', rotate: '0deg' },
+          ],
+          options: { duration, fill: 'forwards' },
+        },
     sig,
-    'cubic-bezier(0.22, 1, 0.36, 1)',
+    'linear',
   );
 
   return { x, y };
 }
+
+/** Where the ribbon tip sits inside the running-pair art, in % of its box. */
+export const PAIR_TIP_X = 82;
+export const PAIR_TIP_Y = 92;
 
 export function runPose(sig: IntroSignature, tx: number, ty: number, t: number): string {
   const safeTx = Number.isFinite(tx) ? tx : 1;
@@ -313,7 +322,10 @@ export function runPose(sig: IntroSignature, tx: number, ty: number, t: number):
   const sx = round(1 + wave * sig.squash * 0.2);
   const sy = round(1 - wave * sig.squash * 0.2);
 
-  return `translate3d(-50%, calc(-85% + ${bob}px), 0) rotate(${tilt}deg) scale(${sx}, ${sy})`;
+  // The pair runs rightward along the band: anchor the front runner's feet
+  // (≈82 % across, ≈92 % down the art) on the tip so both stand on revealed
+  // ribbon and its cut end follows the leading step, with no gap ahead of it.
+  return `translate3d(-${PAIR_TIP_X}%, calc(-${PAIR_TIP_Y}% + ${bob}px), 0) rotate(${tilt}deg) scale(${sx}, ${sy})`;
 }
 
 export function particleAct(sig: IntroSignature, seed: number): Act {

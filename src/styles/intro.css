@@ -87,6 +87,12 @@
   will-change: transform, scale, rotate, opacity;
 }
 
+.intro-head {
+  margin-bottom: 8px;
+  opacity: 0;
+  will-change: transform, translate, scale, opacity;
+}
+
 .intro-title {
   display: flex;
   flex-wrap: wrap;
@@ -184,7 +190,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transform-origin: 50% 80%;
+  transform-origin: 82% 92%;
   will-change: transform;
 }
 
@@ -216,7 +222,8 @@
   display: block;
   width: 100%;
   height: auto;
-  transform-origin: 50% 80%;
+  /* Pivot on the front runner's feet, which sit on the ribbon tip. */
+  transform-origin: 82% 92%;
   will-change: transform;
 }
 

@@ -52,7 +52,7 @@ describe('world icons', () => {
     expect(illustrationUi.frames?.sign).toBeTypeOf('function');
     const markup = render('illustration', React.createElement(WorldFrame, { part: 'sign' }));
     expect(markup).toContain('world-frame-sign');
-    expect(markup).toContain('<svg');
+    expect(markup).toContain('illustration-sign-stitch');
     expect(markup).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 

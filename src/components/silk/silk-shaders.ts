@@ -65,7 +65,8 @@ export const silkFragment = /* glsl */ `
       float shine = max(dot(n, halfVector), 0.0);
       float specular = (pow(shine, 24.0) * 1.6 + pow(shine, 5.0) * 0.2) * uSheen;
       if (!gl_FrontFacing) { shade *= 0.9; specular *= 0.6; }
-      vec3 lit = mix(fabric * shade, uHighlight, min(0.85, specular));
+      // Capped so a flex turned toward the light glints rather than bleaching the band.
+      vec3 lit = mix(fabric * shade, uHighlight, min(0.5, specular));
       if (uKind < 0.5 || (uKind > 3.5 && uKind < 4.5)) {
         lit *= 1.0 - 0.18 * smoothstep(0.65, 1.0, across);
       }

@@ -172,6 +172,8 @@ describe('intro acts', () => {
       const pose = runPose(sig, 0.96, -0.28, 0.5);
       expect(pose).toContain('rotate(');
       expect(pose).not.toContain('NaN');
+      // the tip sits under the front runner's feet, not mid-image (no gap ahead of the ribbon)
+      expect(pose).toMatch(/^translate3d\(-82%, calc\(-92% \+ -?[\d.]+px\)/);
 
       const svg = renderToStaticMarkup(React.createElement(IntroParticle, { kind: sig.particle, index: 0 }));
       expect(svg).toContain('<svg');

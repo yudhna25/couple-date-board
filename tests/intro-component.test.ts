@@ -369,6 +369,15 @@ describe('Intro component', () => {
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
+  it('takes the board pill from the ribbon tag line only when it is short and not the title', async () => {
+    const { introPill } = await import('@/components/intro/Intro');
+    expect(introPill('minthuw ♥ jue  ✦  OUR DATE BOARD')).toBe('minthuw ♥ jue');
+    expect(introPill('Thương nhau mỗi ngày')).toBe('Thương nhau mỗi ngày');
+    expect(introPill('OUR DATE BOARD ✦ x')).toBeNull();
+    expect(introPill('a very long tag line that would crowd the board ✦ x')).toBeNull();
+    expect(introPill('   ')).toBeNull();
+  });
+
   it('first render matches the server even when already seen in a non-default world (no hydration mismatch)', () => {
     stored.set('cdb-preloader-seen', '1');
     doc.documentElement.setAttribute('data-art-style', 'pixel');
