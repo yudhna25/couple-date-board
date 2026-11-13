@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { SilkRibbon, type SilkRibbonHandle } from './SilkRibbon';
+import { Portal } from '@/components/Portal';
 import { getHeroHandoff, subscribeHeroHandoff } from '@/lib/hero-handoff';
 import { catmullRomToSvgPath } from '@/lib/ribbon-math';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
 import {
-  TIP_VIEWPORT_FRACTION, cornerZones, joinFromHeroPath, pageRibbonPath, revealAtY, type Rect,
+  TIP_VIEWPORT_FRACTION, joinFromHeroPath, pageRibbonFronts, pageRibbonPath, pageRibbonSegments, revealAtY, type Rect,
 } from '@/lib/page-ribbon';
 
 const MAX_MASKS = 16;
@@ -22,13 +23,15 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
   const svg = useRef<SVGSVGElement | null>(null);
   const svgBody = useRef<SVGPathElement | null>(null);
   const svgOutline = useRef<SVGPathElement | null>(null);
+  const svgStraps = useRef<Array<SVGPathElement | null>>([]);
   const [path, setPath] = useState<RibbonPoint[] | null>(null);
   const [band, setBand] = useState(64);
   const [cardsState, setCardsState] = useState<Rect[]>([]);
+  const [frontsState, setFrontsState] = useState<number[][]>([]);
   const [page, setPage] = useState({ w: 0, h: 0 });
   const [fallback, setFallback] = useState(false);
   const [paused, setPaused] = useState(false);
-  const live = useRef({ path: null as RibbonPoint[] | null, cards: [] as Rect[], band: 64, reduced: false });
+  const live = useRef({ path: null as RibbonPoint[] | null, cards: [] as Rect[], fronts: [] as number[][], band: 64, reduced: false });
   const kick = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -47,23 +50,30 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
         return { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height };
       });
       const next = pageRibbonPath({ join, cards, band: b, pageW: window.innerWidth });
-      live.current = { ...live.current, path: next, cards, band: b };
-      setPath(next); setBand(b); setCardsState(cards);
+      live.current = { ...live.current, path: next, cards, fronts: pageRibbonFronts(next, cards.length), band: b };
+      setPath(next); setBand(b); setCardsState(cards); setFrontsState(live.current.fronts);
       setPage({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight });
       silk.current?.setPath(next);
     };
 
     const update = () => {
-      const { path: p, cards, band: b, reduced } = live.current;
+      const { path: p, cards, fronts, reduced } = live.current;
       if (!p) return;
       const sx = window.scrollX, sy = window.scrollY, vh = window.innerHeight;
       const reveal = reduced ? 1 : revealAtY(p, sy + TIP_VIEWPORT_FRACTION * vh);
-      const near = cards.filter(c => c.y + c.h > sy - vh && c.y < sy + 2 * vh).slice(0, MAX_MASKS);
+      const near = cards.map((c, i) => i).filter(i => cards[i].y + cards[i].h > sy - vh && cards[i].y < sy + 2 * vh).slice(0, MAX_MASKS);
       silk.current?.setViewOffset?.(sx, sy);
       silk.current?.setReveal(reveal);
-      silk.current?.setMasks?.(near, near.flatMap(c => cornerZones(c, b)));
+      silk.current?.setMasks?.(near.map(i => cards[i]), near.map(i => fronts[i]));
       if (svg.current) svg.current.style.transform = `translate(${-sx}px, ${-sy}px)`;
       for (const el of [svgOutline.current, svgBody.current]) if (el) el.style.strokeDashoffset = String(1 - reveal);
+      // Fallback corner straps draw unmasked over their own arc-length range, cut at the reveal.
+      svgStraps.current.forEach((el, j) => {
+        const f = fronts[j >> 1];
+        if (!el || !f) return;
+        const a = f[(j & 1) * 2], end = Math.min(f[(j & 1) * 2 + 1], reveal);
+        el.style.strokeDasharray = end > a ? `0 ${a} ${end - a} 2` : '0 2';
+      });
     };
 
     // Layout reads and GPU writes happen together, once per frame.
@@ -121,27 +131,36 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
   if (fallback) {
     const d = catmullRomToSvgPath(path);
     return (
+      <Portal>
       <div className="page-ribbon" aria-hidden="true">
         <svg ref={svg} className="page-ribbon-fallback" width={page.w} height={page.h}>
           <defs>
             <mask id="page-ribbon-mask" maskUnits="userSpaceOnUse" x={0} y={0} width={page.w} height={page.h}>
               <rect x={0} y={0} width={page.w} height={page.h} fill="white" />
               {cardsState.map((c, i) => <rect key={`c${i}`} x={c.x} y={c.y} width={c.w} height={c.h} fill="black" />)}
-              {cardsState.flatMap(c => cornerZones(c, band)).map((z, i) => <rect key={`z${i}`} x={z.x} y={z.y} width={z.w} height={z.h} fill="white" />)}
             </mask>
           </defs>
           <path ref={svgOutline} className="ribbon-outline" d={d} pathLength={1} mask="url(#page-ribbon-mask)" style={{ strokeWidth: band + 8, strokeDasharray: '1 1' }} />
           <path ref={svgBody} className="ribbon-body" d={d} pathLength={1} mask="url(#page-ribbon-mask)" style={{ strokeWidth: band, strokeDasharray: '1 1' }} />
+          {frontsState.flatMap((_, k) => [0, 1].map(side => (
+            <path key={`s${k}-${side}`} ref={el => { svgStraps.current[k * 2 + side] = el; }} className="ribbon-body" d={d} pathLength={1} style={{ strokeWidth: band, strokeDasharray: '0 2' }} />
+          )))}
         </svg>
       </div>
+      </Portal>
     );
   }
 
+  // Portal: the tab page is animated (transformed), which would turn `fixed`
+  // into "fixed to the page" and size the canvas to the content column.
   return (
+    <Portal>
     <div className="page-ribbon" aria-hidden="true">
       <SilkRibbon ref={silk} points={path} ribbonText={ribbonText} width={band}
         twist={0} wave={1.45} tieStart twistSpeed={0.5} paused={paused}
+        segments={pageRibbonSegments(path)} maxSegments={2000}
         onFallback={() => setFallback(true)} />
     </div>
+    </Portal>
   );
 }

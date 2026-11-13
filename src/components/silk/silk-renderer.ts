@@ -16,6 +16,8 @@ export interface SilkRendererOptions {
   wave?: number;
   /** Flat flex at the path's start (a join with another band). */
   tieStart?: boolean;
+  /** Raise the sample cap (default 160, lite 120) for a page-length band. */
+  maxSegments?: number;
   frame?: SilkFrame | null;
   segments: number;
   /** Omit to follow documentElement.dataset.artStyle. */
@@ -44,8 +46,9 @@ export interface SilkRibbonHandle {
   getFrame?(): SilkFrame | null;
   /** Slide the camera over a page-sized path (document px); default 0, 0. */
   setViewOffset?(x: number, y: number): void;
-  /** Hide the band inside these cards except their two corner zones (2 per card, same order). At most 16 cards. */
-  setMasks?(cards: MaskRect[], zones: MaskRect[]): void;
+  /** Hide the band inside these cards except along each card's two corner straps,
+   * given as arc-length fractions [TL start, TL end, BR start, BR end]. At most 16 cards. */
+  setMasks?(cards: MaskRect[], fronts: number[][]): void;
 }
 
 export type MaskRect = { x: number; y: number; w: number; h: number };
@@ -55,8 +58,10 @@ const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
-  const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
-  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0, tieStart: options.tieStart ?? false };
+  // A page-length band raises the cap explicitly; everything else keeps the phone mesh budget.
+  const maxSegments = options.maxSegments ?? (lite ? 120 : 160);
+  const segments = Math.max(1, Math.min(maxSegments, Math.floor(options.segments)));
+  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0, tieStart: options.tieStart ?? false, maxSegments };
   let currentPoints = options.points;
   const twistSpeed = Number.isFinite(options.twistSpeed) ? options.twistSpeed! : 0;
   let hasPath = isValidRibbonPath(options.points), needsClear = false, hasDrawn = false;
@@ -97,7 +102,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       uProgress: { value: 1 }, uOffset: { value: 0 }, uRepeat: { value: 1 },
       uEdgePass: { value: 0 }, uText: { value: null as THREE.CanvasTexture | null },
       uMask: { value: Array.from({ length: MAX_MASKS }, () => new THREE.Vector4()) },
-      uZone: { value: Array.from({ length: MAX_MASKS * 2 }, () => new THREE.Vector4()) },
+      uFront: { value: Array.from({ length: MAX_MASKS }, () => new THREE.Vector4()) },
       uMaskCount: { value: 0 },
     };
     let viewX = 0, viewY = 0, viewW = 1, viewH = 1;
@@ -346,17 +351,14 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         viewX = x; viewY = y; placeCamera();
         dirty = true; sync();
       },
-      setMasks(cards: MaskRect[], zones: MaskRect[]) {
+      setMasks(cards: MaskRect[], fronts: number[][]) {
         if (disposed || failed) return;
         const n = Math.min(MAX_MASKS, cards.length);
         for (let i = 0; i < n; i++) {
-          const c = cards[i];
+          const c = cards[i], f = fronts[i];
           uniforms.uMask.value[i].set(c.x, c.y, c.w, c.h);
-          for (let k = 0; k < 2; k++) {
-            const z = zones[i * 2 + k];
-            if (z) uniforms.uZone.value[i * 2 + k].set(z.x, z.y, z.w, z.h);
-            else uniforms.uZone.value[i * 2 + k].set(0, 0, 0, 0);
-          }
+          if (f) uniforms.uFront.value[i].set(f[0], f[1], f[2], f[3]);
+          else uniforms.uFront.value[i].set(0, 0, 0, 0);
         }
         uniforms.uMaskCount.value = n;
         dirty = true; sync();

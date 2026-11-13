@@ -9,25 +9,17 @@ export type Join = { x: number; y: number; tx: number; ty: number };
 /** The ribbon tip sits this far down the viewport: scroll as far, wrap as far. */
 export const TIP_VIEWPORT_FRACTION = 0.75;
 
-const ZONE = 1.8;     // corner zone side, in bands
 const DEPTH = 0.4;    // fold depth, in bands
-
-/** The two squares where the band shows in front of a card: its top-left and
- * bottom-right corners. Everywhere else inside the card the band runs behind. */
-export function cornerZones(card: Rect, band: number): [Rect, Rect] {
-  const s = ZONE * band;
-  return [
-    { x: card.x, y: card.y, w: s, h: s },
-    { x: card.x + card.w - s, y: card.y + card.h - s, w: s, h: s },
-  ];
-}
+const PER_SPAN = 28;  // strip samples per control span: corner folds stay smooth
+const MAX_SEGMENTS = 2000;
+const FIRST_CARD = 2; // control index of card 0's first point (after join and lead-in)
 
 /**
- * One band from the hero join down the schedule. Each card: over the top-left
- * corner, behind the card on the diagonal, back over the bottom-right corner.
- * When two cards sit closer than the corner reach (1.8 bands), the outer exit
- * and entry would make the band climb back up, so one crossing point mid-gap
- * replaces them: the band tucks behind through the gap instead.
+ * One band from the hero join down the schedule. Each card is wrapped like a
+ * gift corner: in over the top edge, across the top-left corner in front, out
+ * past the left edge (P1→P2); behind the card to the bottom-right; out of the
+ * bottom edge, across that corner in front, out past the right edge (P3→P4);
+ * then behind again down to the next card.
  */
 export function pageRibbonPath(input: { join: Join; cards: Rect[]; band: number; pageW: number }): RibbonPoint[] {
   const { join, cards, band } = input;
@@ -42,29 +34,40 @@ export function pageRibbonPath(input: { join: Join; cards: Rect[]; band: number;
   }
 
   const first = cards[0];
-  const entryY = first.y - 0.9 * band;
   // Leave along the hero's tangent before turning toward the first card.
-  push(join.x + join.tx * band * 2, (join.y + entryY) / 2);
-  push(first.x - 0.6 * band, entryY);
-
-  cards.forEach((c, i) => {
-    push(c.x + 0.9 * band, c.y + 0.6 * band);
-    push(c.x + c.w - 0.9 * band, c.y + c.h - 0.6 * band);
-    const next = cards[i + 1];
-    if (!next) {
-      push(c.x + c.w + 0.6 * band, c.y + c.h + 0.9 * band);
-      push(c.x + c.w + 1.4 * band, c.y + c.h + 2.2 * band);
-      return;
-    }
-    const gap = next.y - (c.y + c.h);
-    if (gap < ZONE * band) {
-      push((c.x + c.w / 2 + next.x + next.w / 2) / 2, c.y + c.h + gap / 2);
-    } else {
-      push(c.x + c.w + 0.6 * band, c.y + c.h + 0.9 * band);
-      push(next.x - 0.6 * band, next.y - 0.9 * band);
-    }
-  });
+  push(join.x + join.tx * band * 2, (join.y + first.y - 0.6 * band) / 2);
+  for (const c of cards) {
+    push(c.x + 0.75 * band, c.y - 0.6 * band);              // P1 above the top edge
+    push(c.x - 0.6 * band, c.y + 0.75 * band);              // P2 past the left edge
+    push(c.x + c.w - 0.75 * band, c.y + c.h + 0.6 * band);  // P3 below the bottom edge
+    push(c.x + c.w + 0.6 * band, c.y + c.h - 0.75 * band);  // P4 past the right edge
+  }
+  const last = cards[cards.length - 1];
+  push(last.x + last.w + 1.4 * band, last.y + last.h + 1.5 * band);
   return pts;
+}
+
+/** Strip samples for a page path: dense enough per span that folds stay round. */
+export function pageRibbonSegments(points: RibbonPoint[]): number {
+  return Math.min(MAX_SEGMENTS, Math.max(1, points.length - 1) * PER_SPAN);
+}
+
+/** For each card, the arc-length fractions [TL start, TL end, BR start, BR end]
+ * where the band runs in front (P1→P2 and P3→P4). Elsewhere inside a card it is behind. */
+export function pageRibbonFronts(points: RibbonPoint[], cardCount: number): Array<[number, number, number, number]> {
+  const n = points.length;
+  if (n < 2 || cardCount < 1) return [];
+  const per = 32, segs = (n - 1) * per;
+  const buf = new Float32Array((segs + 1) * 3);
+  fillRibbonSplineBuffer(points, buf, segs);
+  const at = new Float32Array(segs + 1);
+  for (let i = 1; i <= segs; i++) at[i] = at[i - 1] + Math.hypot(buf[i * 3] - buf[i * 3 - 3], buf[i * 3 + 1] - buf[i * 3 - 2], buf[i * 3 + 2] - buf[i * 3 - 1]);
+  const total = at[segs] || 1;
+  const u = (control: number) => at[Math.min(segs, control * per)] / total;
+  return Array.from({ length: cardCount }, (_, k) => {
+    const p1 = FIRST_CARD + 4 * k;
+    return [u(p1), u(p1 + 1), u(p1 + 2), u(p1 + 3)];
+  });
 }
 
 const SEGMENTS = 160;

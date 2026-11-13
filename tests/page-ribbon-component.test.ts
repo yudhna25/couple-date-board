@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import type { SilkRibbonProps } from '@/components/silk/SilkRibbon';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import { pageRibbonPath, revealAtY, joinFromHeroPath, cornerZones } from '@/lib/page-ribbon';
+import { pageRibbonPath, revealAtY, joinFromHeroPath, pageRibbonFronts, pageRibbonSegments } from '@/lib/page-ribbon';
 
 // Run the component's own effects in node: only hook scheduling, the DOM, the
 // hero handoff registry and the GPU boundary (SilkRibbon's handle) are faked.
@@ -125,6 +125,8 @@ it('draws the page path with the hero band settings', () => {
   expect(silkProps!.tieStart).toBe(true);
   expect(silkProps!.twist).toBe(0);
   expect(silkProps!.ribbonText).toBe('Thương nhau');
+  // dense enough that corner folds stay smooth
+  expect(silkProps!.segments).toBe(pageRibbonSegments(expectedPath()));
 });
 
 it('first frame matches the current scroll', () => {
@@ -145,9 +147,9 @@ it('scroll drives view offset, reveal and masks in one frame', () => {
   expect(handle.setViewOffset).toHaveBeenCalledTimes(1);
   expect(handle.setViewOffset).toHaveBeenLastCalledWith(0, 300);
   expect(handle.setReveal.mock.calls.at(-1)![0]).toBeCloseTo(revealAtY(expectedPath(), 300 + 609), 6);
-  const [rects, zones] = handle.setMasks.mock.calls.at(-1)!;
+  const [rects, fronts] = handle.setMasks.mock.calls.at(-1)!;
   expect(rects).toEqual(cards);
-  expect(zones).toEqual(cards.flatMap(c => cornerZones(c, 64)));
+  expect(fronts).toEqual(pageRibbonFronts(expectedPath(), cards.length));
 });
 
 it('a card resize rebuilds the path and keeps the same tip', () => {
@@ -234,4 +236,10 @@ it('unmount stops listening', () => {
   win.scrollY = 50; win.dispatchEvent(new Event('scroll')); tick();
   expect(handle.setViewOffset).not.toHaveBeenCalled();
   void lastTree;
+});
+
+it('renders through a Portal so fixed means the viewport, not the animated tab page', async () => {
+  const { Portal } = await import('@/components/Portal');
+  const tree = run();
+  expect(tree!.type).toBe(Portal);
 });

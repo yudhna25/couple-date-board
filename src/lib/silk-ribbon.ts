@@ -7,7 +7,7 @@ export type RibbonPoint = [number, number, number];
  * twist: linear roll over the length (radians). wave: peak of a bounded,
  * travelling silk flex (radians, keep < π/2) — the band narrows and swells
  * but never turns its back, so the print stays readable. phase drives both. */
-export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number; tieStart?: boolean };
+export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number; tieStart?: boolean; maxSegments?: number };
 
 export function isValidRibbonPath(points: RibbonPoint[]) {
   if (points.length < 2) return false;
@@ -38,7 +38,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       !Number.isFinite(opts.segments) || opts.segments < 1 || !Number.isFinite(opts.phase ?? 0)) {
     throw new Error('Invalid silk strip');
   }
-  const segments = Math.min(160, Math.floor(opts.segments));
+  const segments = Math.min(opts.maxSegments ?? 160, Math.floor(opts.segments));
   if (!target || target.indices.length !== segments * 6) {
     target = {
       positions: new Float32Array((segments + 1) * 6),

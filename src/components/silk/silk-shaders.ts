@@ -32,7 +32,7 @@ export const silkFragment = /* glsl */ `
   uniform float uEdgePass;
   uniform sampler2D uText;
   uniform vec4 uMask[16];
-  uniform vec4 uZone[32];
+  uniform vec4 uFront[16];
   uniform int uMaskCount;
   varying vec2 vPage;
   varying float vScreenDirection;
@@ -46,13 +46,12 @@ export const silkFragment = /* glsl */ `
     for (int i = 0; i < 16; i++) {
       if (i >= uMaskCount) break;
       vec4 m = uMask[i];
-      vec4 a = uZone[i * 2];
-      vec4 b = uZone[i * 2 + 1];
-      // Inside the card (soft over ~1px), unless inside one of its corner zones.
+      vec4 f = uFront[i];
+      // Inside the card (soft over ~1px), unless on one of its corner straps (by arc length).
       float inCard = smoothstep(m.x - 0.5, m.x + 0.5, vPage.x) * (1.0 - smoothstep(m.x + m.z - 0.5, m.x + m.z + 0.5, vPage.x))
         * smoothstep(m.y - 0.5, m.y + 0.5, vPage.y) * (1.0 - smoothstep(m.y + m.w - 0.5, m.y + m.w + 0.5, vPage.y));
-      float inA = step(a.x, vPage.x) * step(vPage.x, a.x + a.z) * step(a.y, vPage.y) * step(vPage.y, a.y + a.w);
-      float inB = step(b.x, vPage.x) * step(vPage.x, b.x + b.z) * step(b.y, vPage.y) * step(vPage.y, b.y + b.w);
+      float inA = step(f.x, vUv.x) * step(vUv.x, f.y);
+      float inB = step(f.z, vUv.x) * step(vUv.x, f.w);
       maskKeep = min(maskKeep, 1.0 - inCard * (1.0 - max(inA, inB)));
     }
     if (maskKeep < 0.01) discard;

@@ -23,6 +23,14 @@ Decisions taken with the user:
 
 ## 3. Page ribbon geometry: `src/lib/page-ribbon.ts` (pure)
 
+> **Revised after the first recordings (2026-11-13).** The square corner zones exposed large chunks of band over card titles, and 3 samples per span drew the folds as polygons. What ships:
+> - **Route per card `{x, y, w, h}`:** `P1 (x+0.75b, y−0.6b)` above the top edge → `P2 (x−0.6b, y+0.75b)` past the left edge (the top-left strap), then behind the card to `P3 (x+w−0.75b, y+h+0.6b)` below the bottom edge → `P4 (x+w+0.6b, y+h−0.75b)` past the right edge (the bottom-right strap).
+> - **The band is in front inside a card only along its two strap arc-length ranges** (`pageRibbonFronts`, uniform `uFront[16]`), not inside square zones.
+> - **Sampling:** the page strip samples 28 per span, capped at 2000, through an opt-in `maxSegments`. The hero keeps its 160/120 budget.
+> - **Mounting:** `PageRibbon` renders through `Portal`, because the tab page is transformed and would otherwise trap `position: fixed`.
+>
+> The text below is the original design, kept for history.
+
 ```ts
 type Rect = { x: number; y: number; w: number; h: number };      // document px
 type Join = { x: number; y: number; tx: number; ty: number };    // document px + unit tangent

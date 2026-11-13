@@ -22,7 +22,7 @@ function samplePrint(direction: number, sideDirection: number, front = true, nor
 }
 
 // Run the scalar card-mask block: returns 'discard' or the keep factor.
-function sampleMask(page: { x: number; y: number }, cards: Array<{ x: number; y: number; w: number; h: number }>, zones: Array<{ x: number; y: number; w: number; h: number }>) {
+function sampleMask(page: { x: number; y: number }, u: number, cards: Array<{ x: number; y: number; w: number; h: number }>, fronts: number[][]) {
   const start = silkFragment.indexOf('// card mask');
   const end = silkFragment.indexOf('// end card mask');
   const block = silkFragment.slice(start, end)
@@ -30,8 +30,8 @@ function sampleMask(page: { x: number; y: number }, cards: Array<{ x: number; y:
     .replace(/\b(?:float|vec4|int)\s+(\w+)\s*=/g, 'let $1 =')
     .replace(/\bdiscard;/g, "return 'discard';");
   const v4 = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, z: r.w, w: r.h });
-  const evaluate = new Function('vPage', 'uMask', 'uZone', 'uMaskCount', 'step', 'smoothstep', 'max', 'min', `${block} return maskKeep;`);
-  return evaluate(page, cards.map(v4), zones.map(v4), cards.length,
+  const evaluate = new Function('vPage', 'vUv', 'uMask', 'uFront', 'uMaskCount', 'step', 'smoothstep', 'max', 'min', `${block} return maskKeep;`);
+  return evaluate(page, { x: u, y: 0.5 }, cards.map(v4), fronts.map(([x, y, z, w]) => ({ x, y, z, w })), cards.length,
     (e: number, x: number) => (x < e ? 0 : 1),
     (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); },
     Math.max, Math.min) as number | 'discard';
@@ -709,16 +709,17 @@ describe('silk renderer lifecycle', () => {
     controller.dispose();
   });
 
-  it('setMasks uploads up to 16 cards and their zones into reused uniforms', async () => {
+  it('setMasks uploads up to 16 cards and their strap intervals into reused uniforms', async () => {
     const { controller } = await start(); tick(0);
     const cards = Array.from({ length: 20 }, (_, i) => ({ x: 0, y: i * 200, w: 300, h: 180 }));
-    const zones = cards.flatMap(c => [{ x: c.x, y: c.y, w: 50, h: 50 }, { x: c.x + 250, y: c.y + 130, w: 50, h: 50 }]);
-    controller.setMasks(cards, zones); tick(16);
+    const fronts = cards.map((_, i) => [i / 40, i / 40 + 0.005, i / 40 + 0.01, i / 40 + 0.015]);
+    controller.setMasks(cards, fronts); tick(16);
     const mesh = gpu.instances[0].render.mock.calls.at(-1)![0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
     const u = mesh.material.uniforms;
     expect(u.uMaskCount.value).toBe(16);
     expect(u.uMask.value).toHaveLength(16);
-    expect(u.uZone.value).toHaveLength(32);
+    expect(u.uFront.value).toHaveLength(16);
+    expect(u.uFront.value[1].toArray()).toEqual([0.025, 0.03, 0.035, 0.04].map(v => Math.fround(v)).map(v => expect.closeTo(v, 6)));
     expect(u.uMask.value[15].toArray()).toEqual([0, 3000, 300, 180]);
     const first = u.uMask.value[0];
     controller.setMasks([], []); tick(32);
@@ -730,20 +731,20 @@ describe('silk renderer lifecycle', () => {
 
 describe('card mask shader', () => {
   const card = { x: 40, y: 700, w: 300, h: 180 };
-  const zones = [{ x: 40, y: 700, w: 115.2, h: 115.2 }, { x: 224.8, y: 764.8, w: 115.2, h: 115.2 }];
-  it('hides the band inside a card except its corner zones', () => {
-    expect(sampleMask({ x: 190, y: 790 }, [card], zones)).toBe('discard');
-    expect(sampleMask({ x: 60, y: 720 }, [card], zones)).toBe(1);
-    expect(sampleMask({ x: 320, y: 860 }, [card], zones)).toBe(1);
-    expect(sampleMask({ x: 20, y: 690 }, [card], zones)).toBe(1);
+  const fronts = [[0.2, 0.3, 0.6, 0.7]];
+  it('hides the band inside a card except along its two corner straps', () => {
+    expect(sampleMask({ x: 190, y: 790 }, 0.5, [card], fronts)).toBe('discard');
+    expect(sampleMask({ x: 60, y: 720 }, 0.25, [card], fronts)).toBe(1);
+    expect(sampleMask({ x: 320, y: 860 }, 0.65, [card], fronts)).toBe(1);
+    expect(sampleMask({ x: 20, y: 690 }, 0.5, [card], fronts)).toBe(1);
   });
   it('softens the card edge over about a pixel', () => {
-    const edge = sampleMask({ x: 190, y: 700.2 }, [card], zones);
+    const edge = sampleMask({ x: 190, y: 700.2 }, 0.5, [card], fronts);
     expect(typeof edge).toBe('number');
     expect(edge as number).toBeGreaterThan(0);
     expect(edge as number).toBeLessThan(1);
   });
   it('keeps everything with no masks', () => {
-    expect(sampleMask({ x: 190, y: 790 }, [], [])).toBe(1);
+    expect(sampleMask({ x: 190, y: 790 }, 0.5, [], [])).toBe(1);
   });
 });

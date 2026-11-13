@@ -151,7 +151,7 @@ it('forwards view offset and card masks and replays them onto a recreated render
   await render(seed());
   const first = runtime.create.mock.results[0].value;
   const cards = [{ x: 0, y: 10, w: 100, h: 50 }];
-  const zones = [{ x: 0, y: 10, w: 20, h: 20 }, { x: 80, y: 40, w: 20, h: 20 }];
+  const zones = [[0.1, 0.2, 0.3, 0.4]];
   ref.current!.setViewOffset!(0, 420);
   ref.current!.setMasks!(cards, zones);
   expect(first.setViewOffset).toHaveBeenLastCalledWith(0, 420);
