@@ -47,8 +47,8 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
 
     // Land on the first real field, not the close button, so typing can start immediately.
     const first =
@@ -86,7 +86,7 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
 
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevOverflow;
       opener?.focus?.({ preventScroll: true });
     };
   }, []);

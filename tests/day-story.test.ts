@@ -67,3 +67,24 @@ describe('page scroll container', () => {
     expect(values.at(-1)).toBe('clip');
   });
 });
+
+describe('Vietnam time', () => {
+  it('I7: sky phase uses Asia/Ho_Chi_Minh hours whatever the device timezone', () => {
+    const prev = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+      expect(skyPhase('2026-11-13T07:00:00+07:00').phase).toBe('dawn');
+      expect(skyPhase('2026-11-13T20:00:00+07:00').phase).toBe('night');
+      expect(skyPhase('2026-11-13T12:00:00+07:00').arc).toBe(0.5);
+    } finally { process.env.TZ = prev; }
+  });
+});
+
+describe('scene at rest', () => {
+  it('a scroll a sub-pixel short of a scene boundary rests on that scene, not at the end of the previous one', () => {
+    // the browser scrolls to whole pixels while the container top is fractional
+    expect(sceneAt(529 + 3 * 672 - 0.375 + 0, 529.375, 672, 9)).toEqual({ index: 3, local: 0 });
+    expect(sceneAt(529.375 + 3 * 672 - 1.5, 529.375, 672, 9)).toEqual({ index: 3, local: 0 });
+    expect(sceneAt(529.375 + 3 * 672 - 10, 529.375, 672, 9).index).toBe(2);
+  });
+});

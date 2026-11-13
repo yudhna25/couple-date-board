@@ -15,6 +15,11 @@ vi.mock('react', async (original) => {
       const state = (hooks.slots[i] ?? (hooks.slots[i] = { value: typeof initial === 'function' ? (initial as () => unknown)() : initial })) as { value: unknown };
       return [state.value, (v: unknown) => { state.value = typeof v === 'function' ? (v as (p: unknown) => unknown)(state.value) : v; }];
     },
+    useLayoutEffect: (effect: () => void | (() => void), deps?: unknown[]) => {
+      const i = hooks.cursor++;
+      const prior = hooks.slots[i] as { deps?: unknown[]; cleanup?: () => void } | undefined;
+      if (!prior || !deps || deps.some((d, k) => !Object.is(d, prior.deps?.[k]))) hooks.effects.push(() => { prior?.cleanup?.(); hooks.slots[i] = { deps, cleanup: effect() }; });
+    },
     useEffect: (effect: () => void | (() => void), deps?: unknown[]) => {
       const i = hooks.cursor++;
       const prior = hooks.slots[i] as { deps?: unknown[]; cleanup?: () => void } | undefined;
@@ -239,4 +244,55 @@ it('renders content only for the scenes around the current one (keeps scene chan
 it('writes the real header height for the sticky offset', () => {
   run();
   expect(rootStyle['--app-header-h']).toBe(`${HEADER}px`);
+});
+
+it('C1: snap points and the scene model agree (no header scroll-padding)', () => {
+  run();
+  expect(doc.documentElement.style.scrollPaddingTop ?? '').toBe('');
+});
+
+it('I1: a viewport change while reading below the story does not pull the page back', () => {
+  run();
+  win.scrollY = rootTop + SCENE * 4 + 900; // below the last scene
+  win.dispatchEvent(new Event('scroll')); tick(); settle();
+  win.scrollTo.mockClear();
+  win.innerHeight = VH - 100; win.dispatchEvent(new Event('resize')); tick();
+  expect(win.scrollTo).not.toHaveBeenCalled();
+});
+
+it('I1: a stage inserted while the user is above the story does not scroll the page', () => {
+  run();
+  win.scrollTo.mockClear();
+  props = { date: dateOf([mk('a0', 6, 'move'), ...STAGES]) };
+  run();
+  expect(win.scrollTo).not.toHaveBeenCalled();
+});
+
+it('I2: crossing into the next scene never shows the old scene back for a frame', () => {
+  run();
+  scrollTo(rootTop + SCENE * 0.9); tick(); settle();
+  stageStyle.writes = [];
+  scrollTo(rootTop + SCENE * 1.05); tick(); // React has not re-rendered index 1 yet
+  const t = stageStyle.writes.filter(([k]) => k === '--scene-t').at(-1)![1];
+  expect(Number(t)).toBe(1); // hold the finished take-over until the new scene renders
+  stageStyle.writes = [];
+  settle(); // layout effect repaints with the real t of scene 1 synchronously
+  expect(Number(stageStyle.writes.filter(([k]) => k === '--scene-t').at(-1)![1])).toBe(0);
+});
+
+it('I3: a locked secret date keeps the LiveTimeline brief', () => {
+  props = { date: { ...dateOf([]), visibility: 'secret', creatorId: 'partner_b', revealAt: new Date(2030, 0, 1).toISOString() } as unknown as DatePlan };
+  const tree = run();
+  expect(tree!.type).toBe(LiveTimeline);
+});
+
+it('I5: only the current scene is interactive', () => {
+  const tree = run();
+  for (const sc of scenes(tree)) expect(Boolean(sc.props.inert)).toBe(sc.props['data-state'] !== 'current');
+});
+
+it('I6: browsers without overflow clip get the list (the stage could not pin)', () => {
+  vi.stubGlobal('CSS', { supports: (p: string, v: string) => !(p === 'overflow-x' && v === 'clip') });
+  const tree = run();
+  expect(tree!.type).toBe(LiveTimeline);
 });

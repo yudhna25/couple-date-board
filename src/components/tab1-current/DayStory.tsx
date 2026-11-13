@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useArtStyle } from '@/components/ArtWorldProvider';
 import { getSortedStages, resolveDateState } from '@/lib/time';
-import { openingScene, poseForVibe, sceneAt, skyPhase, stageIndexById } from '@/lib/day-story';
+import { openingScene, poseForVibe, sceneAt, skyPhase, stageIndexById, vnClock } from '@/lib/day-story';
 import { resolveArtAsset } from '@/worlds/art-worlds';
 import { getIntroSignature } from '@/worlds';
 import type { DatePlan, PartnerId } from '@/types/domain';
@@ -20,6 +20,9 @@ interface DayStoryProps {
 
 /** Transition window inside a scene: the next scene takes over from 55% on. */
 const TAKEOVER = 0.55;
+
+/** Is this scroll position inside the pinned scenes? Re-scrolls only ever happen there. */
+const inStoryAt = (y: number, top: number, sceneH: number, count: number) => y >= top - 1 && y <= top + (count - 1) * sceneH + 1;
 
 /**
  * The date's schedule as pinned scenes, one per stage: a sky for its hour, the
@@ -38,6 +41,8 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
   const live = useRef({ top: 0, sceneH: 0, index: 0, local: 0, id: null as string | null, count: 0, opened: false });
   const kick = useRef<(relayout?: boolean) => void>(() => {});
   const stagesRef = useRef(stages);
+  const rendered = useRef(0);
+  const paintNow = useRef<() => void>(() => {});
 
   const ids = stages.map(s => s.id).join('|');
   const liveStageId = resolveDateState(date, viewerId, nowMs).activeStage?.id ?? null;
@@ -45,7 +50,9 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
   liveIdRef.current = liveStageId;
 
   useEffect(() => {
-    setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    // No pinning without overflow-x: clip (body would trap sticky): those browsers get the list.
+    const noClip = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && !CSS.supports('overflow-x', 'clip');
+    setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || noClip);
   }, []);
 
   useEffect(() => {
@@ -54,6 +61,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
     const sig = getIntroSignature(world);
     const html = document.documentElement;
 
+    const inStory = (y: number, top: number, sceneH: number) => inStoryAt(y, top, sceneH, live.current.count);
     const measure = () => {
       const header = document.querySelector('.app-header')?.getBoundingClientRect().height ?? 0;
       const tabbar = document.querySelector('.tabbar') as HTMLElement | null;
@@ -68,13 +76,12 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
         live.current.opened = true;
         const open = openingScene(stagesRef.current, liveIdRef.current);
         if (open > 0 && window.scrollY === 0) window.scrollTo({ top: top + open * sceneH, behavior: instant });
-      } else if (prevH > 0 && prevH !== sceneH && window.scrollY >= top - 1) {
+      } else if (prevH > 0 && prevH !== sceneH && inStory(window.scrollY, top, prevH)) {
         // Viewport height changed (address bar, rotation): stay on the same scene.
         window.scrollTo({ top: top + (live.current.index + live.current.local) * sceneH, behavior: instant });
       }
       root.current?.style?.setProperty?.('--scene-h', `${sceneH}px`);
       root.current?.style?.setProperty?.('--app-header-h', `${header}px`);
-      html.style.scrollPaddingTop = `${header}px`;
     };
 
     const update = () => {
@@ -85,12 +92,16 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
       let t = Math.max(0, Math.min(1, (local - TAKEOVER) / (1 - TAKEOVER)));
       t = t * t * (3 - 2 * t);
       if (sig.steps > 0) t = Math.round(t * sig.steps) / sig.steps;
+      // React renders the new scene a frame later: hold the finished take-over (or its
+      // start, going back) so the old scene never flashes; the layout effect repaints.
+      const lag = i !== rendered.current;
+      if (lag) t = i > rendered.current ? 1 : 0;
       const el = stage.current;
       if (el) {
         el.style.setProperty('--scene-index', String(i));
         el.style.setProperty('--scene-local', local.toFixed(4));
         el.style.setProperty('--scene-t', t.toFixed(4));
-        el.style.setProperty('--hop', (4 * t * (1 - t) * (1 + sig.overshoot * 4)).toFixed(4));
+        el.style.setProperty('--hop', lag ? '0' : (4 * t * (1 - t) * (1 + sig.overshoot * 4)).toFixed(4));
       }
       if (i !== live.current.index) { live.current.index = i; live.current.id = stagesRef.current[i]?.id ?? null; setIndex(i); }
     };
@@ -105,6 +116,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
       if (!raf) raf = requestAnimationFrame(frame);
     };
     kick.current = schedule;
+    paintNow.current = update;
 
     const onScroll = () => schedule();
     const onResize = () => schedule(true);
@@ -123,8 +135,8 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
       document.removeEventListener('animationend', onResize);
       ro.disconnect();
       html.style.scrollSnapType = '';
-      html.style.scrollPaddingTop = '';
       kick.current = () => {};
+      paintNow.current = () => {};
     };
   }, [reduced, count, world]);
 
@@ -135,7 +147,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
     stagesRef.current = stages;
     const next = stageIndexById(stages, live.current.id, live.current.index);
     live.current.id = stages[next]?.id ?? null;
-    if (next !== live.current.index && live.current.sceneH > 0) {
+    if (next !== live.current.index && live.current.sceneH > 0 && inStoryAt(window.scrollY, live.current.top, live.current.sceneH, count)) {
       live.current.index = next;
       setIndex(next);
       window.scrollTo({ top: live.current.top + next * live.current.sceneH, behavior: 'instant' as ScrollBehavior });
@@ -144,13 +156,16 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = Math.min(index, Math.max(0, count - 1));
+  // The new scene is in the DOM now: paint its real take-over before the browser does.
+  useLayoutEffect(() => { rendered.current = active; paintNow.current(); }, [active]);
+  const secretLocked = resolveDateState(date, viewerId, nowMs).isSecretLocked;
 
-  if (reduced) return <LiveTimeline date={date} viewerId={viewerId} nowMs={nowMs} onToggleTodo={onToggleTodo} />;
+  // Reduced motion, no-clip browsers and a locked secret (its brief lives in the list) keep the list.
+  if (reduced || secretLocked) return <LiveTimeline date={date} viewerId={viewerId} nowMs={nowMs} onToggleTodo={onToggleTodo} />;
   if (count === 0) return null;
 
   const toggle = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   const goTo = (i: number) => window.scrollTo({ top: live.current.top + i * live.current.sceneH, behavior: 'smooth' });
-  const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   return (
     <div ref={root} className={count <= 1 ? 'day-story is-single' : 'day-story'}
@@ -161,9 +176,9 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
           <nav className="ds-dots" aria-label="Các chặng trong ngày">
             {stages.map((st, i) => (
               <button key={st.id} type="button" className={`ds-dot${st.id === liveStageId ? ' is-live' : ''}`}
-                aria-label={`${st.title}, ${hhmm(st.startAt)}`} aria-current={i === active ? 'step' : undefined}
+                aria-label={`${st.title}, ${vnClock(st.startAt)}`} aria-current={i === active ? 'step' : undefined}
                 title={st.id === liveStageId ? 'Hai đứa đang ở đây' : undefined} onClick={() => goTo(i)}>
-                <span className="ds-dot-time tabular-nums">{hhmm(st.startAt)}</span>
+                <span className="ds-dot-time tabular-nums">{vnClock(st.startAt)}</span>
               </button>
             ))}
           </nav>
@@ -177,7 +192,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
           const near = Math.abs(i - active) <= 1;
           return (
             <section key={st.id} className="ds-scene" data-state={state} role="group" aria-label={st.title}
-              aria-hidden={state === 'current' ? undefined : true}>
+              inert={state !== 'current'}>
               <div className="ds-sky" data-phase={sky.phase}>
                 <span className="ds-orb" data-phase={sky.phase} style={{ '--arc': sky.arc } as React.CSSProperties} />
               </div>

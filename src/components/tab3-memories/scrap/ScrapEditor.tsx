@@ -120,11 +120,11 @@ export function ScrapEditor({ title, initial, fallback, onCancel, onSave }: Scra
       }
     };
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const prev = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      document.documentElement.style.overflow = prev;
     };
   }, [panel, selectedId, dirty, onCancel]);
 

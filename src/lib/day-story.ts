@@ -5,11 +5,22 @@ export type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/** Fractional hour in Asia/Ho_Chi_Minh (UTC+7, no DST), like every time on the cards. */
+function vnHours(iso: string): number {
+  const d = new Date(Date.parse(iso) + 7 * 3600_000);
+  return d.getUTCHours() + d.getUTCMinutes() / 60;
+}
+
+/** "HH:mm" in Vietnam time. */
+export function vnClock(iso: string): string {
+  const h = vnHours(iso);
+  return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+}
+
 /** The sky over a stage, from its local start time: phase, plus where the sun
  * (06:00→18:00) or, at night, the moon (18:00→06:00) sits on its arc, 0..1. */
 export function skyPhase(startAt: string): { phase: SkyPhase; arc: number } {
-  const d = new Date(startAt);
-  const h = d.getHours() + d.getMinutes() / 60;
+  const h = vnHours(startAt);
   const phase: SkyPhase = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 15 ? 'day' : h >= 15 && h < 19 ? 'dusk' : 'night';
   const arc = phase === 'night' ? clamp01(((h + 24 - 18) % 24) / 12) : clamp01((h - 6) / 12);
   return { phase, arc };
@@ -25,7 +36,9 @@ export function poseForVibe(vibe: StageVibe): ArtKey {
 /** Which scene the pinned container shows at this scroll, and how far into it (0..1). */
 export function sceneAt(scrollY: number, top: number, sceneH: number, count: number): { index: number; local: number } {
   if (count <= 1 || sceneH <= 0) return { index: 0, local: 0 };
-  const p = Math.max(0, Math.min(count - 1, (scrollY - top) / sceneH));
+  let p = Math.max(0, Math.min(count - 1, (scrollY - top) / sceneH));
+  // Scroll lands on whole pixels while `top` is fractional: within 2px of a boundary is at rest on it.
+  if (Math.abs(p - Math.round(p)) * sceneH < 2) p = Math.round(p);
   const index = Math.floor(p);
   return { index, local: p - index };
 }
