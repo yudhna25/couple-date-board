@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { WORLD_PACKS, getIntroSignature } from '@/worlds';
 import { DEFAULT_INTRO } from '@/worlds/defaults';
+import type { IntroSignature } from '@/worlds/types';
 import { introStage } from '@/lib/intro-stage';
 import {
   boardAct,
@@ -201,5 +203,87 @@ describe('intro acts', () => {
       expect(ys[1]).toBeGreaterThan(0);
       expect(ys[2]).toBeLessThan(0);
     }
+  });
+
+  it('gives every board, enter, toss, run, and particle enum value its own distinct builder', () => {
+    const boards: IntroSignature['board'][] = ['pop', 'slam', 'glitch', 'crt', 'bubble', 'drop'];
+    const boardOutputs = boards.map((board) => {
+      const sig: IntroSignature = { ...DEFAULT_INTRO, board };
+      const [main] = boardAct(sig, mobileStage);
+      return JSON.stringify(main.keyframes);
+    });
+    expect(new Set(boardOutputs).size).toBe(boards.length);
+
+    const enters: IntroSignature['enter'][] = ['hop', 'dash', 'blink', 'roll', 'bounce', 'step'];
+    const enterOutputs = enters.map((enter) => {
+      const sig: IntroSignature = { ...DEFAULT_INTRO, enter };
+      return JSON.stringify(enterAct(sig, mobileStage, 'girl').keyframes);
+    });
+    expect(new Set(enterOutputs).size).toBe(enters.length);
+
+    const tosses: IntroSignature['toss'][] = ['spring', 'impact', 'pulse', 'double', 'jelly', 'step'];
+    const tossCoupleOutputs = tosses.map((toss) => {
+      const sig: IntroSignature = { ...DEFAULT_INTRO, toss };
+      return JSON.stringify(tossActs(sig, mobileStage).couple[0].keyframes);
+    });
+    const tossDipOutputs = tosses.map((toss) => {
+      const sig: IntroSignature = { ...DEFAULT_INTRO, toss };
+      return JSON.stringify(tossActs(sig, mobileStage).boardDip.keyframes);
+    });
+    expect(new Set(tossCoupleOutputs).size).toBe(tosses.length);
+    expect(new Set(tossDipOutputs).size).toBe(tosses.length);
+
+    // 'double' toss has two downward wind-ups before leaping up
+    const doubleToss = tossActs({ ...DEFAULT_INTRO, toss: 'double' }, mobileStage).couple[0];
+    const doubleYs = doubleToss.keyframes.map((kf) => Number(String(kf.translate).split(/\s+/)[1]?.replace('px', '')));
+    expect(doubleYs[1]).toBeGreaterThan(0);
+    expect(doubleYs[2]).toBeLessThan(doubleYs[1]);
+    expect(doubleYs[3]).toBeGreaterThan(doubleYs[2]);
+    expect(doubleYs[4]).toBeLessThan(0);
+
+    const runs: IntroSignature['run'][] = ['glide', 'sprint', 'hover', 'skate', 'skip', 'sprite'];
+    const runOutputs = runs.map((run) => runPose({ ...DEFAULT_INTRO, run }, 0.96, -0.28, 0.35));
+    expect(new Set(runOutputs).size).toBe(runs.length);
+
+    // 'sprite' alternates between two distinct poses across adjacent frames
+    const spriteSig: IntroSignature = { ...DEFAULT_INTRO, run: 'sprite' };
+    expect(runPose(spriteSig, 1, 0, 0.02)).not.toBe(runPose(spriteSig, 1, 0, 0.12));
+
+    const particles: IntroSignature['particle'][] = ['heart', 'petal', 'spark', 'note', 'candy', 'coin'];
+    const particleSvgs = particles.map((kind) =>
+      renderToStaticMarkup(React.createElement(IntroParticle, { kind, index: 0 })),
+    );
+    expect(new Set(particleSvgs).size).toBe(particles.length);
+    for (const svg of particleSvgs) {
+      expect(svg).toContain('<svg');
+      expect(svg).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    }
+
+    const particleActOutputs = particles.map((particle) =>
+      JSON.stringify(particleAct({ ...DEFAULT_INTRO, particle }, 1).keyframes),
+    );
+    expect(new Set(particleActOutputs).size).toBe(particles.length);
+  });
+
+  it('keeps each world accent under 0.25 s', () => {
+    for (const pack of WORLD_PACKS) {
+      const sig = getIntroSignature(pack.id);
+      const [, accent] = boardAct(sig, mobileStage);
+      expect(accent, pack.id).toBeDefined();
+      expect(accent.options.duration as number, pack.id).toBeLessThan(250);
+    }
+  });
+
+  it('configures portrait introFit for the five new worlds', () => {
+    for (const id of ['anime', 'cyberpunk', 'retro', 'lollipop', 'pixel'] as const) {
+      const pack = WORLD_PACKS.find((w) => w.id === id);
+      expect(pack?.introFit?.girl, `${id}.girl`).toBeDefined();
+      expect(pack?.introFit?.boy, `${id}.boy`).toBeDefined();
+    }
+  });
+
+  it('contains no hex colour literals in src/styles/intro.css', () => {
+    const css = readFileSync('src/styles/intro.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 });

@@ -225,3 +225,41 @@
 .intro-rider.intro-world-pixel > img {
   image-rendering: pixelated;
 }
+
+/* Per-world Beat 1 board accents (token-only, no hex values) */
+.intro-world-anime .intro-board-accent {
+  background-color: var(--card);
+  border-color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.intro-world-cyberpunk .intro-board-accent {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--water) 24%, transparent) 0%,
+    transparent 36%,
+    color-mix(in srgb, var(--hot) 24%, transparent) 68%,
+    transparent 100%
+  );
+  border-color: var(--water);
+  box-shadow: 0 0 0 2px var(--hot);
+}
+
+.intro-world-retro .intro-board-accent {
+  background-image: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--sun) 26%, transparent) 0px 4px,
+    color-mix(in srgb, var(--hot) 18%, transparent) 4px 8px
+  );
+  border-color: var(--sun);
+}
+
+.intro-world-lollipop .intro-board-accent {
+  border-color: var(--hot);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--sun) 45%, transparent);
+}
+
+.intro-world-pixel .intro-board-accent {
+  border-color: var(--sun);
+  box-shadow: var(--shadow-md);
+}
