@@ -8,6 +8,7 @@ import '@/styles/art-worlds.css';
 import '@/styles/couple-details.css';
 import '@/styles/notifications.css';
 import '@/styles/intro.css';
+import '@/styles/page-ribbon.css';
 import '@/styles/app-overrides.css';
 import '@/worlds/skins.css';
 
