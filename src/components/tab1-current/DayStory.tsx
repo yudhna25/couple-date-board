@@ -1,0 +1,163 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { getSortedStages } from '@/lib/time';
+import { poseForVibe, sceneAt, skyPhase, stageIndexById } from '@/lib/day-story';
+import { resolveArtAsset } from '@/worlds/art-worlds';
+import { getIntroSignature } from '@/worlds';
+import type { DatePlan, PartnerId } from '@/types/domain';
+import { LiveTimeline } from './LiveTimeline';
+import { StageCard } from './StageCard';
+
+interface DayStoryProps {
+  date: DatePlan;
+  viewerId: PartnerId;
+  nowMs: number;
+  onToggleTodo: (dateId: string, stageId: string, todoId: string) => void;
+}
+
+/** Transition window inside a scene: the next scene takes over from 55% on. */
+const TAKEOVER = 0.55;
+
+/**
+ * The date's schedule as pinned scenes, one per stage: a sky for its hour, the
+ * couple posed for its vibe, and its card. Scrolling walks through the day.
+ */
+export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps) {
+  const world = useArtStyle();
+  const stages = getSortedStages(date.stages || []);
+  const count = stages.length;
+  const root = useRef<HTMLDivElement | null>(null);
+  const stage = useRef<HTMLDivElement | null>(null);
+  const [index, setIndex] = useState(0);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [reduced, setReduced] = useState(false);
+  const live = useRef({ top: 0, sceneH: 0, index: 0, id: null as string | null, count: 0 });
+  const kick = useRef<(relayout?: boolean) => void>(() => {});
+  const stagesRef = useRef(stages);
+
+  const ids = stages.map(s => s.id).join('|');
+
+  useEffect(() => {
+    setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  }, []);
+
+  useEffect(() => {
+    if (reduced || count <= 1) return;
+    let raf = 0, layoutDirty = true;
+    const sig = getIntroSignature(world);
+    const html = document.documentElement;
+
+    const measure = () => {
+      const header = document.querySelector('.app-header')?.getBoundingClientRect().height ?? 0;
+      const tabbar = document.querySelector('.tabbar') as HTMLElement | null;
+      const bar = tabbar && getComputedStyle(tabbar).position === 'fixed' ? tabbar.getBoundingClientRect().height : 0;
+      const sceneH = Math.max(320, window.innerHeight - header - bar);
+      const top = (root.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      live.current.top = top; live.current.sceneH = sceneH;
+      root.current?.style?.setProperty?.('--scene-h', `${sceneH}px`);
+      html.style.scrollPaddingTop = `${header}px`;
+    };
+
+    const update = () => {
+      const { top, sceneH } = live.current;
+      const { index: i, local } = sceneAt(window.scrollY, top, sceneH, live.current.count);
+      // Linear take-over, eased; stepped worlds (Pixel) move in steps.
+      let t = Math.max(0, Math.min(1, (local - TAKEOVER) / (1 - TAKEOVER)));
+      t = t * t * (3 - 2 * t);
+      if (sig.steps > 0) t = Math.round(t * sig.steps) / sig.steps;
+      const el = stage.current;
+      if (el) {
+        el.style.setProperty('--scene-index', String(i));
+        el.style.setProperty('--scene-local', local.toFixed(4));
+        el.style.setProperty('--scene-t', t.toFixed(4));
+        el.style.setProperty('--hop', (4 * t * (1 - t) * (1 + sig.overshoot * 4)).toFixed(4));
+      }
+      if (i !== live.current.index) { live.current.index = i; live.current.id = stagesRef.current[i]?.id ?? null; setIndex(i); }
+    };
+
+    const frame = () => {
+      raf = 0;
+      if (layoutDirty) { layoutDirty = false; measure(); }
+      update();
+    };
+    const schedule = (relayout = false) => {
+      if (relayout) layoutDirty = true;
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    kick.current = schedule;
+
+    const onScroll = () => schedule();
+    const onResize = () => schedule(true);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    document.addEventListener('animationend', onResize);
+    const ro = new ResizeObserver(() => schedule(true));
+    if (root.current) ro.observe(root.current);
+    html.style.scrollSnapType = 'y proximity';
+    schedule(true);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('animationend', onResize);
+      ro.disconnect();
+      html.style.scrollSnapType = '';
+      html.style.scrollPaddingTop = '';
+      kick.current = () => {};
+    };
+  }, [reduced, count, world]);
+
+  // Stages changed (data refresh, another date): stay on the same stage by id,
+  // else clamp, and move the page so that scene is the one in view.
+  useEffect(() => {
+    live.current.count = count;
+    stagesRef.current = stages;
+    const next = stageIndexById(stages, live.current.id, live.current.index);
+    live.current.id = stages[next]?.id ?? null;
+    if (next !== live.current.index && live.current.sceneH > 0) {
+      live.current.index = next;
+      setIndex(next);
+      window.scrollTo({ top: live.current.top + next * live.current.sceneH, behavior: 'instant' as ScrollBehavior });
+    }
+    kick.current(true);
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const active = Math.min(index, Math.max(0, count - 1));
+
+  if (reduced) return <LiveTimeline date={date} viewerId={viewerId} nowMs={nowMs} onToggleTodo={onToggleTodo} />;
+  if (count === 0) return null;
+
+  const toggle = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+
+  return (
+    <div ref={root} className={count <= 1 ? 'day-story is-single' : 'day-story'}
+      style={{ '--scene-count': count } as React.CSSProperties} aria-label="Ngày của hai đứa">
+      {stages.map((_, i) => <span key={`snap-${i}`} className="ds-snap" style={{ '--i': i } as React.CSSProperties} aria-hidden="true" />)}
+      <div ref={stage} className="day-story-stage">
+        {stages.map((st, i) => {
+          const sky = skyPhase(st.startAt);
+          const art = resolveArtAsset(world, poseForVibe(st.vibe));
+          const state = i === active ? 'current' : i === active + 1 ? 'next' : i < active ? 'past' : 'future';
+          return (
+            <section key={st.id} className="ds-scene" data-state={state} role="group" aria-label={st.title}
+              aria-hidden={state === 'current' ? undefined : true}>
+              <div className="ds-sky" data-phase={sky.phase}>
+                <span className="ds-orb" data-phase={sky.phase} style={{ '--arc': sky.arc } as React.CSSProperties} />
+              </div>
+              <div className="ds-couple">
+                <img src={art.src} width={art.w} height={art.h} alt="" draggable={false} decoding="async" className={`couple-art ds-couple-img${world === 'pixel' ? ' is-pixel' : ''}`} />
+              </div>
+              <div className="ds-card">
+                <StageCard stage={st} index={i} nowMs={nowMs} viewerId={viewerId} dateId={date.id}
+                  expanded={Boolean(expanded[st.id])} onToggleExpand={toggle} onToggleTodo={onToggleTodo} />
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

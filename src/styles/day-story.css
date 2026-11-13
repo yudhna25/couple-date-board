@@ -1,0 +1,185 @@
+/* Day story: the schedule as pinned scenes (DayStory.tsx).
+   JS writes --scene-t (0..1 take-over into the next scene) and --hop per frame;
+   everything below moves by transform and opacity only, coloured by world tokens. */
+
+.day-story {
+  --scene-h: calc(100svh - 120px);
+  position: relative;
+  height: calc(var(--scene-h) * var(--scene-count, 1));
+}
+
+.ds-snap {
+  position: absolute;
+  left: 0;
+  top: calc(var(--scene-h) * var(--i));
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+  pointer-events: none;
+}
+
+.day-story-stage {
+  --scene-t: 0;
+  --hop: 0;
+  position: sticky;
+  top: var(--app-header-h, 64px);
+  height: var(--scene-h);
+  overflow: hidden;
+  border-radius: var(--world-card-radius, 24px);
+  border: var(--world-border-width, 2px) var(--world-border-style, solid) var(--border);
+  isolation: isolate;
+}
+
+.day-story.is-single {
+  height: auto;
+}
+
+.day-story.is-single .day-story-stage {
+  position: relative;
+  top: 0;
+}
+
+.ds-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ds-scene[data-state='current'],
+.ds-scene[data-state='next'] {
+  visibility: visible;
+}
+
+.ds-scene[data-state='current'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The next scene fades in over the current one as the take-over runs. */
+.ds-scene[data-state='next'] {
+  opacity: var(--scene-t);
+  z-index: 1;
+}
+
+/* Sky by the stage's hour, from world tokens. */
+.ds-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.ds-sky[data-phase='dawn'] {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--hot) 42%, var(--bg)), var(--bg));
+}
+
+.ds-sky[data-phase='day'] {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--sun) 55%, var(--bg)), var(--bg));
+}
+
+.ds-sky[data-phase='dusk'] {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--hot) 70%, var(--sun)), color-mix(in srgb, var(--sun) 35%, var(--bg)));
+}
+
+.ds-sky[data-phase='night'] {
+  background:
+    radial-gradient(circle at 18% 22%, var(--card) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 72% 14%, var(--card) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 46% 34%, var(--card) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 86% 40%, var(--card) 0 1px, transparent 1.5px),
+    linear-gradient(to bottom, var(--ink), color-mix(in srgb, var(--violet) 55%, var(--ink)));
+}
+
+/* Sun or moon on its arc: rotate about the bottom-centre of the sky. */
+.ds-orb {
+  position: absolute;
+  left: calc(50% - 22px);
+  bottom: 38%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--sun) 25%, transparent);
+  transform-origin: 50% calc(50% + 34vmin);
+  transform: rotate(calc(var(--arc, 0.5) * 180deg - 90deg));
+}
+
+.ds-orb[data-phase='night'] {
+  background: var(--card);
+  box-shadow: inset -10px -6px 0 0 color-mix(in srgb, var(--ink) 30%, var(--card));
+}
+
+/* The couple: steps out to the left as the next steps in from the right, with a hop. */
+.ds-couple {
+  display: grid;
+  place-items: end center;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+.ds-couple-img {
+  width: min(72vw, 420px);
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 100%;
+}
+
+.ds-couple-img.is-pixel {
+  image-rendering: pixelated;
+}
+
+.ds-scene[data-state='current'] .ds-couple-img {
+  transform: translateX(calc(var(--scene-t) * -35vw)) translateY(calc(var(--hop) * -36px)) rotate(calc(var(--scene-t) * -8deg));
+}
+
+.ds-scene[data-state='next'] .ds-couple-img {
+  transform: translateX(calc((1 - var(--scene-t)) * 35vw)) translateY(calc(var(--hop) * -36px)) rotate(calc((1 - var(--scene-t)) * 8deg));
+}
+
+/* The card: capped and scrolling inside, never dragging the page with it. */
+.ds-card {
+  max-height: calc(var(--scene-h) * 0.45);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 12px;
+}
+
+.ds-card .st {
+  margin: 0;
+}
+
+.ds-scene[data-state='current'] .ds-card {
+  transform: translateY(calc(var(--scene-t) * -32px));
+  opacity: calc(1 - var(--scene-t));
+}
+
+.ds-scene[data-state='next'] .ds-card {
+  transform: translateY(calc((1 - var(--scene-t)) * 48px));
+}
+
+/* Desktop: sky and couple on the left, the card on the right. */
+@media (min-width: 900px) {
+  .ds-scene {
+    grid-template-rows: 1fr;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+  }
+
+  .ds-couple {
+    place-items: center;
+  }
+
+  .ds-couple-img {
+    width: min(34vw, 460px);
+  }
+
+  .ds-card {
+    max-height: calc(var(--scene-h) * 0.8);
+    padding: 24px 28px 24px 0;
+  }
+}
