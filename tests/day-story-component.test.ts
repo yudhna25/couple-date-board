@@ -38,6 +38,7 @@ let frames: Map<number, FrameRequestCallback>, serial: number;
 let win: EventTarget & Record<string, any>, doc: EventTarget & Record<string, any>;
 let stageStyle: { writes: Array<[string, string]>; setProperty: (k: string, v: string) => void };
 let rootTop: number;
+let rootStyle: Record<string, string>;
 let props: { date: DatePlan; nowMs?: number };
 const HEADER = 64, TABBAR = 72, VH = 812, SCENE = VH - HEADER - TABBAR;
 
@@ -51,7 +52,7 @@ function render() {
       const cls = String(el.props.className ?? '');
       el.props.ref.current = cls.includes('day-story-stage')
         ? { style: stageStyle }
-        : { getBoundingClientRect: () => ({ top: rootTop - win.scrollY, height: SCENE * props.date.stages.length }) };
+        : { style: { setProperty: (k: string, v: string) => { rootStyle[k] = v; } }, getBoundingClientRect: () => ({ top: rootTop - win.scrollY, height: SCENE * props.date.stages.length }) };
     }
     React.Children.forEach(el.props.children, visit);
   };
@@ -70,7 +71,7 @@ const scrollTo = (y: number) => { win.scrollY = y; win.dispatchEvent(new Event('
 beforeEach(() => {
   vi.stubGlobal('React', React);
   hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
-  frames = new Map(); serial = 0; rootTop = 600; props = { date: dateOf(STAGES) };
+  frames = new Map(); serial = 0; rootTop = 600; rootStyle = {}; props = { date: dateOf(STAGES) };
   stageStyle = { writes: [], setProperty(k: string, v: string) { this.writes.push([k, v]); } };
   const html = { style: {} as Record<string, string>, dataset: {} };
   win = Object.assign(new EventTarget(), { innerWidth: 375, innerHeight: VH, scrollX: 0, scrollY: 0,
@@ -92,7 +93,7 @@ it('renders one scene per stage, each with sky phase, pose and card', () => {
   const tree = run();
   const list = scenes(tree);
   expect(list).toHaveLength(5);
-  list.forEach((scene, i) => {
+  list.slice(0, 2).forEach((scene, i) => {
     const els = all(scene);
     expect(els.find(e => String(e.props.className ?? '').includes('ds-sky'))!.props['data-phase']).toBe(skyPhase(STAGES[i].startAt).phase);
     expect(els.find(e => e.type === 'img')!.props.src).toBe(resolveArtAsset('illustration', poseForVibe(STAGES[i].vibe)).src);
@@ -224,4 +225,18 @@ it('a viewport height change keeps the scene in view', () => {
   expect(win.scrollTo).toHaveBeenLastCalledWith({ top: rootTop + 3 * newScene, behavior: 'instant' });
   tick();
   expect(current(settle())!.key).toBe('d');
+});
+
+it('renders content only for the scenes around the current one (keeps scene changes cheap)', () => {
+  const tree = run();
+  const full = scenes(tree).filter(s => all(s).some(e => e.type === StageCard)).map(s => s.key);
+  expect(full).toEqual(['a', 'b']);
+  scrollTo(rootTop + SCENE * 3); tick();
+  const after = scenes(settle()).filter(s => all(s).some(e => e.type === StageCard)).map(s => s.key);
+  expect(after).toEqual(['c', 'd', 'e']);
+});
+
+it('writes the real header height for the sticky offset', () => {
+  run();
+  expect(rootStyle['--app-header-h']).toBe(`${HEADER}px`);
 });

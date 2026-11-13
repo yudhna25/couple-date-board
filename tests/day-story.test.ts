@@ -55,3 +55,15 @@ describe('opening scene and stage lookup', () => {
     expect(stageIndexById(stages, 'zzz', 7)).toBe(2);
   });
 });
+
+describe('page scroll container', () => {
+  it('html/body clip horizontal overflow without becoming a scroll container (sticky scenes need it)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const postcss = (await import('postcss')).default;
+    const css = postcss.parse(readFileSync('src/app/globals.css', 'utf8'));
+    const values: string[] = [];
+    css.walkRules(rule => { if (rule.selector.replace(/\s+/g, ' ') === 'html, body') rule.walkDecls('overflow-x', d => { values.push(d.value); }); });
+    // `hidden` made body its own (never-scrolling) scroll container, so position: sticky never stuck.
+    expect(values.at(-1)).toBe('clip');
+  });
+});

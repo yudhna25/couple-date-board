@@ -73,6 +73,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
         window.scrollTo({ top: top + (live.current.index + live.current.local) * sceneH, behavior: instant });
       }
       root.current?.style?.setProperty?.('--scene-h', `${sceneH}px`);
+      root.current?.style?.setProperty?.('--app-header-h', `${header}px`);
       html.style.scrollPaddingTop = `${header}px`;
     };
 
@@ -172,19 +173,25 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
           const sky = skyPhase(st.startAt);
           const art = resolveArtAsset(world, poseForVibe(st.vibe));
           const state = i === active ? 'current' : i === active + 1 ? 'next' : i < active ? 'past' : 'future';
+          // Only the scenes around the current one carry couple and card: a scene change re-renders 3, not all.
+          const near = Math.abs(i - active) <= 1;
           return (
             <section key={st.id} className="ds-scene" data-state={state} role="group" aria-label={st.title}
               aria-hidden={state === 'current' ? undefined : true}>
               <div className="ds-sky" data-phase={sky.phase}>
                 <span className="ds-orb" data-phase={sky.phase} style={{ '--arc': sky.arc } as React.CSSProperties} />
               </div>
-              <div className="ds-couple">
-                <img src={art.src} width={art.w} height={art.h} alt="" draggable={false} decoding="async" className={`couple-art ds-couple-img${world === 'pixel' ? ' is-pixel' : ''}`} />
-              </div>
-              <div className="ds-card">
-                <StageCard stage={st} index={i} nowMs={nowMs} viewerId={viewerId} dateId={date.id}
-                  expanded={Boolean(expanded[st.id])} onToggleExpand={toggle} onToggleTodo={onToggleTodo} />
-              </div>
+              {near && (
+                <>
+                  <div className="ds-couple">
+                    <img src={art.src} width={art.w} height={art.h} alt="" draggable={false} decoding="async" className={`couple-art ds-couple-img${world === 'pixel' ? ' is-pixel' : ''}`} />
+                  </div>
+                  <div className="ds-card">
+                    <StageCard stage={st} index={i} nowMs={nowMs} viewerId={viewerId} dateId={date.id}
+                      expanded={Boolean(expanded[st.id])} onToggleExpand={toggle} onToggleTodo={onToggleTodo} />
+                  </div>
+                </>
+              )}
             </section>
           );
         })}
