@@ -14,10 +14,6 @@ export interface SilkRendererOptions {
   twistSpeed?: number;
   /** Bounded silk flex peak in radians (see StripOptions.wave). */
   wave?: number;
-  /** Flat flex at the path's start (a join with another band). */
-  tieStart?: boolean;
-  /** Raise the sample cap (default 160, lite 120) for a page-length band. */
-  maxSegments?: number;
   frame?: SilkFrame | null;
   segments: number;
   /** Omit to follow documentElement.dataset.artStyle. */
@@ -44,24 +40,14 @@ export interface SilkRibbonHandle {
   /** Queue one path/frame update for RAF; flush only at the ownership boundary. */
   setPathAndFrame?(points: RibbonPoint[], frame: SilkFrame, flush?: boolean): void;
   getFrame?(): SilkFrame | null;
-  /** Slide the camera over a page-sized path (document px); default 0, 0. */
-  setViewOffset?(x: number, y: number): void;
-  /** Hide the band inside these cards except along each card's two corner straps,
-   * given as arc-length fractions [TL start, TL end, BR start, BR end]. At most 16 cards. */
-  setMasks?(cards: MaskRect[], fronts: number[][]): void;
 }
-
-export type MaskRect = { x: number; y: number; w: number; h: number };
-export const MAX_MASKS = 16;
 
 const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
-  // A page-length band raises the cap explicitly; everything else keeps the phone mesh budget.
-  const maxSegments = options.maxSegments ?? (lite ? 120 : 160);
-  const segments = Math.max(1, Math.min(maxSegments, Math.floor(options.segments)));
-  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0, tieStart: options.tieStart ?? false, maxSegments };
+  const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
+  const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0 };
   let currentPoints = options.points;
   const twistSpeed = Number.isFinite(options.twistSpeed) ? options.twistSpeed! : 0;
   let hasPath = isValidRibbonPath(options.points), needsClear = false, hasDrawn = false;
@@ -101,15 +87,6 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       uKind: { value: 0 }, uSheen: { value: 0 }, uSteps: { value: 4 },
       uProgress: { value: 1 }, uOffset: { value: 0 }, uRepeat: { value: 1 },
       uEdgePass: { value: 0 }, uText: { value: null as THREE.CanvasTexture | null },
-      uMask: { value: Array.from({ length: MAX_MASKS }, () => new THREE.Vector4()) },
-      uFront: { value: Array.from({ length: MAX_MASKS }, () => new THREE.Vector4()) },
-      uMaskCount: { value: 0 },
-    };
-    let viewX = 0, viewY = 0, viewW = 1, viewH = 1;
-    const placeCamera = () => {
-      camera.left = viewX; camera.right = viewX + viewW;
-      camera.top = -viewY; camera.bottom = -(viewY + viewH);
-      camera.updateProjectionMatrix();
     };
     material = new THREE.ShaderMaterial({ uniforms, vertexShader: silkVertex, fragmentShader: silkFragment, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false });
     const mesh = new THREE.Mesh(geometry, material);
@@ -177,8 +154,8 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       const { width, height } = canvas.getBoundingClientRect();
       renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
       renderer.setSize(Math.max(1, width), Math.max(1, height), false);
-      viewW = Math.max(1, width); viewH = Math.max(1, height);
-      placeCamera();
+      camera.right = Math.max(1, width); camera.bottom = -Math.max(1, height);
+      camera.updateProjectionMatrix();
     }
     function updateRepeat(tileWidth: number, tileHeight: number) {
       // Arc length was accumulated while filling the centerline, independent of twist.
@@ -345,26 +322,6 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         dirty = true; sync();
       },
       setPaused(value: boolean) { paused = value; sync(); },
-      setViewOffset(x: number, y: number) {
-        if (disposed || failed || !Number.isFinite(x) || !Number.isFinite(y)) return;
-        if (x === viewX && y === viewY) return;
-        viewX = x; viewY = y; placeCamera();
-        // Paint in the caller's frame: a queued draw would trail the scrolled page by one frame.
-        if (canDraw() && draw()) dirty = false; else dirty = true;
-        sync();
-      },
-      setMasks(cards: MaskRect[], fronts: number[][]) {
-        if (disposed || failed) return;
-        const n = Math.min(MAX_MASKS, cards.length);
-        for (let i = 0; i < n; i++) {
-          const c = cards[i], f = fronts[i];
-          uniforms.uMask.value[i].set(c.x, c.y, c.w, c.h);
-          if (f) uniforms.uFront.value[i].set(f[0], f[1], f[2], f[3]);
-          else uniforms.uFront.value[i].set(0, 0, 0, 0);
-        }
-        uniforms.uMaskCount.value = n;
-        dirty = true; sync();
-      },
       dispose,
     };
   } catch (error) {

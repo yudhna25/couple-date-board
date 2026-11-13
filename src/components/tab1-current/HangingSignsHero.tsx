@@ -641,7 +641,7 @@ export function HangingSignsHero({
             </text>
           </svg>
           <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
-            width={silkWidth} twist={0} wave={1.45} tieStart twistSpeed={0.5} pauseWhileScrolling
+            width={silkWidth} twist={0} wave={1.45} twistSpeed={0.5} pauseWhileScrolling
             onReady={() => {
               if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
             }}

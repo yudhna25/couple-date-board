@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { MaskRect, RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
+import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
 export type { SilkRibbonHandle } from './silk-renderer';
@@ -16,10 +16,6 @@ export interface SilkRibbonProps {
   twist?: number;
   /** Bounded silk flex peak (radians, < π/2): folds without showing the back. */
   wave?: number;
-  /** Flat flex at the start, where another band joins. */
-  tieStart?: boolean;
-  /** Raise the sample cap for a page-length band. */
-  maxSegments?: number;
   /** Travelling roll in radians per active second; zero keeps a static twist. */
   twistSpeed?: number;
   segments?: number;
@@ -40,7 +36,7 @@ export interface SilkRibbonProps {
 /** Callers retain their SVG until onReady, and restore it on onNotReady or
  * onFallback. This component owns no hero/intro choreography. */
 export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function SilkRibbon({
-  points, ribbonText, width = 48, twist = Math.PI, twistSpeed = 0, wave = 0, tieStart = false, maxSegments, segments = 160, artStyle, lite, paused = false, pauseWhileScrolling = false,
+  points, ribbonText, width = 48, twist = Math.PI, twistSpeed = 0, wave = 0, segments = 160, artStyle, lite, paused = false, pauseWhileScrolling = false,
   onReady, onNotReady, onFallback, className, style,
 }, ref) {
   const supported = useSilkSupport();
@@ -67,12 +63,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       controller.current?.setPathAndFrame(next, frame, flush);
     },
     getFrame() { return controller.current?.getFrame?.() ?? frameRef.current; },
-    setViewOffset(x, y) { viewRef.current = [x, y]; controller.current?.setViewOffset?.(x, y); },
-    setMasks(cards, zones) { masksRef.current = [cards, zones]; controller.current?.setMasks?.(cards, zones); },
   }), []);
-  // Replayed onto every new renderer, like reveal: a recreated canvas keeps its page view.
-  const viewRef = useRef<[number, number] | null>(null);
-  const masksRef = useRef<[MaskRect[], number[][]] | null>(null);
   const revealRef = useRef<{ reveal: number; onTip?: RibbonTipCallback }>({ reveal: 1 });
   useEffect(() => {
     if ((supported === false || failed) && !notified.current) {
@@ -90,7 +81,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     // No three.js import in the SSR graph or unsupported states.
     void import('./silk-renderer').then(({ createSilkRenderer }) => {
       if (cancelled) return;
-      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, wave, tieStart, maxSegments, frame: frameRef.current, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
+      const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, wave, frame: frameRef.current, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
         onReady: () => { if (!cancelled) latest.current.onReady?.(); },
         onFallback: () => {
           if (cancelled) return;
@@ -100,8 +91,6 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       };
       controller.current = createSilkRenderer(target, options);
       controller.current.setReveal(revealRef.current.reveal, revealRef.current.onTip);
-      if (viewRef.current) controller.current.setViewOffset?.(...viewRef.current);
-      if (masksRef.current) controller.current.setMasks?.(...masksRef.current);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => {
       cancelled = true;
@@ -110,7 +99,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       latest.current.onNotReady?.();
       previous?.dispose();
     };
-  }, [supported, failed, ribbonText, width, twist, twistSpeed, wave, tieStart, maxSegments, segments, artStyle, lite, pauseWhileScrolling]);
+  }, [supported, failed, ribbonText, width, twist, twistSpeed, wave, segments, artStyle, lite, pauseWhileScrolling]);
   useEffect(() => {
     const previous = propPath.current!;
     let changed = previous.length !== points.length;
@@ -128,6 +117,6 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   if (!supported || failed) return null;
   // dispose() explicitly releases its context. A recreated renderer must own a
   // fresh canvas rather than reuse the context being lost by its predecessor.
-  const canvasKey = JSON.stringify([ribbonText, width, twist, twistSpeed, wave, tieStart, maxSegments, segments, artStyle, lite, pauseWhileScrolling]);
+  const canvasKey = JSON.stringify([ribbonText, width, twist, twistSpeed, wave, segments, artStyle, lite, pauseWhileScrolling]);
   return <canvas key={canvasKey} ref={canvas} className={className} style={{ width: '100%', height: '100%', pointerEvents: 'none', ...style }} aria-hidden="true" />;
 });

@@ -160,8 +160,6 @@ it.each([[375, 64], [1440, 112], [1920, 116]])('sizes the rolling silk for a %i 
   expect(silkProps!.twist).toBe(0);
   expect(silkProps!.wave).toBeGreaterThan(1);
   expect(silkProps!.wave).toBeLessThan(Math.PI / 2);
-  // the flex is flat at the join so the page ribbon meets it without a kink
-  expect(silkProps!.tieStart).toBe(true);
   expect(silkProps!.twistSpeed).toBeGreaterThan(0);
 });
 

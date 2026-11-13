@@ -8,7 +8,6 @@ import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
-import { PageRibbon } from '@/components/silk/PageRibbon';
 import { RandomEventBanner } from '@/components/tab1-current/RandomEventBanner';
 import { CreatedDatesQueue } from '@/components/tab2-history/CreatedDatesQueue';
 import { ScrapbookView } from '@/components/tab3-memories/ScrapbookView';
@@ -475,9 +474,6 @@ export default function CoupleDateBoardApp() {
               }}
             />
 
-          {currentHeroDate && !activeHeroState?.isSecretLocked && (
-            <PageRibbon ribbonText={theme.ribbonText} />
-          )}
           <div className="tab1-grid">
             <div>
               {currentHeroDate && (

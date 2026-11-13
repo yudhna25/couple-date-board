@@ -21,22 +21,6 @@ function samplePrint(direction: number, sideDirection: number, front = true, nor
     (_texture: unknown, uv: { x: number; y: number }) => ({ r: uv.x, g: uv.y, b: 0, a: 1 })) as { r: number; g: number; a: number };
 }
 
-// Run the scalar card-mask block: returns 'discard' or the keep factor.
-function sampleMask(page: { x: number; y: number }, u: number, cards: Array<{ x: number; y: number; w: number; h: number }>, fronts: number[][]) {
-  const start = silkFragment.indexOf('// card mask');
-  const end = silkFragment.indexOf('// end card mask');
-  const block = silkFragment.slice(start, end)
-    .replace(/\bfor \(int /g, 'for (let ')
-    .replace(/\b(?:float|vec4|int)\s+(\w+)\s*=/g, 'let $1 =')
-    .replace(/\bdiscard;/g, "return 'discard';");
-  const v4 = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, z: r.w, w: r.h });
-  const evaluate = new Function('vPage', 'vUv', 'uMask', 'uFront', 'uMaskCount', 'step', 'smoothstep', 'max', 'min', `${block} return maskKeep;`);
-  return evaluate(page, { x: u, y: 0.5 }, cards.map(v4), fronts.map(([x, y, z, w]) => ({ x, y, z, w })), cards.length,
-    (e: number, x: number) => (x < e ? 0 : 1),
-    (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); },
-    Math.max, Math.min) as number | 'discard';
-}
-
 const stripFills = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/silk-ribbon', async original => {
   const actual = await original<typeof import('@/lib/silk-ribbon')>();
@@ -686,75 +670,13 @@ describe('silk renderer lifecycle', () => {
       expect(minAbsCos).toBeLessThan(0.6);
     }
   });
-
-  it('tieStart flattens the flex at the join', () => {
-    const path: [number, number, number][] = [[0, 0, 0], [300, 120, 0], [700, -40, 0], [1100, 160, 0]];
-    // phase 1.6 folds the start strongly without the tie
-    const loose = fillStrip(path, { width: 56, twist: 0, wave: 1.45, segments: 160, phase: 1.6 });
-    expect(Math.abs(loose.normals[2])).toBeLessThan(0.99);
-    const tied = fillStrip(path, { width: 56, twist: 0, wave: 1.45, segments: 160, phase: 1.6, tieStart: true });
-    expect(Math.abs(tied.normals[2])).toBeGreaterThan(0.999);
-    const w0 = Math.hypot(tied.positions[3] - tied.positions[0], tied.positions[4] - tied.positions[1]);
-    expect(w0).toBeCloseTo(56, 3);
-  });
-
-  it('view offset slides the camera over the page without rebuilding the path', async () => {
-    const { controller } = await start(); tick(0);
-    const fills = stripFills.mock.calls.length;
-    controller.setViewOffset(0, 500); tick(16);
-    const camera = gpu.instances[0].render.mock.calls.at(-1)![1] as import('three').OrthographicCamera;
-    expect(camera.left).toBe(0); expect(camera.right).toBe(375);
-    expect(camera.top).toBe(-500); expect(camera.bottom).toBe(-700);
-    expect(stripFills.mock.calls.length).toBe(fills);
-    controller.dispose();
-  });
-
-  it('view offset draws in the same frame so the band never trails the page', async () => {
-    const { controller } = await start(); tick(0);
-    const renders = gpu.instances[0].render.mock.calls.length;
-    controller.setViewOffset(0, 240);
-    expect(gpu.instances[0].render.mock.calls.length).toBe(renders + 1);
-    const camera = gpu.instances[0].render.mock.calls.at(-1)![1] as import('three').OrthographicCamera;
-    expect(camera.top).toBe(-240);
-    controller.dispose();
-  });
-
-  it('setMasks uploads up to 16 cards and their strap intervals into reused uniforms', async () => {
-    const { controller } = await start(); tick(0);
-    const cards = Array.from({ length: 20 }, (_, i) => ({ x: 0, y: i * 200, w: 300, h: 180 }));
-    const fronts = cards.map((_, i) => [i / 40, i / 40 + 0.005, i / 40 + 0.01, i / 40 + 0.015]);
-    controller.setMasks(cards, fronts); tick(16);
-    const mesh = gpu.instances[0].render.mock.calls.at(-1)![0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
-    const u = mesh.material.uniforms;
-    expect(u.uMaskCount.value).toBe(16);
-    expect(u.uMask.value).toHaveLength(16);
-    expect(u.uFront.value).toHaveLength(16);
-    expect(u.uFront.value[1].toArray()).toEqual([0.025, 0.03, 0.035, 0.04].map(v => Math.fround(v)).map(v => expect.closeTo(v, 6)));
-    expect(u.uMask.value[15].toArray()).toEqual([0, 3000, 300, 180]);
-    const first = u.uMask.value[0];
-    controller.setMasks([], []); tick(32);
-    expect(u.uMaskCount.value).toBe(0);
-    expect(u.uMask.value[0]).toBe(first);
-    controller.dispose();
-  });
 });
 
-describe('card mask shader', () => {
-  const card = { x: 40, y: 700, w: 300, h: 180 };
-  const fronts = [[0.2, 0.3, 0.6, 0.7]];
-  it('hides the band inside a card except along its two corner straps', () => {
-    expect(sampleMask({ x: 190, y: 790 }, 0.5, [card], fronts)).toBe('discard');
-    expect(sampleMask({ x: 60, y: 720 }, 0.25, [card], fronts)).toBe(1);
-    expect(sampleMask({ x: 320, y: 860 }, 0.65, [card], fronts)).toBe(1);
-    expect(sampleMask({ x: 20, y: 690 }, 0.5, [card], fronts)).toBe(1);
-  });
-  it('softens the card edge over about a pixel', () => {
-    const edge = sampleMask({ x: 190, y: 700.2 }, 0.5, [card], fronts);
-    expect(typeof edge).toBe('number');
-    expect(edge as number).toBeGreaterThan(0);
-    expect(edge as number).toBeLessThan(1);
-  });
-  it('keeps everything with no masks', () => {
-    expect(sampleMask({ x: 190, y: 790 }, 0.5, [], [])).toBe(1);
+describe('page ribbon removal', () => {
+  it('renderer exposes no page-ribbon API', async () => {
+    expect(silkFragment).not.toContain('uMask');
+    expect(silkFragment).not.toContain('uFront');
+    const renderer = await import('@/components/silk/silk-renderer');
+    expect('MAX_MASKS' in renderer).toBe(false);
   });
 });

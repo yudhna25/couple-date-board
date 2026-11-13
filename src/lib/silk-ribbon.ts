@@ -3,11 +3,10 @@ import { contrastRatio } from './theme';
 import type { SilkMaterial } from '@/worlds/types';
 
 export type RibbonPoint = [number, number, number];
-/** tieStart: hold the wave flex at 0 at u = 0 so a joined band meets it flat.
- * twist: linear roll over the length (radians). wave: peak of a bounded,
+/** twist: linear roll over the length (radians). wave: peak of a bounded,
  * travelling silk flex (radians, keep < π/2) — the band narrows and swells
  * but never turns its back, so the print stays readable. phase drives both. */
-export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number; tieStart?: boolean; maxSegments?: number };
+export type StripOptions = { width: number; twist: number; segments: number; phase?: number; wave?: number };
 
 export function isValidRibbonPath(points: RibbonPoint[]) {
   if (points.length < 2) return false;
@@ -38,7 +37,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
       !Number.isFinite(opts.segments) || opts.segments < 1 || !Number.isFinite(opts.phase ?? 0)) {
     throw new Error('Invalid silk strip');
   }
-  const segments = Math.min(opts.maxSegments ?? 160, Math.floor(opts.segments));
+  const segments = Math.min(160, Math.floor(opts.segments));
   if (!target || target.indices.length !== segments * 6) {
     target = {
       positions: new Float32Array((segments + 1) * 6),
@@ -96,9 +95,7 @@ export function fillStrip(points: RibbonPoint[], opts: StripOptions, target?: St
     let angle = u * opts.twist;
     if (wave > 0) {
       const k = 2 * Math.PI * waveCycles * u;
-      // tieStart: flat at u = 0 (the join), full flex by 6 % of the length.
-      const tie = opts.tieStart ? Math.min(1, u / 0.06) : 1;
-      angle += tie * wave * (0.79 * Math.sin(k - phase) + 0.21 * Math.sin(k * 2.35 + 2 * phase));
+      angle += wave * (0.79 * Math.sin(k - phase) + 0.21 * Math.sin(k * 2.35 + 2 * phase));
     } else {
       angle += phase;
     }
