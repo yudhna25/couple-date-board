@@ -2,11 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useArtStyle } from '@/components/ArtWorldProvider';
-import { getSortedStages } from '@/lib/time';
-import { poseForVibe, sceneAt, skyPhase, stageIndexById } from '@/lib/day-story';
+import { getSortedStages, resolveDateState } from '@/lib/time';
+import { openingScene, poseForVibe, sceneAt, skyPhase, stageIndexById } from '@/lib/day-story';
 import { resolveArtAsset } from '@/worlds/art-worlds';
 import { getIntroSignature } from '@/worlds';
 import type { DatePlan, PartnerId } from '@/types/domain';
+import { Sheet } from '@/components/Sheet';
 import { LiveTimeline } from './LiveTimeline';
 import { StageCard } from './StageCard';
 
@@ -33,11 +34,15 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [reduced, setReduced] = useState(false);
-  const live = useRef({ top: 0, sceneH: 0, index: 0, id: null as string | null, count: 0 });
+  const [wholeDay, setWholeDay] = useState(false);
+  const live = useRef({ top: 0, sceneH: 0, index: 0, local: 0, id: null as string | null, count: 0, opened: false });
   const kick = useRef<(relayout?: boolean) => void>(() => {});
   const stagesRef = useRef(stages);
 
   const ids = stages.map(s => s.id).join('|');
+  const liveStageId = resolveDateState(date, viewerId, nowMs).activeStage?.id ?? null;
+  const liveIdRef = useRef(liveStageId);
+  liveIdRef.current = liveStageId;
 
   useEffect(() => {
     setReduced(!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -55,7 +60,18 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
       const bar = tabbar && getComputedStyle(tabbar).position === 'fixed' ? tabbar.getBoundingClientRect().height : 0;
       const sceneH = Math.max(320, window.innerHeight - header - bar);
       const top = (root.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      const prevH = live.current.sceneH;
       live.current.top = top; live.current.sceneH = sceneH;
+      const instant = 'instant' as ScrollBehavior;
+      if (!live.current.opened) {
+        // A live date opens on its current stage — only when the user has not scrolled yet.
+        live.current.opened = true;
+        const open = openingScene(stagesRef.current, liveIdRef.current);
+        if (open > 0 && window.scrollY === 0) window.scrollTo({ top: top + open * sceneH, behavior: instant });
+      } else if (prevH > 0 && prevH !== sceneH && window.scrollY >= top - 1) {
+        // Viewport height changed (address bar, rotation): stay on the same scene.
+        window.scrollTo({ top: top + (live.current.index + live.current.local) * sceneH, behavior: instant });
+      }
       root.current?.style?.setProperty?.('--scene-h', `${sceneH}px`);
       html.style.scrollPaddingTop = `${header}px`;
     };
@@ -63,6 +79,7 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
     const update = () => {
       const { top, sceneH } = live.current;
       const { index: i, local } = sceneAt(window.scrollY, top, sceneH, live.current.count);
+      live.current.local = local;
       // Linear take-over, eased; stepped worlds (Pixel) move in steps.
       let t = Math.max(0, Math.min(1, (local - TAKEOVER) / (1 - TAKEOVER)));
       t = t * t * (3 - 2 * t);
@@ -131,12 +148,26 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
   if (count === 0) return null;
 
   const toggle = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+  const goTo = (i: number) => window.scrollTo({ top: live.current.top + i * live.current.sceneH, behavior: 'smooth' });
+  const hhmm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   return (
     <div ref={root} className={count <= 1 ? 'day-story is-single' : 'day-story'}
       style={{ '--scene-count': count } as React.CSSProperties} aria-label="Ngày của hai đứa">
       {stages.map((_, i) => <span key={`snap-${i}`} className="ds-snap" style={{ '--i': i } as React.CSSProperties} aria-hidden="true" />)}
       <div ref={stage} className="day-story-stage">
+        <div className="ds-nav">
+          <nav className="ds-dots" aria-label="Các chặng trong ngày">
+            {stages.map((st, i) => (
+              <button key={st.id} type="button" className={`ds-dot${st.id === liveStageId ? ' is-live' : ''}`}
+                aria-label={`${st.title}, ${hhmm(st.startAt)}`} aria-current={i === active ? 'step' : undefined}
+                title={st.id === liveStageId ? 'Hai đứa đang ở đây' : undefined} onClick={() => goTo(i)}>
+                <span className="ds-dot-time tabular-nums">{hhmm(st.startAt)}</span>
+              </button>
+            ))}
+          </nav>
+          <button type="button" className="tactile-btn ghost ds-whole-day" onClick={() => setWholeDay(true)}>Xem cả ngày</button>
+        </div>
         {stages.map((st, i) => {
           const sky = skyPhase(st.startAt);
           const art = resolveArtAsset(world, poseForVibe(st.vibe));
@@ -158,6 +189,11 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
           );
         })}
       </div>
+      {wholeDay && (
+        <Sheet title="Cả ngày" onClose={() => setWholeDay(false)}>
+          <LiveTimeline date={date} viewerId={viewerId} nowMs={nowMs} onToggleTodo={onToggleTodo} />
+        </Sheet>
+      )}
     </div>
   );
 }

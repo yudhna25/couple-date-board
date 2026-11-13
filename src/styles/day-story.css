@@ -183,3 +183,64 @@
     padding: 24px 28px 24px 0;
   }
 }
+
+/* Dot strip and "Xem cả ngày", over the top of the pinned stage. */
+.ds-nav {
+  position: absolute;
+  inset: 8px 8px auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-dots {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+
+.ds-dot {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--world-radius-99px, 999px);
+  border: 2px solid var(--border);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.ds-dot[aria-current='step'] {
+  background: var(--ink);
+  color: var(--card);
+}
+
+.ds-dot.is-live {
+  box-shadow: 0 0 0 3px var(--hot);
+}
+
+.ds-dot:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+.ds-whole-day {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+/* Leave room for the nav above the couple. */
+.ds-couple {
+  padding-top: 64px;
+}

@@ -26,6 +26,7 @@ vi.mock('@/components/ArtWorldProvider', () => ({ useArtStyle: () => 'illustrati
 import { DayStory } from '@/components/tab1-current/DayStory';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
 import { StageCard } from '@/components/tab1-current/StageCard';
+import { Sheet } from '@/components/Sheet';
 
 type El = React.ReactElement<Record<string, any>>;
 const iso = (h: number) => new Date(2026, 10, 13, h, 0).toISOString();
@@ -37,12 +38,12 @@ let frames: Map<number, FrameRequestCallback>, serial: number;
 let win: EventTarget & Record<string, any>, doc: EventTarget & Record<string, any>;
 let stageStyle: { writes: Array<[string, string]>; setProperty: (k: string, v: string) => void };
 let rootTop: number;
-let props: { date: DatePlan };
+let props: { date: DatePlan; nowMs?: number };
 const HEADER = 64, TABBAR = 72, VH = 812, SCENE = VH - HEADER - TABBAR;
 
 function render() {
   hooks.cursor = 0;
-  const tree = DayStory({ date: props.date, viewerId: 'partner_a', nowMs: Date.parse(iso(6)), onToggleTodo: () => {} }) as El | null;
+  const tree = DayStory({ date: props.date, viewerId: 'partner_a', nowMs: props.nowMs ?? Date.parse(iso(6)), onToggleTodo: () => {} }) as El | null;
   const visit = (v: React.ReactNode) => {
     if (!React.isValidElement(v)) { if (Array.isArray(v)) v.forEach(visit); return; }
     const el = v as El;
@@ -156,4 +157,71 @@ it('switching to a date with fewer stages clamps the scene', () => {
   props = { date: dateOf([mk('x', 9, 'main'), mk('y', 10, 'food')]) };
   const tree = run();
   expect(current(tree)!.key).toBe('y');
+});
+
+const dots = (tree: React.ReactNode) => all(tree).filter(e => e.type === 'button' && String(e.props.className ?? '').includes('ds-dot'));
+const hhmm = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+it('shows a dot per stage with its title, time and current state', () => {
+  const tree = run();
+  const list = dots(tree);
+  expect(list).toHaveLength(5);
+  list.forEach((d, i) => expect(d.props['aria-label']).toBe(`${STAGES[i].title}, ${hhmm([7, 9, 12, 16, 20][i])}`));
+  expect(list[0].props['aria-current']).toBe('step');
+  expect(list[1].props['aria-current']).toBeUndefined();
+});
+
+it('tapping a dot scrolls smoothly to its scene', () => {
+  const tree = run();
+  dots(tree)[3].props.onClick();
+  expect(win.scrollTo).toHaveBeenLastCalledWith({ top: rootTop + 3 * SCENE, behavior: 'smooth' });
+});
+
+it('Xem cả ngày opens the whole day in a Sheet, and closing removes it', () => {
+  let tree = run();
+  const btn = all(tree).find(e => e.type === 'button' && e.props.children === 'Xem cả ngày')!;
+  btn.props.onClick();
+  tree = settle();
+  const sheet = all(tree).find(e => e.type === Sheet)!;
+  expect(sheet).toBeDefined();
+  expect(all(sheet.props.children).some(e => e.type === LiveTimeline)).toBe(true);
+  sheet.props.onClose();
+  expect(all(settle()).some(e => e.type === Sheet)).toBe(false);
+});
+
+it('opens on the live stage when the page is at its top', () => {
+  props = { date: dateOf(STAGES), nowMs: Date.parse(iso(12)) + 60_000 };
+  run();
+  expect(win.scrollTo).toHaveBeenCalledTimes(1);
+  expect(win.scrollTo).toHaveBeenLastCalledWith({ top: rootTop + 2 * SCENE, behavior: 'instant' });
+});
+
+it('does not move a page the user already scrolled', () => {
+  props = { date: dateOf(STAGES), nowMs: Date.parse(iso(12)) + 60_000 };
+  win.scrollY = 40;
+  run();
+  expect(win.scrollTo).not.toHaveBeenCalled();
+});
+
+it('a live stage change while reading does not jump, but the live pin moves', () => {
+  props = { date: dateOf(STAGES), nowMs: Date.parse(iso(9)) + 60_000 };
+  win.scrollY = 40;
+  let tree = run();
+  expect(dots(tree)[1].props.className).toContain('is-live');
+  props = { date: dateOf(STAGES), nowMs: Date.parse(iso(12)) + 60_000 };
+  tree = run();
+  expect(win.scrollTo).not.toHaveBeenCalled();
+  expect(dots(tree)[2].props.className).toContain('is-live');
+  expect(dots(tree)[1].props.className).not.toContain('is-live');
+});
+
+it('a viewport height change keeps the scene in view', () => {
+  run();
+  scrollTo(rootTop + SCENE * 3); tick(); settle();
+  win.innerHeight = VH - 100;
+  win.dispatchEvent(new Event('resize')); tick();
+  const newScene = VH - 100 - HEADER - TABBAR;
+  expect(win.scrollTo).toHaveBeenLastCalledWith({ top: rootTop + 3 * newScene, behavior: 'instant' });
+  tick();
+  expect(current(settle())!.key).toBe('d');
 });
