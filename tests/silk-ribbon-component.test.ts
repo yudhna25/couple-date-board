@@ -145,3 +145,20 @@ it('keeps the last committed props snapshot even when an imperative caller mutat
   await render(seed(), 60);
   expect(runtime.create.mock.calls.at(-1)![1].points).toBe(points);
 });
+it('forwards view offset and card masks and replays them onto a recreated renderer', async () => {
+  const make = () => ({ setPath: runtime.setPath, setReveal: vi.fn(), setPaused: vi.fn(), dispose: runtime.dispose, setViewOffset: vi.fn(), setMasks: vi.fn() });
+  runtime.create.mockImplementation(make);
+  await render(seed());
+  const first = runtime.create.mock.results[0].value;
+  const cards = [{ x: 0, y: 10, w: 100, h: 50 }];
+  const zones = [{ x: 0, y: 10, w: 20, h: 20 }, { x: 80, y: 40, w: 20, h: 20 }];
+  ref.current!.setViewOffset!(0, 420);
+  ref.current!.setMasks!(cards, zones);
+  expect(first.setViewOffset).toHaveBeenLastCalledWith(0, 420);
+  expect(first.setMasks).toHaveBeenLastCalledWith(cards, zones);
+  await render(seed(), 80);
+  const second = runtime.create.mock.results.at(-1)!.value;
+  expect(second).not.toBe(first);
+  expect(second.setViewOffset).toHaveBeenLastCalledWith(0, 420);
+  expect(second.setMasks).toHaveBeenLastCalledWith(cards, zones);
+});

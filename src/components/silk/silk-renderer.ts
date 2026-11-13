@@ -42,7 +42,14 @@ export interface SilkRibbonHandle {
   /** Queue one path/frame update for RAF; flush only at the ownership boundary. */
   setPathAndFrame?(points: RibbonPoint[], frame: SilkFrame, flush?: boolean): void;
   getFrame?(): SilkFrame | null;
+  /** Slide the camera over a page-sized path (document px); default 0, 0. */
+  setViewOffset?(x: number, y: number): void;
+  /** Hide the band inside these cards except their two corner zones (2 per card, same order). At most 16 cards. */
+  setMasks?(cards: MaskRect[], zones: MaskRect[]): void;
 }
+
+export type MaskRect = { x: number; y: number; w: number; h: number };
+export const MAX_MASKS = 16;
 
 const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 
@@ -89,6 +96,15 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       uKind: { value: 0 }, uSheen: { value: 0 }, uSteps: { value: 4 },
       uProgress: { value: 1 }, uOffset: { value: 0 }, uRepeat: { value: 1 },
       uEdgePass: { value: 0 }, uText: { value: null as THREE.CanvasTexture | null },
+      uMask: { value: Array.from({ length: MAX_MASKS }, () => new THREE.Vector4()) },
+      uZone: { value: Array.from({ length: MAX_MASKS * 2 }, () => new THREE.Vector4()) },
+      uMaskCount: { value: 0 },
+    };
+    let viewX = 0, viewY = 0, viewW = 1, viewH = 1;
+    const placeCamera = () => {
+      camera.left = viewX; camera.right = viewX + viewW;
+      camera.top = -viewY; camera.bottom = -(viewY + viewH);
+      camera.updateProjectionMatrix();
     };
     material = new THREE.ShaderMaterial({ uniforms, vertexShader: silkVertex, fragmentShader: silkFragment, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthWrite: false });
     const mesh = new THREE.Mesh(geometry, material);
@@ -156,8 +172,8 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       const { width, height } = canvas.getBoundingClientRect();
       renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
       renderer.setSize(Math.max(1, width), Math.max(1, height), false);
-      camera.right = Math.max(1, width); camera.bottom = -Math.max(1, height);
-      camera.updateProjectionMatrix();
+      viewW = Math.max(1, width); viewH = Math.max(1, height);
+      placeCamera();
     }
     function updateRepeat(tileWidth: number, tileHeight: number) {
       // Arc length was accumulated while filling the centerline, independent of twist.
@@ -324,6 +340,27 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         dirty = true; sync();
       },
       setPaused(value: boolean) { paused = value; sync(); },
+      setViewOffset(x: number, y: number) {
+        if (disposed || failed || !Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (x === viewX && y === viewY) return;
+        viewX = x; viewY = y; placeCamera();
+        dirty = true; sync();
+      },
+      setMasks(cards: MaskRect[], zones: MaskRect[]) {
+        if (disposed || failed) return;
+        const n = Math.min(MAX_MASKS, cards.length);
+        for (let i = 0; i < n; i++) {
+          const c = cards[i];
+          uniforms.uMask.value[i].set(c.x, c.y, c.w, c.h);
+          for (let k = 0; k < 2; k++) {
+            const z = zones[i * 2 + k];
+            if (z) uniforms.uZone.value[i * 2 + k].set(z.x, z.y, z.w, z.h);
+            else uniforms.uZone.value[i * 2 + k].set(0, 0, 0, 0);
+          }
+        }
+        uniforms.uMaskCount.value = n;
+        dirty = true; sync();
+      },
       dispose,
     };
   } catch (error) {

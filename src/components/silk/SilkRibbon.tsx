@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
+import type { MaskRect, RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
 export type { SilkRibbonHandle } from './silk-renderer';
@@ -65,7 +65,12 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       controller.current?.setPathAndFrame(next, frame, flush);
     },
     getFrame() { return controller.current?.getFrame?.() ?? frameRef.current; },
+    setViewOffset(x, y) { viewRef.current = [x, y]; controller.current?.setViewOffset?.(x, y); },
+    setMasks(cards, zones) { masksRef.current = [cards, zones]; controller.current?.setMasks?.(cards, zones); },
   }), []);
+  // Replayed onto every new renderer, like reveal: a recreated canvas keeps its page view.
+  const viewRef = useRef<[number, number] | null>(null);
+  const masksRef = useRef<[MaskRect[], MaskRect[]] | null>(null);
   const revealRef = useRef<{ reveal: number; onTip?: RibbonTipCallback }>({ reveal: 1 });
   useEffect(() => {
     if ((supported === false || failed) && !notified.current) {
@@ -93,6 +98,8 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       };
       controller.current = createSilkRenderer(target, options);
       controller.current.setReveal(revealRef.current.reveal, revealRef.current.onTip);
+      if (viewRef.current) controller.current.setViewOffset?.(...viewRef.current);
+      if (masksRef.current) controller.current.setMasks?.(...masksRef.current);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => {
       cancelled = true;

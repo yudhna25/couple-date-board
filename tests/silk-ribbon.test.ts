@@ -21,6 +21,22 @@ function samplePrint(direction: number, sideDirection: number, front = true, nor
     (_texture: unknown, uv: { x: number; y: number }) => ({ r: uv.x, g: uv.y, b: 0, a: 1 })) as { r: number; g: number; a: number };
 }
 
+// Run the scalar card-mask block: returns 'discard' or the keep factor.
+function sampleMask(page: { x: number; y: number }, cards: Array<{ x: number; y: number; w: number; h: number }>, zones: Array<{ x: number; y: number; w: number; h: number }>) {
+  const start = silkFragment.indexOf('// card mask');
+  const end = silkFragment.indexOf('// end card mask');
+  const block = silkFragment.slice(start, end)
+    .replace(/\bfor \(int /g, 'for (let ')
+    .replace(/\b(?:float|vec4|int)\s+(\w+)\s*=/g, 'let $1 =')
+    .replace(/\bdiscard;/g, "return 'discard';");
+  const v4 = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x, y: r.y, z: r.w, w: r.h });
+  const evaluate = new Function('vPage', 'uMask', 'uZone', 'uMaskCount', 'step', 'smoothstep', 'max', 'min', `${block} return maskKeep;`);
+  return evaluate(page, cards.map(v4), zones.map(v4), cards.length,
+    (e: number, x: number) => (x < e ? 0 : 1),
+    (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); },
+    Math.max, Math.min) as number | 'discard';
+}
+
 const stripFills = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/silk-ribbon', async original => {
   const actual = await original<typeof import('@/lib/silk-ribbon')>();
@@ -680,5 +696,54 @@ describe('silk renderer lifecycle', () => {
     expect(Math.abs(tied.normals[2])).toBeGreaterThan(0.999);
     const w0 = Math.hypot(tied.positions[3] - tied.positions[0], tied.positions[4] - tied.positions[1]);
     expect(w0).toBeCloseTo(56, 3);
+  });
+
+  it('view offset slides the camera over the page without rebuilding the path', async () => {
+    const { controller } = await start(); tick(0);
+    const fills = stripFills.mock.calls.length;
+    controller.setViewOffset(0, 500); tick(16);
+    const camera = gpu.instances[0].render.mock.calls.at(-1)![1] as import('three').OrthographicCamera;
+    expect(camera.left).toBe(0); expect(camera.right).toBe(375);
+    expect(camera.top).toBe(-500); expect(camera.bottom).toBe(-700);
+    expect(stripFills.mock.calls.length).toBe(fills);
+    controller.dispose();
+  });
+
+  it('setMasks uploads up to 16 cards and their zones into reused uniforms', async () => {
+    const { controller } = await start(); tick(0);
+    const cards = Array.from({ length: 20 }, (_, i) => ({ x: 0, y: i * 200, w: 300, h: 180 }));
+    const zones = cards.flatMap(c => [{ x: c.x, y: c.y, w: 50, h: 50 }, { x: c.x + 250, y: c.y + 130, w: 50, h: 50 }]);
+    controller.setMasks(cards, zones); tick(16);
+    const mesh = gpu.instances[0].render.mock.calls.at(-1)![0].children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    const u = mesh.material.uniforms;
+    expect(u.uMaskCount.value).toBe(16);
+    expect(u.uMask.value).toHaveLength(16);
+    expect(u.uZone.value).toHaveLength(32);
+    expect(u.uMask.value[15].toArray()).toEqual([0, 3000, 300, 180]);
+    const first = u.uMask.value[0];
+    controller.setMasks([], []); tick(32);
+    expect(u.uMaskCount.value).toBe(0);
+    expect(u.uMask.value[0]).toBe(first);
+    controller.dispose();
+  });
+});
+
+describe('card mask shader', () => {
+  const card = { x: 40, y: 700, w: 300, h: 180 };
+  const zones = [{ x: 40, y: 700, w: 115.2, h: 115.2 }, { x: 224.8, y: 764.8, w: 115.2, h: 115.2 }];
+  it('hides the band inside a card except its corner zones', () => {
+    expect(sampleMask({ x: 190, y: 790 }, [card], zones)).toBe('discard');
+    expect(sampleMask({ x: 60, y: 720 }, [card], zones)).toBe(1);
+    expect(sampleMask({ x: 320, y: 860 }, [card], zones)).toBe(1);
+    expect(sampleMask({ x: 20, y: 690 }, [card], zones)).toBe(1);
+  });
+  it('softens the card edge over about a pixel', () => {
+    const edge = sampleMask({ x: 190, y: 700.2 }, [card], zones);
+    expect(typeof edge).toBe('number');
+    expect(edge as number).toBeGreaterThan(0);
+    expect(edge as number).toBeLessThan(1);
+  });
+  it('keeps everything with no masks', () => {
+    expect(sampleMask({ x: 190, y: 790 }, [], [])).toBe(1);
   });
 });
