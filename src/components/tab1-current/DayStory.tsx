@@ -155,6 +155,13 @@ export function DayStory({ date, viewerId, nowMs, onToggleTodo }: DayStoryProps)
     kick.current(true);
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Only ±1 scenes render their couple: warm the cache for the rest so a far dot jump shows it at once.
+  const poses = [...new Set(stages.map(st => resolveArtAsset(world, poseForVibe(st.vibe)).src))].join('|');
+  useEffect(() => {
+    if (reduced || !poses) return;
+    for (const src of poses.split('|')) new Image().src = src;
+  }, [reduced, poses]);
+
   const active = Math.min(index, Math.max(0, count - 1));
   // The new scene is in the DOM now: paint its real take-over before the browser does.
   useLayoutEffect(() => { rendered.current = active; paintNow.current(); }, [active]);

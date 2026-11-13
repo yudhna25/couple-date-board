@@ -91,6 +91,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++serial, fn); return serial; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('Image', class { src = ''; });
 });
 afterEach(() => { for (const s of hooks.slots) (s as { cleanup?: () => void })?.cleanup?.(); vi.unstubAllGlobals(); });
 
@@ -117,6 +118,13 @@ it('scroll sets the scene variables in one frame', () => {
   const want = sceneAt(rootTop + SCENE * 1.6, rootTop, SCENE, 5);
   expect(Number(idx[0][1])).toBe(want.index);
   expect(Number(local[0][1])).toBeCloseTo(want.local, 3);
+});
+
+it('preloads every scene’s pose, so a far dot jump never waits on the image', () => {
+  const srcs: string[] = [];
+  vi.stubGlobal('Image', class { set src(v: string) { srcs.push(v); } });
+  run();
+  for (const st of STAGES) expect(srcs).toContain(resolveArtAsset('illustration', poseForVibe(st.vibe)).src);
 });
 
 it('re-renders only when the scene index changes', () => {
