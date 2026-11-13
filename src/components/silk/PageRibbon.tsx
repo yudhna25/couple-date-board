@@ -31,7 +31,7 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
   const [page, setPage] = useState({ w: 0, h: 0 });
   const [fallback, setFallback] = useState(false);
   const [paused, setPaused] = useState(false);
-  const live = useRef({ path: null as RibbonPoint[] | null, cards: [] as Rect[], fronts: [] as number[][], band: 64, reduced: false });
+  const live = useRef({ path: null as RibbonPoint[] | null, cards: [] as Rect[], fronts: [] as number[][], column: [] as Rect[], band: 64, reduced: false });
   const kick = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -44,27 +44,32 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
       const heroPath = getHeroHandoff().ribbonPath;
       const join = heroPath ? joinFromHeroPath(heroPath, window.scrollX, window.scrollY) : null;
       if (!nodes.length || !join) { live.current.path = null; setPath(null); return; }
-      const b = Math.max(64, Math.min(116, window.innerWidth * 0.075));
+      const b = Math.max(64, Math.min(116, Math.round(window.innerWidth * 0.075 / 8) * 8)); // same as the hero band
       const cards = nodes.map(n => {
         const r = n.getBoundingClientRect();
         return { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height };
       });
       const next = pageRibbonPath({ join, cards, band: b, pageW: window.innerWidth });
-      live.current = { ...live.current, path: next, cards, fronts: pageRibbonFronts(next, cards.length), band: b };
+      // The desktop side column sits within a strap's reach: the band runs behind it, never in front.
+      const side = (document.querySelector('.tab1-grid > :nth-child(2)') as HTMLElement | null)?.getBoundingClientRect();
+      const column = side && side.width > 0 && side.height > 0 ? [{ x: side.left + window.scrollX, y: side.top + window.scrollY, w: side.width, h: side.height }] : [];
+      live.current = { ...live.current, path: next, cards, fronts: pageRibbonFronts(next, cards.length), column, band: b };
       setPath(next); setBand(b); setCardsState(cards); setFrontsState(live.current.fronts);
       setPage({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight });
       silk.current?.setPath(next);
     };
 
     const update = () => {
-      const { path: p, cards, fronts, reduced } = live.current;
+      const { path: p, cards, fronts, column, reduced } = live.current;
       if (!p) return;
       const sx = window.scrollX, sy = window.scrollY, vh = window.innerHeight;
       const reveal = reduced ? 1 : revealAtY(p, sy + TIP_VIEWPORT_FRACTION * vh);
-      const near = cards.map((c, i) => i).filter(i => cards[i].y + cards[i].h > sy - vh && cards[i].y < sy + 2 * vh).slice(0, MAX_MASKS);
-      silk.current?.setViewOffset?.(sx, sy);
+      const near = cards.map((c, i) => i).filter(i => cards[i].y + cards[i].h > sy - vh && cards[i].y < sy + 2 * vh).slice(0, MAX_MASKS - column.length);
       silk.current?.setReveal(reveal);
-      silk.current?.setMasks?.(near.map(i => cards[i]), near.map(i => fronts[i]));
+      // fronts of 2 never match an arc fraction (0..1): the column only ever hides the band
+      silk.current?.setMasks?.([...near.map(i => cards[i]), ...column], [...near.map(i => fronts[i]), ...column.map(() => [2, 2, 2, 2])]);
+      // last: the view offset paints this frame with reveal and masks already in place
+      silk.current?.setViewOffset?.(sx, sy);
       if (svg.current) svg.current.style.transform = `translate(${-sx}px, ${-sy}px)`;
       for (const el of [svgOutline.current, svgBody.current]) if (el) el.style.strokeDashoffset = String(1 - reveal);
       // Fallback corner straps draw unmasked over their own arc-length range, cut at the reveal.
@@ -95,14 +100,20 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
       const onResize = () => schedule(true);
       window.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('resize', onResize);
-      stops.push(() => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); });
+      // Cards and the tab page animate in with transforms; rects read mid-animation are off until re-measured.
+      document.addEventListener('animationend', onResize);
+      stops.push(() => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); document.removeEventListener('animationend', onResize); });
       const ro = new ResizeObserver(() => schedule(true));
       const tl = document.querySelector('.tl');
       if (tl) ro.observe(tl);
       document.querySelectorAll('.tl > .st').forEach(n => ro.observe(n));
+      // The hero's height moves the timeline without resizing it.
+      const heroStage = document.querySelector('.hero-stage');
+      if (heroStage) ro.observe(heroStage);
       stops.push(() => ro.disconnect());
       if (tl) {
-        const io = new IntersectionObserver(entries => setPaused(!entries[entries.length - 1]?.isIntersecting));
+        // The band's tail reaches past .tl: pause only once it is surely off screen.
+        const io = new IntersectionObserver(entries => setPaused(!entries[entries.length - 1]?.isIntersecting), { rootMargin: '50% 0px' });
         io.observe(tl);
         stops.push(() => io.disconnect());
       }
@@ -155,7 +166,7 @@ export function PageRibbon({ ribbonText }: { ribbonText: string }) {
   // into "fixed to the page" and size the canvas to the content column.
   return (
     <Portal>
-    <div className="page-ribbon" aria-hidden="true">
+    <div className="page-ribbon" aria-hidden="true" style={paused ? { visibility: 'hidden' } : undefined}>
       <SilkRibbon ref={silk} points={path} ribbonText={ribbonText} width={band}
         twist={0} wave={1.45} tieStart twistSpeed={0.5} paused={paused}
         segments={pageRibbonSegments(path)} maxSegments={2000}

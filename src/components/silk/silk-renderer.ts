@@ -349,7 +349,9 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         if (disposed || failed || !Number.isFinite(x) || !Number.isFinite(y)) return;
         if (x === viewX && y === viewY) return;
         viewX = x; viewY = y; placeCamera();
-        dirty = true; sync();
+        // Paint in the caller's frame: a queued draw would trail the scrolled page by one frame.
+        if (canDraw() && draw()) dirty = false; else dirty = true;
+        sync();
       },
       setMasks(cards: MaskRect[], fronts: number[][]) {
         if (disposed || failed) return;

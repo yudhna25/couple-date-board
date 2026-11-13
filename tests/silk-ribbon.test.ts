@@ -709,6 +709,16 @@ describe('silk renderer lifecycle', () => {
     controller.dispose();
   });
 
+  it('view offset draws in the same frame so the band never trails the page', async () => {
+    const { controller } = await start(); tick(0);
+    const renders = gpu.instances[0].render.mock.calls.length;
+    controller.setViewOffset(0, 240);
+    expect(gpu.instances[0].render.mock.calls.length).toBe(renders + 1);
+    const camera = gpu.instances[0].render.mock.calls.at(-1)![1] as import('three').OrthographicCamera;
+    expect(camera.top).toBe(-240);
+    controller.dispose();
+  });
+
   it('setMasks uploads up to 16 cards and their strap intervals into reused uniforms', async () => {
     const { controller } = await start(); tick(0);
     const cards = Array.from({ length: 20 }, (_, i) => ({ x: 0, y: i * 200, w: 300, h: 180 }));

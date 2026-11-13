@@ -151,7 +151,8 @@ export function HangingSignsHero({
       heroW = heroEl.clientWidth;
       heroH = heroEl.clientHeight;
       ribbonW = ribbonLayerRef.current?.clientWidth || heroW;
-      ribbonWidth = Math.max(64, Math.min(116, window.innerWidth * 0.075));
+      // Rounded to 8px: the silk canvas is rebuilt on width change, so a window drag must not do it every pixel.
+      ribbonWidth = Math.max(64, Math.min(116, Math.round(window.innerWidth * 0.075 / 8) * 8));
       setSilkWidth(ribbonWidth);
       signRefs.current.forEach((el, i) => {
         if (!el) return;

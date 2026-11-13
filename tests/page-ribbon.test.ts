@@ -102,12 +102,43 @@ describe('reveal by scroll', () => {
     expect(revealAtY(path, 0)).toBe(0);
     expect(revealAtY(path, 10_000)).toBe(1);
     let last = 0;
-    for (let y = 600; y <= 1300; y += 10) {
+    for (let y = 600; y <= 2000; y += 10) {
       const r = revealAtY(path, y);
       expect(r).toBeGreaterThanOrEqual(last);
       last = r;
     }
-    expect(last).toBeGreaterThan(0.9);
+    // climbing straps add scroll distance, so the band completes a little past the exit
+    expect(last).toBe(1);
+  });
+});
+
+describe('reveal smoothness', () => {
+  it('spreads the band over scroll instead of popping whole spans at bottom-right straps', () => {
+    const many = Array.from({ length: 3 }, (_, i) => ({ x: 16, y: 600 + i * 300, w: 343, h: 282 }));
+    const p = pageRibbonPath({ join, cards: many, band, pageW: 375 });
+    let len = 0;
+    for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    let worst = 0, prev = revealAtY(p, 500);
+    for (let y = 501; y <= 1700; y++) {
+      const r = revealAtY(p, y);
+      worst = Math.max(worst, r - prev);
+      prev = r;
+    }
+    // The old reveal jumped ~600 px of band in 2 px of scroll (~300 px/px). Between a card's
+    // bottom-right strap and the next card's top-left strap ~600 px of band share ~30 px of page,
+    // so the floor is ~20 px/px there; it must be spread over that gap, never popped.
+    expect(worst * len).toBeLessThan(40);
+  });
+});
+
+describe('reveal keeps pace with the page', () => {
+  it('reaches each card bottom-right strap within ~1.5 bands of that card, even after many cards', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ x: 140, y: 600 + i * 230, w: 360, h: 212 }));
+    const p = pageRibbonPath({ join, cards: many, band, pageW: 1440 });
+    const fronts = pageRibbonFronts(p, many.length);
+    const last = many[8], [, , brStart] = fronts[8];
+    // when the tip is 1.5 bands below the last card, its bottom-right strap has started revealing
+    expect(revealAtY(p, last.y + last.h + 1.5 * band)).toBeGreaterThanOrEqual(brStart);
   });
 });
 

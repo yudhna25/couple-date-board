@@ -40,6 +40,8 @@ const handle = { setPath: vi.fn(), setReveal: vi.fn(), setViewOffset: vi.fn(), s
 let frames: Map<number, FrameRequestCallback>, serial: number;
 let win: EventTarget & Record<string, any>, doc: EventTarget & Record<string, any>;
 let resize: ResizeObserverCallback, mutate: MutationCallback, intersect: IntersectionObserverCallback;
+let observed: unknown[]; let ioOptions: IntersectionObserverInit | undefined; let sideColumn: { x: number; y: number; w: number; h: number } | null;
+const heroStage = { getBoundingClientRect: () => rect(0, 0, 375, 400) };
 let cards: Array<{ x: number; y: number; w: number; h: number }>;
 let silkProps: SilkRibbonProps | undefined;
 let lastTree: El | null;
@@ -71,7 +73,7 @@ function settle() { let t = render(); for (let i = 0; i < 3; i++) t = render(); 
 function run() { settle(); tick(); const t = settle(); tick(); return t; }
 const tick = () => { const p = [...frames.values()]; frames.clear(); p.forEach(fn => fn(0)); };
 const expectedPath = () => {
-  const band = Math.max(64, Math.min(116, win.innerWidth * 0.075));
+  const band = Math.max(64, Math.min(116, Math.round(win.innerWidth * 0.075 / 8) * 8));
   // HERO_PATH is in document px, so the join never depends on scroll.
   return pageRibbonPath({ join: joinFromHeroPath(HERO_PATH, 0, 0)!, cards, band, pageW: win.innerWidth });
 };
@@ -86,15 +88,19 @@ beforeEach(() => {
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
   const docEl = { dataset: {} as Record<string, string>, scrollWidth: 375, scrollHeight: 2000 };
   doc = Object.assign(new EventTarget(), { documentElement: docEl, hidden: false,
-    querySelector: (sel: string) => (sel === '.tl' ? (cards.length ? { getBoundingClientRect: () => rect(48, 700 - win.scrollY, 310, 600) } : null) : null),
+    querySelector: (sel: string) => (sel === '.tl' ? (cards.length ? { getBoundingClientRect: () => rect(48, 700 - win.scrollY, 310, 600) } : null)
+      : sel === '.hero-stage' ? heroStage
+      : sel === '.tab1-grid > :nth-child(2)' ? (sideColumn ? { getBoundingClientRect: () => rect(sideColumn!.x - win.scrollX, sideColumn!.y - win.scrollY, sideColumn!.w, sideColumn!.h) } : null)
+      : null),
     querySelectorAll: (sel: string) => (sel === '.tl > .st' ? cardNodes() : []),
     fonts: { ready: Promise.resolve() } });
   vi.stubGlobal('window', win); vi.stubGlobal('document', doc);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++serial, fn); return serial; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
-  vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe() {} disconnect() {} });
+  observed = []; ioOptions = undefined; sideColumn = null;
+  vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe(t: unknown) { observed.push(t); } disconnect() {} });
   vi.stubGlobal('MutationObserver', class { constructor(fn: MutationCallback) { mutate = fn; } observe() {} disconnect() {} });
-  vi.stubGlobal('IntersectionObserver', class { constructor(fn: IntersectionObserverCallback) { intersect = fn; } observe() {} disconnect() {} });
+  vi.stubGlobal('IntersectionObserver', class { constructor(fn: IntersectionObserverCallback, o?: IntersectionObserverInit) { intersect = fn; ioOptions = o; } observe() {} disconnect() {} });
 });
 afterEach(() => {
   for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();
@@ -242,4 +248,41 @@ it('renders through a Portal so fixed means the viewport, not the animated tab p
   const { Portal } = await import('@/components/Portal');
   const tree = run();
   expect(tree!.type).toBe(Portal);
+});
+
+it('re-measures when entrance animations end (cards measured mid-animation otherwise)', () => {
+  run();
+  handle.setPath.mockClear();
+  cards[0] = { ...cards[0], y: 724 };
+  doc.dispatchEvent(new Event('animationend')); tick();
+  expect(handle.setPath).toHaveBeenCalledTimes(1);
+  expect(handle.setPath.mock.calls[0][0]).toEqual(expectedPath());
+});
+
+it('watches the hero stage, whose height moves the timeline without resizing it', () => {
+  run();
+  expect(observed).toContain(heroStage);
+});
+
+it('hides the canvas while paused and only pauses once well off screen', () => {
+  run();
+  expect(ioOptions?.rootMargin).toBe('50% 0px');
+  intersect([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
+  const tree = settle();
+  const wrapper = (tree as El).props.children as El;
+  expect(wrapper.props.style?.visibility).toBe('hidden');
+});
+
+it('masks the side column so straps run behind it, never in front', () => {
+  sideColumn = { x: 382, y: 700, w: 330, h: 500 };
+  run();
+  const [rects, fronts] = handle.setMasks.mock.calls.at(-1)!;
+  expect(rects.at(-1)).toEqual(sideColumn);
+  expect(fronts.at(-1)).toEqual([2, 2, 2, 2]);
+});
+
+it('rounds the band to 8 px so window drags do not recreate the WebGL context each pixel', () => {
+  win.innerWidth = 1440; win.innerHeight = 900;
+  run();
+  expect(silkProps!.width).toBe(112);
 });

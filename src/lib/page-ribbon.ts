@@ -13,6 +13,7 @@ const DEPTH = 0.4;    // fold depth, in bands
 const PER_SPAN = 28;  // strip samples per control span: corner folds stay smooth
 const MAX_SEGMENTS = 2000;
 const FIRST_CARD = 2; // control index of card 0's first point (after join and lead-in)
+const MIN_ANCHOR_STEP = 24; // px of scroll at least between two reveal anchors
 
 /**
  * One band from the hero join down the schedule. Each card is wrapped like a
@@ -57,39 +58,51 @@ export function pageRibbonSegments(points: RibbonPoint[]): number {
 export function pageRibbonFronts(points: RibbonPoint[], cardCount: number): Array<[number, number, number, number]> {
   const n = points.length;
   if (n < 2 || cardCount < 1) return [];
-  const per = 32, segs = (n - 1) * per;
-  const buf = new Float32Array((segs + 1) * 3);
-  fillRibbonSplineBuffer(points, buf, segs);
-  const at = new Float32Array(segs + 1);
-  for (let i = 1; i <= segs; i++) at[i] = at[i - 1] + Math.hypot(buf[i * 3] - buf[i * 3 - 3], buf[i * 3 + 1] - buf[i * 3 - 2], buf[i * 3 + 2] - buf[i * 3 - 1]);
-  const total = at[segs] || 1;
-  const u = (control: number) => at[Math.min(segs, control * per)] / total;
+  const arc = controlArc(points);
+  const u = (control: number) => arc[Math.min(n - 1, control)];
   return Array.from({ length: cardCount }, (_, k) => {
     const p1 = FIRST_CARD + 4 * k;
     return [u(p1), u(p1 + 1), u(p1 + 2), u(p1 + 3)];
   });
 }
 
-const SEGMENTS = 160;
-const centers = new Float32Array((SEGMENTS + 1) * 3);
-
-/** Arc-length fraction (0..1) where the band's centreline first reaches tipY. */
-export function revealAtY(points: RibbonPoint[], tipY: number): number {
-  if (points.length < 2 || !Number.isFinite(tipY)) return 0;
-  fillRibbonSplineBuffer(points, centers, SEGMENTS);
-  if (tipY <= centers[1]) return 0;
-  let total = 0;
-  for (let i = 1; i <= SEGMENTS; i++) total += Math.hypot(centers[i * 3] - centers[i * 3 - 3], centers[i * 3 + 1] - centers[i * 3 - 2], centers[i * 3 + 2] - centers[i * 3 - 1]);
-  if (total <= 1e-7) return 1;
+/** Arc-length fraction at each control point (dense Catmull-Rom fill). */
+function controlArc(points: RibbonPoint[]): Float32Array {
+  const n = points.length, per = 32, segs = (n - 1) * per;
+  const buf = new Float32Array((segs + 1) * 3);
+  fillRibbonSplineBuffer(points, buf, segs);
+  const out = new Float32Array(n);
   let run = 0;
-  for (let i = 1; i <= SEGMENTS; i++) {
-    const y0 = centers[i * 3 - 2], y1 = centers[i * 3 + 1];
-    const len = Math.hypot(centers[i * 3] - centers[i * 3 - 3], y1 - y0, centers[i * 3 + 2] - centers[i * 3 - 1]);
-    if (y1 >= tipY) {
-      const t = y1 > y0 ? Math.max(0, Math.min(1, (tipY - y0) / (y1 - y0))) : 1;
-      return Math.min(1, (run + len * t) / total);
-    }
-    run += len;
+  for (let i = 1; i <= segs; i++) {
+    run += Math.hypot(buf[i * 3] - buf[i * 3 - 3], buf[i * 3 + 1] - buf[i * 3 - 2], buf[i * 3 + 2] - buf[i * 3 - 1]);
+    if (i % per === 0) out[i / per] = run;
+  }
+  for (let k = 0; k < n; k++) out[k] = run > 1e-7 ? out[k] / run : k / (n - 1);
+  return out;
+}
+
+/**
+ * Arc-length fraction (0..1) revealed when the tip is at tipY. Scroll maps to the
+ * band through anchors that only go down the page: the join, each card's P2 (end
+ * of its top-left strap) and P3 (start of its bottom-right strap), and the exit.
+ * Arc grows linearly between anchors, so the band never pops a whole span at once
+ * and never drifts from the cards however many there are.
+ */
+export function revealAtY(points: RibbonPoint[], tipY: number): number {
+  const n = points.length;
+  if (n < 2 || !Number.isFinite(tipY)) return 0;
+  const cards = n >= 7 && (n - 3) % 4 === 0 ? (n - 3) / 4 : 0;
+  const anchors = cards
+    ? [0, ...Array.from({ length: cards }, (_, k) => [FIRST_CARD + 1 + 4 * k, FIRST_CARD + 2 + 4 * k]).flat(), n - 1]
+    : Array.from({ length: n }, (_, i) => i);
+  const arc = controlArc(points);
+  let key = points[0][1];
+  if (tipY <= key) return 0;
+  for (let j = 1; j < anchors.length; j++) {
+    const a = anchors[j - 1], b = anchors[j];
+    const next = Math.max(points[b][1], key + MIN_ANCHOR_STEP);
+    if (tipY <= next) return arc[a] + (arc[b] - arc[a]) * ((tipY - key) / (next - key));
+    key = next;
   }
   return 1;
 }

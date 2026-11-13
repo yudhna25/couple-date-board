@@ -152,7 +152,7 @@ it('feeds physics into the same reusable CSS-pixel path and respects pause/resum
   tick(now + 180); expect(setPath.mock.calls.length).toBeGreaterThan(beforeScroll);
 });
 
-it.each([[375, 64], [1440, 108], [1920, 116]])('sizes the rolling silk for a %i px viewport', (viewport, width) => {
+it.each([[375, 64], [1440, 112], [1920, 116]])('sizes the rolling silk for a %i px viewport', (viewport, width) => {
   Object.assign(win, { innerWidth: viewport });
   render(); render();
   expect(silkProps!.width).toBe(width);
@@ -171,9 +171,9 @@ it('tracks full-bleed viewport resizing even when the centered hero dimensions s
   Object.assign(win, { innerWidth: 1440 });
   nodes.get('ribbon')!.clientWidth = 1440;
   resize([], {} as ResizeObserver); render();
-  expect(silkProps!.width).toBe(108);
-  // desktop join is on screen too: 0.5 × 108
-  expect(setPath.mock.calls.at(-1)![0][0][0]).toBe(54);
+  expect(silkProps!.width).toBe(112);
+  // desktop join is on screen too: 0.5 × 112 (band rounded to 8 px)
+  expect(setPath.mock.calls.at(-1)![0][0][0]).toBe(56);
 });
 
 it('restores a current SVG immediately when a painted renderer becomes unavailable offscreen', () => {
