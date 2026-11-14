@@ -21,6 +21,8 @@ import {
   flightAct,
   idleAct,
   particleAct,
+  introFx,
+  fxAct,
   runPose,
   titleActs,
   tossActs,
@@ -124,6 +126,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const pairImgRef = useRef<HTMLImageElement | null>(null);
   const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const particleRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const boardFxRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const tossFxRef = useRef<HTMLSpanElement | null>(null);
+  const dustRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   const revealCallbackRef = useRef(onReveal);
   const completeCallbackRef = useRef(onComplete);
@@ -149,6 +154,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const pairAsset = resolveArtAsset(world, 'adventure');
   const pack = getWorldPack(world);
   const sig = getIntroSignature(world);
+  const fx = introFx(sig);
   const SignFrame = WORLD_UI[world]?.frames?.sign;
   const pill = introPill(ribbonText);
 
@@ -398,6 +404,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       const [mainBoardAct, accentBoardAct] = boardAct(sig, stage);
       if (mainBoardAct) runAct(boardInnerRef.current, mainBoardAct);
       if (accentBoardAct) runAct(boardAccentRef.current, accentBoardAct);
+      if (fx.board === 'shake') runAct(rootRef.current, fxAct('shake', sig, 0));
+      else if (fx.board) boardFxRefs.current.forEach((el, i) => runAct(el, fxAct(fx.board!, sig, i)));
 
       // Beat 2 (0.35 s): Title words jump up one by one + subtitle line fades in
       scheduleTimer(() => {
@@ -450,6 +458,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         if (boyWrapRef.current) boyWrapRef.current.style.opacity = '1';
         runAct(girlWrapRef.current, gEnter);
         runAct(boyWrapRef.current, bEnter);
+        if (fx.enter) dustRefs.current.forEach((el, i) => runAct(el, fxAct(fx.enter!, sig, i)));
 
         girlIdleAnim = runAct(girlIdleRef.current, idleAct(sig, 'girl'));
         boyIdleAnim = runAct(boyIdleRef.current, idleAct(sig, 'boy'));
@@ -478,6 +487,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         if (toss.couple[0]) runAct(girlWrapRef.current, toss.couple[0]);
         if (toss.couple[1]) runAct(boyWrapRef.current, toss.couple[1]);
         runAct(boardDipRef.current, toss.boardDip);
+        if (fx.toss) runAct(tossFxRef.current, fxAct(fx.toss, sig, 0));
       }, Math.round(INTRO_BEATS.toss * 1000));
 
       // Beat 5 (3.3 s): Board flies to the real hero sign (or off-screen upward on guest path); backdrop fades over 0.56 s
@@ -803,6 +813,18 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
               <div className="eye l" />
               <div className="eye r" />
               <div ref={boardAccentRef} className="intro-board-accent" />
+              {fx.board && fx.board !== 'shake' ? (
+                <div className="intro-fx" data-fx={fx.board}>
+                  {Array.from({ length: fx.board === 'slices' ? 3 : 1 }, (_, i) => (
+                    <span key={i} ref={(el) => { boardFxRefs.current[i] = el; }} className="intro-fx-piece" />
+                  ))}
+                </div>
+              ) : null}
+              {fx.toss ? (
+                <div className="intro-fx" data-fx={fx.toss}>
+                  <span ref={tossFxRef} className="intro-fx-piece" />
+                </div>
+              ) : null}
               {pill ? (
                 <div ref={headRef} className="sign-head intro-head">
                   <span className="sign-pill">{pill}</span>
@@ -844,6 +866,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       </div>
 
       <div ref={girlWrapRef} className="intro-char intro-char-girl" aria-hidden="true">
+        {fx.enter ? <span ref={(el) => { dustRefs.current[0] = el; }} className="intro-fx-piece intro-dust" /> : null}
         <div ref={girlIdleRef} className="intro-char-idle intro-char-idle-girl">
           <img
             ref={girlImgRef}
@@ -859,6 +882,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       </div>
 
       <div ref={boyWrapRef} className="intro-char intro-char-boy" aria-hidden="true">
+        {fx.enter ? <span ref={(el) => { dustRefs.current[1] = el; }} className="intro-fx-piece intro-dust" /> : null}
         <div ref={boyIdleRef} className="intro-char-idle intro-char-idle-boy">
           <img
             ref={boyImgRef}

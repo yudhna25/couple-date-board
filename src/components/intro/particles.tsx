@@ -9,7 +9,11 @@ export interface IntroParticleProps {
   className?: string;
 }
 
+// Every other particle is the kind's companion: bubbles among the candy, stars among the coins.
+const COMPANION: Partial<Record<IntroParticleKind, 'bubble' | 'star'>> = { candy: 'bubble', coin: 'star' };
+
 export function IntroParticle({ kind, index = 0, className }: IntroParticleProps) {
+  const shape = index % 2 === 1 ? COMPANION[kind] : undefined;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -20,9 +24,19 @@ export function IntroParticle({ kind, index = 0, className }: IntroParticleProps
       className={className}
       data-particle={kind}
       data-index={index}
+      data-shape={shape}
       shapeRendering={kind === 'coin' ? 'crispEdges' : undefined}
     >
-      {renderParticleShape(kind)}
+      {shape === 'bubble' ? (
+        <>
+          <circle cx="12" cy="12" r="8" fill="var(--water)" fillOpacity="0.35" stroke="var(--border)" strokeWidth="1.5" />
+          <path d="M8.2 9.6C8.8 8.2 10 7.3 11.4 7" stroke="var(--card)" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      ) : shape === 'star' ? (
+        <path d="M10 3H14V7H18V11H21V13H18V17H14V21H10V17H6V13H3V11H6V7H10Z" fill="var(--card)" stroke="var(--border)" strokeWidth="1.6" />
+      ) : (
+        renderParticleShape(kind)
+      )}
     </svg>
   );
 }

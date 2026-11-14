@@ -15,6 +15,8 @@ import {
   flightAct,
   runPose,
   particleAct,
+  introFx,
+  fxAct,
   type Act,
 } from '@/components/intro/acts';
 import { IntroParticle } from '@/components/intro/particles';
@@ -285,5 +287,72 @@ describe('intro acts', () => {
   it('contains no hex colour literals in src/styles/intro.css', () => {
     const css = readFileSync('src/styles/intro.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it('gives the spec its signature extras: speed lines, glitch slices, screen shake, dust, impact lines, pulse', () => {
+    const fx = (id: string) => introFx(getIntroSignature(id as never));
+    expect(fx('illustration')).toEqual({ board: null, enter: null, toss: null });
+    expect(fx('anime')).toEqual({ board: 'speed', enter: null, toss: 'impact' });
+    expect(fx('cyberpunk')).toEqual({ board: 'slices', enter: null, toss: 'pulse' });
+    expect(fx('pixel')).toEqual({ board: 'shake', enter: 'dust', toss: null });
+    expect(fx('retro').board).toBeNull();
+    expect(fx('lollipop').board).toBeNull();
+    // Beat-1 effects are the style's one expensive moment: under 0.25 s, once.
+    for (const id of ['anime', 'cyberpunk', 'pixel']) {
+      const sig = getIntroSignature(id as never);
+      const a = fxAct(introFx(sig).board!, sig, 0);
+      expect(a.options.duration as number, id).toBeLessThan(250);
+      expect(a.options.iterations ?? 1, id).toBe(1);
+      for (const kf of a.keyframes) for (const k of Object.keys(kf)) expect(ALLOWED_KEYS.has(k), `${id}:${k}`).toBe(true);
+    }
+    // Three slices start offset in different directions and end aligned.
+    const sig = getIntroSignature('cyberpunk');
+    const starts = [0, 1, 2].map(i => String(fxAct('slices', sig, i).keyframes[0].translate));
+    expect(new Set(starts).size).toBe(3);
+    for (const i of [0, 1, 2]) expect(fxAct('slices', sig, i).keyframes.at(-1)!.translate).toBe('0px 0px');
+    // The shake lands with the dropped board, and the dust with each hop's landing.
+    const pixel = getIntroSignature('pixel');
+    const [drop] = boardAct(pixel, mobileStage);
+    const landAt = (drop.keyframes.find(kf => kf.translate === '0px 0px' && (kf.offset as number) > 0)!.offset as number) * (drop.options.duration as number);
+    expect(Math.abs((fxAct('shake', pixel, 0).options.delay as number) - landAt)).toBeLessThan(40);
+    expect(fxAct('dust', pixel, 1).options.delay as number).toBeGreaterThan(fxAct('dust', pixel, 0).options.delay as number);
+  });
+
+  it('retro double toss: both wind-ups and the push happen before the board flies off', () => {
+    const sig = getIntroSignature('retro');
+    const { couple, boardDip } = tossActs(sig, mobileStage);
+    const ys = couple[0].keyframes.map(kf => Number(String(kf.translate).split(/\s+/)[1]?.replace('px', '')));
+    const leapAt = (couple[0].keyframes[ys.findIndex((y, i) => i > 0 && y < 0)].offset as number) * (couple[0].options.duration as number);
+    expect(leapAt).toBeLessThanOrEqual(Number(boardDip.options.duration) + 40);
+    // Second press of the board lines up with the couple's second crouch.
+    const crouch2 = (couple[0].keyframes[3].offset as number) * (couple[0].options.duration as number);
+    const press2 = (boardDip.keyframes[3].offset as number) * (boardDip.options.duration as number);
+    expect(Math.abs(crouch2 - press2)).toBeLessThan(30);
+  });
+
+  it('lollipop mixes bubbles into the candy, pixel mixes stars into the coins', () => {
+    const svg = (kind: 'candy' | 'coin', index: number) => renderToStaticMarkup(React.createElement(IntroParticle, { kind, index }));
+    expect(svg('candy', 1)).not.toBe(svg('candy', 0));
+    expect(svg('candy', 1)).toContain('data-shape="bubble"');
+    expect(svg('coin', 1)).toContain('data-shape="star"');
+    expect(svg('candy', 2)).toBe(svg('candy', 0).replace('data-index="0"', 'data-index="2"'));
+  });
+
+  it('smooth worlds never step a whole act (it hides the board or a char for half its run)', () => {
+    for (const pack of WORLD_PACKS) {
+      const sig = getIntroSignature(pack.id);
+      if (sig.steps > 0) continue;
+      const acts = [...boardAct(sig, mobileStage), enterAct(sig, mobileStage, 'girl')];
+      for (const a of acts) expect(String(a.options.easing), pack.id).not.toMatch(/^steps/);
+    }
+  });
+
+  it('toss extras flash while the board is still there (it flies 300 ms into the toss)', () => {
+    for (const fx of ['impact', 'pulse'] as const) {
+      const a = fxAct(fx, getIntroSignature('anime'), 0);
+      const peak = (a.options.delay as number) + (a.keyframes.find(kf => kf.opacity === 1)!.offset as number) * (a.options.duration as number);
+      expect(peak, fx).toBeLessThan(260);
+      expect(a.options.easing, fx).not.toMatch(/0\.16, 1/);
+    }
   });
 });

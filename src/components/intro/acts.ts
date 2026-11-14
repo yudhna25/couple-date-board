@@ -7,6 +7,9 @@ export type Act = {
   options: KeyframeAnimationOptions;
 };
 
+/** Glitchy motion: every keyframe segment jumps in two steps. */
+const jerky = (keyframes: Keyframe[]): Keyframe[] => keyframes.map((kf) => ({ ...kf, easing: 'steps(2, end)' }));
+
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
@@ -83,8 +86,10 @@ export function boardAct(sig: IntroSignature, _stage: IntroStage): Act[] {
         ],
         options: { duration: 210, fill: 'both' },
       };
-      mainEasing = 'steps(2, end)';
-      accentEasing = 'steps(2, end)';
+      // Step each segment, not the whole run (that would hide the board for its first half).
+      mainPop.keyframes = jerky(mainPop.keyframes);
+      accent.keyframes = jerky(accent.keyframes);
+      mainEasing = accentEasing = 'linear';
       break;
 
     case 'crt':
@@ -289,7 +294,8 @@ export function enterAct(sig: IntroSignature, stage: IntroStage, who: 'girl' | '
         { offset: 0.74, opacity: 1, translate: `${2 * dir}px 0px`, scale: '1 1', rotate: '0deg' },
         { offset: 1, opacity: 1, translate: '0px 0px', scale: '1 1', rotate: '0deg' },
       ];
-      easing = 'steps(2, end)';
+      keyframes = jerky(keyframes);
+      easing = 'linear';
       break;
 
     case 'roll':
@@ -407,11 +413,11 @@ export function tossActs(sig: IntroSignature, stage: IntroStage): { couple: Act[
       case 'double':
         keyframes = [
           { offset: 0, opacity: 1, translate: '0px 0px', scale: '1 1', rotate: '0deg', easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
-          { offset: 0.12, opacity: 1, translate: '0px 14px', scale: `${crouchX} ${crouchY}`, rotate: `${2 * dir}deg`, easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
-          { offset: 0.22, opacity: 1, translate: '0px 3px', scale: '0.98 1.02', rotate: '0deg', easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
-          { offset: 0.34, opacity: 1, translate: '0px 22px', scale: `${round(crouchX * 1.04)} ${round(crouchY * 0.95)}`, rotate: `${4 * dir}deg`, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
-          { offset: 0.5, opacity: 1, translate: '0px -62px', scale: `${leapX} ${leapY}`, rotate: `${-3 * dir}deg`, easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
-          { offset: 0.64, opacity: 1, translate: `${18 * dir}px -84px`, scale: '1 1', rotate: `${round(spin * 0.6)}deg`, easing: 'cubic-bezier(0.5, 0, 0.85, 0.5)' },
+          { offset: 0.08, opacity: 1, translate: '0px 14px', scale: `${crouchX} ${crouchY}`, rotate: `${2 * dir}deg`, easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
+          { offset: 0.15, opacity: 1, translate: '0px 3px', scale: '0.98 1.02', rotate: '0deg', easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
+          { offset: 0.24, opacity: 1, translate: '0px 22px', scale: `${round(crouchX * 1.04)} ${round(crouchY * 0.95)}`, rotate: `${4 * dir}deg`, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+          { offset: 0.32, opacity: 1, translate: '0px -62px', scale: `${leapX} ${leapY}`, rotate: `${-3 * dir}deg`, easing: 'cubic-bezier(0.3, 0.6, 0.5, 1)' },
+          { offset: 0.46, opacity: 1, translate: `${18 * dir}px -84px`, scale: '1 1', rotate: `${round(spin * 0.6)}deg`, easing: 'cubic-bezier(0.5, 0, 0.85, 0.5)' },
           { offset: 1, opacity: 1, translate: `${76 * dir}px ${fallY}px`, scale: '1 1', rotate: `${spin * 3.2}deg` },
         ];
         break;
@@ -833,4 +839,35 @@ export function particleAct(sig: IntroSignature, seed: number): Act {
     sig,
     easing,
   );
+}
+
+/** The spec's extras around a beat: Beat 1's expensive moment (< 0.25 s, once), the landing puff, the toss flash. */
+export type IntroFx = 'speed' | 'slices' | 'shake' | 'dust' | 'impact' | 'pulse';
+
+export function introFx(sig: IntroSignature): { board: IntroFx | null; enter: IntroFx | null; toss: IntroFx | null } {
+  const board = ({ slam: 'speed', glitch: 'slices', drop: 'shake' } as const)[sig.board as 'slam'] ?? null;
+  const toss = ({ impact: 'impact', pulse: 'pulse' } as const)[sig.toss as 'impact'] ?? null;
+  return { board, enter: sig.enter === 'step' ? 'dust' : null, toss };
+}
+
+/** One piece of an effect; `i` is the slice (0..2) for slices and the char (0 girl, 1 boy) for dust. */
+export function fxAct(fx: IntroFx, sig: IntroSignature, i: number): Act {
+  const act = (keyframes: Keyframe[], duration: number, delay = 0): Act => finalizeAct({ keyframes, options: { duration, delay, fill: 'both' } }, sig, 'ease-out');
+  switch (fx) {
+    case 'speed': // lines rush in toward the board as it slams
+      return act([{ offset: 0, opacity: 0, scale: '1.35' }, { offset: 0.25, opacity: 1, scale: '1.1' }, { offset: 1, opacity: 0, scale: '1' }], 220);
+    case 'slices': { // three bands torn sideways, snapping back into one board
+      const dx = [-22, 16, -10][i % 3];
+      return act([{ offset: 0, opacity: 1, translate: `${dx}px 0px` }, { offset: 0.45, opacity: 1, translate: `${round(-dx * 0.4)}px 0px` }, { offset: 0.8, opacity: 1, translate: '0px 0px' }, { offset: 1, opacity: 0, translate: '0px 0px' }], 220);
+    }
+    case 'shake': // one cell, the moment the dropped board lands (0.72 of its 640 ms)
+      return act([{ offset: 0, translate: '0px 0px' }, { offset: 0.34, translate: '0px 4px' }, { offset: 0.67, translate: '0px -4px' }, { offset: 1, translate: '0px 0px' }], 120, 460);
+    case 'dust': // the 'step' hop lands at 0.9 of 950 ms; the boy starts 160 ms later
+      return act([{ offset: 0, opacity: 0, scale: '0.4', translate: '0px 0px' }, { offset: 0.3, opacity: 1, scale: '1' }, { offset: 1, opacity: 0, scale: '1.3', translate: '0px -10px' }], 240, Math.round(0.88 * 950) + (i ? 160 : 0));
+    case 'impact': // lines flash as the couple pushes off, before the board flies at 300 ms
+      return act([{ offset: 0, opacity: 0, scale: '0.7' }, { offset: 0.2, opacity: 1, scale: '1' }, { offset: 0.6, opacity: 1, scale: '1.12' }, { offset: 1, opacity: 0, scale: '1.25' }], 240, 120);
+    case 'pulse': // a band of light runs up the board while it is pressed down
+    default:
+      return act([{ offset: 0, opacity: 0, translate: '0px 120%' }, { offset: 0.2, opacity: 1 }, { offset: 0.85, opacity: 1 }, { offset: 1, opacity: 0, translate: '0px -120%' }], 300);
+  }
 }

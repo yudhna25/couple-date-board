@@ -263,3 +263,78 @@
   border-color: var(--sun);
   box-shadow: var(--shadow-md);
 }
+
+/* Signature extras (acts.ts fxAct): pieces start hidden; WAAPI shows them for their moment. */
+.intro-backdrop {
+  inset: -8px; /* the Pixel screen shake moves the whole intro by one cell */
+}
+
+.intro-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--world-sign-radius);
+}
+
+.intro-fx-piece {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, translate, scale, opacity;
+}
+
+/* Anime: speed lines converging on the slammed board. */
+.intro-fx[data-fx='speed'] .intro-fx-piece {
+  inset: -45%;
+  background: repeating-conic-gradient(from 3deg, color-mix(in srgb, var(--ink) 60%, transparent) 0deg 1.6deg, transparent 1.6deg 9deg);
+  mask-image: radial-gradient(closest-side, transparent 58%, black 72%, transparent 100%);
+}
+
+/* Anime toss: short impact lines bursting around the board. */
+.intro-fx[data-fx='impact'] .intro-fx-piece {
+  inset: -30%;
+  background: repeating-conic-gradient(from 0deg, var(--hot) 0deg 2.4deg, transparent 2.4deg 15deg);
+  mask-image: radial-gradient(closest-side, transparent 66%, black 74%, black 86%, transparent 94%);
+}
+
+/* Cyberpunk: three bands of the board torn sideways, with signal fringes. */
+.intro-fx[data-fx='slices'] .intro-fx-piece {
+  left: 0;
+  right: 0;
+  height: 33.4%;
+  background-color: var(--sun);
+  box-shadow: -3px 0 0 var(--water), 3px 0 0 var(--hot);
+}
+
+.intro-fx[data-fx='slices'] .intro-fx-piece:nth-child(2) {
+  top: 33.3%;
+}
+
+.intro-fx[data-fx='slices'] .intro-fx-piece:nth-child(3) {
+  top: 66.6%;
+}
+
+/* Cyberpunk toss: a band of light running up the board. */
+.intro-fx[data-fx='pulse'] {
+  overflow: hidden;
+}
+
+.intro-fx[data-fx='pulse'] .intro-fx-piece {
+  left: 0;
+  right: 0;
+  top: 30%;
+  height: 40%;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--water) 55%, transparent), transparent);
+}
+
+/* Pixel: a puff of square dust under each landing hop. */
+.intro-dust {
+  left: 50%;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--border);
+  box-shadow: -24px -4px 0 var(--border), -16px -12px 0 var(--ink), 18px -6px 0 var(--border), 28px -14px 0 var(--ink), 8px -22px 0 var(--border), -6px -30px 0 var(--ink);
+  z-index: -1;
+}
