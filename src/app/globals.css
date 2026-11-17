@@ -109,8 +109,6 @@ body {
   font-family: var(--font-sans);
   min-height: 100vh;
   overflow-x: hidden;
-  /* clip, not hidden: hidden makes body a scroll container that never scrolls, so sticky never sticks. */
-  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
