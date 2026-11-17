@@ -134,3 +134,20 @@ it('uses Dela Gothic One and Yomogi with Japanese SFX subsets', async () => {
   }
   for (const ch of 'チラッ…ん？ドキッ♡見た？きゅんいま！') expect(MANGA_SFX_GLYPHS, ch).toContain(ch);
 });
+
+it('draws all icons as hand-inked strokes', async () => {
+  const { ICON_NAMES } = await import('@/worlds/ui');
+  const { renderToStaticMarkup: html } = await import('react-dom/server');
+  for (const name of ICON_NAMES) {
+    const icon = WORLD_UI.anime.icons?.[name]?.();
+    expect(icon, name).toBeDefined();
+    expect(Number(icon?.props.strokeWidth), name).toBeGreaterThanOrEqual(2.5);
+    const ds = [...html(icon!).matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+    // Count curve segments, including implicit repeats after one command letter.
+    const curves = (d: string) => [...d.matchAll(/([cqsCQS])([^a-zA-Z]*)/g)]
+      .reduce((n, [, cmd, args]) => n + Math.floor((args.match(/-?\d*\.?\d+/g) ?? []).length / (/[cC]/.test(cmd) ? 6 : 4)), 0);
+    // Pen strokes only: no ruled segments anywhere, and the icon does curve.
+    for (const d of ds) expect(d, `${name} uses a ruled line`).not.toMatch(/[lLhHvV]/);
+    expect(ds.reduce((n, d) => n + curves(d), 0), `${name} has hand-drawn curves`).toBeGreaterThanOrEqual(2);
+  }
+});
