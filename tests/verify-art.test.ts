@@ -34,3 +34,20 @@ describe('checkArt', () => {
     expect((await checkArt(wide)).ok).toBe(false);
   });
 });
+
+describe('fitArt', () => {
+  it('trims empty transparent space and re-pads to a square with an even margin', async () => {
+    const { fitArt } = await import('../scripts/verify-art.mjs');
+    const f = join(dir, 'tiny.png');
+    await canvas(600, 600).composite([{ input: await dot(100), left: 250, top: 400 }]).png().toFile(f);
+    const out = join(dir, 'fit.png');
+    await fitArt(f, out, 640, 0.04);
+    const r = await checkArt(out);
+    expect(r).toMatchObject({ ok: true, width: 640, height: 640 });
+    const { data, info } = await sharp(out).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let top = info.height, bottom = 0;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) if (data[(y * info.width + x) * 4 + 3] > 40) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+    expect(bottom - top + 1).toBeGreaterThan(640 * 0.88); // the drawing now fills the frame
+    expect(top).toBeGreaterThanOrEqual(Math.floor(640 * 0.04) - 1);
+  });
+});
