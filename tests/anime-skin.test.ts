@@ -40,18 +40,46 @@ it('provides bold icons and a speech bubble frame', () => {
   expect(WORLD_UI.anime.frames?.['sheet-head']).toBeDefined();
 });
 
-it('covers component groups with ink panels while preserving field states', () => {
-  expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|border-image|data:image|border-color\s*:/i);
-  for (const selector of ['.tactile-btn', '.chip', '.tool-btn', 'input', 'select', 'textarea', '.tactile-card', '.sign', '.mini-sign', '.sheet-modal', '.notification-sheet', '.sheet-close', '.tabbar-track', '.tabbar-pill', '.tabbar-btn', '.notification-toast', '.undo-bar', '.st', '.st-node', '.event-card', '.book', '.book-left-base', '.leaf-face', '.pin-gate', '.pin-input', '.notification-bell', '.partner-switch', '.partner-chip']) expect(css, selector).toContain(selector);
+const SURFACES = ['.tactile-btn', '.chip', '.tool-btn', 'input', 'select', 'textarea', '.tactile-card', '.sign', '.mini-sign', '.sheet-modal', '.notification-sheet', '.sheet-close', '.tabbar-track', '.tabbar-pill', '.tabbar-btn', '.notification-toast', '.undo-bar', '.st', '.st-node', '.event-card', '.book', '.book-left-base', '.leaf-face', '.pin-gate', '.pin-input', '.notification-bell', '.partner-switch', '.partner-chip', '.app-header'];
+const rules = () => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+
+it('frames every component group in hand-drawn ink while preserving field states', () => {
+  expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|data:image|border-color\s*:/i);
+  const borderImages = [...css.matchAll(/border-image:\s*([^;]+);/g)].map((m) => m[1]);
+  expect(borderImages.length).toBeGreaterThan(5);
+  for (const value of borderImages) expect(value).toMatch(/^url\('\/worlds\/anime\/ink\/(card|button|field|bubble|tab)\.svg'\)/);
+  for (const selector of SURFACES) {
+    const inked = rules().some(({ sel, body }) => sel.split(',').some((one) => one.includes(selector)) && /border-image:|var\(--tone-|--ink-frame/.test(body));
+    expect(inked, selector).toBe(true);
+  }
   for (const field of ["input:not([type='radio']):not([type='checkbox']):not([type='file'])", 'select', 'textarea']) {
     for (const state of [':focus-visible', "[aria-invalid='true']"]) expect(css).toContain(`:root[data-art-style='anime'] ${field}${state}`);
   }
   expect(css).toMatch(/:focus-visible\s*\{[^}]*box-shadow:[^}]*var\(--focus/s);
   expect(css).toMatch(/\[aria-invalid='true'\]\s*\{[^}]*box-shadow:[^}]*var\(--danger/s);
-  expect(css).toContain('clip-path: polygon(');
-  expect(css).toContain('.tactile-card::after');
+  for (const tone of ['--tone-light', '--tone-mid', '--tone-dark']) expect(css).toMatch(new RegExp(`${tone}:\\s*radial-gradient`));
+  for (const { sel, body } of rules()) if (/filter:\s*url\(/.test(body)) expect(sel).toContain('.sign');
   expect(animeWorld.tokens?.['--world-border-width']).toBe('3px');
   expect(animeWorld.tokens?.['--motion-ease-pop']).toBe('cubic-bezier(.7,0,.2,1)');
+});
+
+it('keeps live and primary visible without relying on the accent', () => {
+  expect(css).toMatch(/\.st\.now\s*\{[^}]*box-shadow:[^}]*var\(--ink\)/);
+  expect(css).toMatch(/\.tactile-btn\.hot\s*\{[^}]*box-shadow:[^}]*var\(--ink\)/);
+});
+
+it('scopes every rule to the anime world', () => {
+  for (const { sel } of rules()) {
+    if (/^(from|to|\d+%)$/.test(sel)) continue; // keyframe steps
+    for (const one of sel.split(',')) expect(one.trim(), one).toMatch(/^:root\[data-art-style='anime'\]/);
+  }
+});
+
+it('uses paper, ink and one wine-red accent', () => {
+  expect(animeWorld.colors['--bg']).toBe('#F5F1E8');
+  expect(animeWorld.colors['--card']).toBe('#FFFCF5');
+  expect(animeWorld.colors['--ink']).toBe('#1E1A1C');
+  expect(animeWorld.colors['--hot']).toBe('#A63748');
 });
 
 it('limits screentone to decor and runs the press burst only with motion enabled', () => {
@@ -75,16 +103,14 @@ it('preserves positioning of shared buttons and cards and anchors the create bur
   expect(css).toMatch(/\.tactile-btn:active:not\(:disabled\)::after/);
 });
 
-it('keeps the ink shadow outside the clipped card in all focus states', () => {
+it('draws the card surface and its screentone shadow on separate layers', () => {
   const card = css.match(/\.tactile-card\s*\{([^}]*)\}/)?.[1] ?? '';
   expect(card).not.toMatch(/clip-path:|filter:/);
   expect(card).toMatch(/box-shadow:\s*none/);
-  expect(css).not.toMatch(/\.tactile-card:focus-within\s*\{[^}]*clip-path/);
   const shadow = css.match(/\.tactile-card::before\s*\{([^}]*)\}/)?.[1] ?? '';
-  expect(shadow).toContain('background: var(--border)');
-  expect(shadow).toContain('transform: translate(3px, 3px)');
-  expect(css).toMatch(/\.tactile-card::after\s*\{[^}]*background-image:/);
-  expect(css).toMatch(/\.tactile-card::after\s*\{[^}]*position:\s*absolute[^}]*clip-path:\s*polygon/);
+  expect(shadow).toContain('background: var(--tone-mid)');
+  expect(shadow).toMatch(/transform: translate\(4px, 4px\)/);
+  expect(css).toMatch(/\.tactile-card::after\s*\{[^}]*border-image: url\('\/worlds\/anime\/ink\/card\.svg'\)/);
 });
 
 it('reserves a separate strip for the sheet speech bubble', () => {

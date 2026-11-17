@@ -9,9 +9,9 @@ export const animeWorld: WorldPack = {
   ...{ id: 'anime', label: 'Anime / Manga', description: 'Minthư × Jue, giấy ngà và nét mực manga.', paletteLabel: 'Mực & đỏ rượu', fontPair: 'editorial' },
   fonts: { display: 'Dela Gothic One', body: 'Yomogi' },
   colors: {
-    '--bg': '#F5F1E8', '--card': '#FFFCF5', '--ink': '#262226', '--muted': '#6F5C62',
+    '--bg': '#F5F1E8', '--card': '#FFFCF5', '--ink': '#1E1A1C', '--muted': '#54474C',
     '--sun': '#E7D8C8', '--hot': '#A63748', '--violet': '#764352', '--earth': '#6C5860',
-    '--water': '#655963', '--border': '#5C4A4F', '--danger': '#B22D3D', '--danger-ink': '#A22D3B',
+    '--water': '#655963', '--border': '#1E1A1C', '--danger': '#B22D3D', '--danger-ink': '#A22D3B',
   },
   tokens: { ...panelRadii, '--world-corner': 'cut', '--world-press-offset': '2px', '--world-press-shadow': '3px 3px 0 var(--border)', '--shadow-sm': '2px 2px 0 var(--border)', '--shadow-md': '3px 3px 0 var(--border)', '--shadow-lg': '4px 4px 0 var(--border)', '--motion-ease': 'cubic-bezier(.16,1,.3,1)', '--motion-ease-pop': 'cubic-bezier(.7,0,.2,1)', '--motion-dur-fast': '90ms', '--motion-dur-base': '160ms', '--motion-dur-slow': '320ms', '--motion-steps': '0', '--motion-curve-1': 'var(--motion-ease-pop)', '--motion-curve-2': 'var(--motion-ease)', '--motion-curve-3': 'var(--motion-ease)', '--motion-curve-4': 'var(--motion-ease-pop)', '--motion-curve-5': 'var(--motion-ease)', '--motion-curve-6': 'var(--motion-ease)', '--motion-curve-7': 'var(--motion-ease)', '--motion-curve-8': 'var(--motion-ease-pop)', '--motion-curve-9': 'var(--motion-ease-pop)', '--motion-curve-10': 'var(--motion-ease)', '--motion-curve-11': 'var(--motion-ease-pop)', '--world-pattern': 'radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 0.65px, transparent 1px)',
     '--world-pattern-size': '5px 5px', '--world-card-radius': '2px',
