@@ -17,5 +17,6 @@ export const lollipopWorld: WorldPack = {
     '--world-pattern-size': '24px 24px', '--world-card-radius': '32px', '--world-sign-radius': '40px',
     '--world-border-width': '1.5px', '--world-display-tracking': '0.01em' , '--font-display': "var(--ff-baloo), 'Baloo 2', 'Nunito', sans-serif", '--font-sans': "'Nunito', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif" },
   mascots: 'pack',
+  mascotVersion: 2,
   mascotSize: 512,
 };

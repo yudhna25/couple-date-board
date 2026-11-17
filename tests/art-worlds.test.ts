@@ -119,7 +119,7 @@ describe('world art consumers', () => {
   it('resolves an explicit preview without changing the original Illustration default', () => {
     const preview = renderToStaticMarkup(React.createElement(CoupleArt, { art: 'love', artStyle: 'anime' }));
     const original = renderToStaticMarkup(React.createElement(CoupleArt, { art: 'love' }));
-    expect(preview).toContain('src="/chars/worlds/anime/love.webp"');
+    expect(preview).toContain('src="/chars/worlds/anime/love.webp?v=2"');
     expect(original).toContain('src="/chars/love.webp"');
   });
 
@@ -148,7 +148,10 @@ describe('manifest boundaries', () => {
   it.each(ART_STYLES.filter((style) => style !== 'illustration'))('maps every %s scene and portrait to its exact local contract', (style) => {
     for (const key of keys) {
       const asset = resolveArtAsset(style, key);
-      expect(asset.src).toBe(`/chars/worlds/${style}/${key}.webp`);
+      // A redrawn world appends ?v=<mascotVersion> so week-long caches fetch the new art.
+      const [path, query] = asset.src.split('?');
+      expect(path).toBe(`/chars/worlds/${style}/${key}.webp`);
+      if (query !== undefined) expect(query).toMatch(/^v=\d+$/);
       expect(asset.w).toBeGreaterThan(0);
       expect(asset.h).toBeGreaterThan(0);
     }

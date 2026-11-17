@@ -18,5 +18,6 @@ export const cyberpunkWorld: WorldPack = {
     '--world-button-radius': '0', '--world-border-width': '1px', '--world-display-tracking': '0.06em',
     '--world-display-transform': 'uppercase' , '--font-display': "var(--ff-tektur), 'Tektur', sans-serif", '--font-sans': "var(--ff-chakra), 'Chakra Petch', -apple-system, sans-serif" },
   mascots: 'pack',
+  mascotVersion: 2,
   mascotSize: 512,
 };

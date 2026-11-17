@@ -55,9 +55,10 @@ export const ART_STYLES: readonly ArtStyle[] = WORLD_PACKS.map((pack) => pack.id
 function defineWorld(pack: (typeof WORLD_PACKS)[number]): ArtWorld {
   const art = pack.mascots === 'illustration' ? ILLUSTRATION_ART : Object.fromEntries(
     (Object.keys(ILLUSTRATION_ART) as ArtKey[]).map((key) => [key, {
-      src: `/chars/worlds/${pack.id}/${key}.webp`, w: pack.mascotSize ?? 512, h: pack.mascotSize ?? 512,
+      src: `/chars/worlds/${pack.id}/${key}.webp${pack.mascotVersion ? `?v=${pack.mascotVersion}` : ''}`, w: pack.mascotSize ?? 512, h: pack.mascotSize ?? 512,
       alt: `${pack.id === 'anime'
-        ? ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Nagumo và Osaragi').replace(/Cặp đôi/g, 'Nagumo và Osaragi').replace(/Cô gái|cô gái/g, 'Osaragi').replace(/Chàng trai|chàng trai/g, 'Nagumo')
+        // The Anime mascots are drawn as the couple themselves.
+        ? ILLUSTRATION_ART[key].alt.replace(/Cặp đôi/g, 'Minthư và Jue').replace(/Cô gái|cô gái/g, 'Minthư').replace(/Chàng trai|chàng trai/g, 'Jue')
         : ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Cặp đôi')} · ${pack.label}`,
     }]),
   ) as Record<ArtKey, ArtAsset>;

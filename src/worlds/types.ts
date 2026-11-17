@@ -52,6 +52,8 @@ export interface WorldPack {
   tokens?: Partial<Record<WorldTokenKey, string>>;
   mascots: 'illustration' | 'pack';
   mascotSize?: number;
+  /** Bump when a world's mascot files are redrawn: art is cached for a week under the same URL. */
+  mascotVersion?: number;
   /** Offers the device-local "readable body" switch in the Theme tab. */
   readableToggle?: boolean;
 }

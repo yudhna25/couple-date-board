@@ -25,7 +25,7 @@ it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s uses fonts with Vietnamese
   expect(VI_FONTS.has(w.fonts.body)).toBe(true);
 });
 it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s has all 12 mascots on disk', (_id, w) => {
-  for (const key of Object.keys(ILLUSTRATION_ART)) expect(existsSync(join('public', resolveArtAsset(w.id, key as ArtKey).src))).toBe(true);
+  for (const key of Object.keys(ILLUSTRATION_ART)) expect(existsSync(join('public', resolveArtAsset(w.id, key as ArtKey).src.split('?')[0]))).toBe(true);
 });
 it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s body text passes AA on bg and card', (_id, w) => {
   const v = resolveThemeVariables({ ...legacyTheme, artStyle: w.id });
@@ -45,7 +45,7 @@ it('rejects unregistered styles on write and resolves them to Illustration on re
 });
 
 it('preserves the original mascot names in generated alt text', () => {
-  expect(resolveArtAsset('anime', 'hug').alt).toBe('Nagumo và Osaragi ôm nhau bay lơ lửng · Anime / Manga');
+  expect(resolveArtAsset('anime', 'hug').alt).toBe('Minthư và Jue ôm nhau bay lơ lửng · Anime / Manga');
   expect(resolveArtAsset('pixel', 'hug').alt).toBe('Cặp đôi ôm nhau bay lơ lửng · Pixel');
 });
 

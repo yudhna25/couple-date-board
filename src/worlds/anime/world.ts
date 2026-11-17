@@ -19,4 +19,5 @@ export const animeWorld: WorldPack = {
     '--world-sign-radius': '2px', '--world-border-width': '3px', '--world-display-tracking': '0' , '--font-display': "var(--ff-dela), 'Manga SFX', 'Dela Gothic One', sans-serif", '--font-sans': "var(--ff-yomogi), 'Manga Hand JP', 'Yomogi', sans-serif" },
   mascots: 'pack',
   mascotSize: 640,
+  mascotVersion: 2,
 };

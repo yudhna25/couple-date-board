@@ -1,161 +1,149 @@
 {
   "style": "anime",
-  "source": "Individually reviewed images; see docs/art/mascot-corrections-2026-11-09.md",
+  "source": "Codex gpt-6.1-sol from approved sketch v4 (new sulk); brief docs/superpowers/art/manga-mascots-brief.md; checked by scripts/verify-art.mjs",
   "assets": [
     {
       "art": "greet",
-      "source": "exec-3e6d4408-cdfb-47dc-bd7d-a64aae503bca.png",
       "width": 640,
       "height": 640,
-      "bytes": 78912,
+      "bytes": 80322,
       "bounds": {
-        "left": 133,
-        "top": 48,
-        "right": 505,
-        "bottom": 591
-      }
-    },
-    {
-      "art": "love",
-      "source": "exec-d3c556b6-dc4a-469b-9100-75a37e2a9d8c.png",
-      "width": 640,
-      "height": 640,
-      "bytes": 64708,
-      "bounds": {
-        "left": 152,
-        "top": 48,
-        "right": 486,
-        "bottom": 591
-      }
-    },
-    {
-      "art": "shy",
-      "source": "exec-98109eb3-66e3-40db-b68e-89eec186b99f.png",
-      "width": 640,
-      "height": 640,
-      "bytes": 81070,
-      "bounds": {
-        "left": 103,
-        "top": 48,
-        "right": 535,
-        "bottom": 591
-      }
-    },
-    {
-      "art": "sulk",
-      "source": "exec-2a5e80ba-461d-422e-84f8-af5e7165b170.png",
-      "width": 640,
-      "height": 640,
-      "bytes": 82430,
-      "bounds": {
-        "left": 120,
-        "top": 48,
-        "right": 519,
-        "bottom": 591
+        "left": 144,
+        "top": 26,
+        "right": 495,
+        "bottom": 614
       }
     },
     {
       "art": "hug",
-      "source": "exec-5b727cb2-caab-4e6d-b587-ac0945d41c37.png",
       "width": 640,
       "height": 640,
-      "bytes": 57108,
+      "bytes": 118488,
       "bounds": {
-        "left": 163,
-        "top": 48,
-        "right": 475,
-        "bottom": 590
+        "left": 26,
+        "top": 26,
+        "right": 613,
+        "bottom": 606
+      }
+    },
+    {
+      "art": "love",
+      "width": 640,
+      "height": 640,
+      "bytes": 122112,
+      "bounds": {
+        "left": 27,
+        "top": 35,
+        "right": 608,
+        "bottom": 594
+      }
+    },
+    {
+      "art": "shy",
+      "width": 640,
+      "height": 640,
+      "bytes": 130500,
+      "bounds": {
+        "left": 26,
+        "top": 40,
+        "right": 614,
+        "bottom": 587
+      }
+    },
+    {
+      "art": "sulk",
+      "width": 640,
+      "height": 640,
+      "bytes": 125466,
+      "bounds": {
+        "left": 26,
+        "top": 42,
+        "right": 614,
+        "bottom": 593
       }
     },
     {
       "art": "selfie",
-      "source": "exec-4cceda26-1f8f-45e3-8544-13ea34b316dc.png",
       "width": 640,
       "height": 640,
-      "bytes": 66530,
+      "bytes": 120942,
       "bounds": {
-        "left": 143,
-        "top": 48,
-        "right": 495,
-        "bottom": 591
+        "left": 28,
+        "top": 43,
+        "right": 612,
+        "bottom": 592
       }
     },
     {
       "art": "cheers",
-      "source": "exec-3e31ff4a-a851-44aa-b243-f46c49b4a676.png",
       "width": 640,
       "height": 640,
-      "bytes": 78230,
+      "bytes": 118080,
       "bounds": {
-        "left": 118,
-        "top": 48,
-        "right": 521,
-        "bottom": 591
+        "left": 30,
+        "top": 51,
+        "right": 611,
+        "bottom": 583
       }
     },
     {
       "art": "adventure",
-      "source": "exec-df1ba755-90d4-4752-a1fb-4d1cb4183696.png",
       "width": 640,
       "height": 640,
-      "bytes": 106098,
+      "bytes": 108180,
       "bounds": {
-        "left": 59,
-        "top": 48,
-        "right": 579,
-        "bottom": 591
-      }
-    },
-    {
-      "art": "boy",
-      "source": "exec-10706a75-975e-45ba-a29a-0059df8dfc67.png",
-      "width": 640,
-      "height": 640,
-      "bytes": 42096,
-      "bounds": {
-        "left": 196,
-        "top": 48,
-        "right": 443,
-        "bottom": 591
+        "left": 50,
+        "top": 28,
+        "right": 587,
+        "bottom": 614
       }
     },
     {
       "art": "girl",
-      "source": "exec-7e6fcdc0-12eb-4e48-8d89-230077ede4ad.png",
       "width": 640,
       "height": 640,
-      "bytes": 51046,
+      "bytes": 55220,
       "bounds": {
-        "left": 183,
-        "top": 48,
-        "right": 456,
-        "bottom": 591
+        "left": 197,
+        "top": 26,
+        "right": 443,
+        "bottom": 614
       }
     },
     {
-      "art": "boyFace",
-      "source": "exec-8f9c3f3a-e468-49c2-8019-414e6b87ba59.png",
+      "art": "boy",
       "width": 640,
       "height": 640,
-      "bytes": 71100,
+      "bytes": 36874,
       "bounds": {
-        "left": 48,
-        "top": 63,
-        "right": 591,
-        "bottom": 576
+        "left": 219,
+        "top": 26,
+        "right": 420,
+        "bottom": 614
       }
     },
     {
       "art": "girlFace",
-      "source": "exec-b0c7b8ac-3d4a-4ebc-a012-b7bc2e75d876.png",
       "width": 640,
       "height": 640,
-      "bytes": 93666,
+      "bytes": 141502,
       "bounds": {
-        "left": 91,
-        "top": 48,
-        "right": 547,
-        "bottom": 591
+        "left": 53,
+        "top": 26,
+        "right": 586,
+        "bottom": 605
+      }
+    },
+    {
+      "art": "boyFace",
+      "width": 640,
+      "height": 640,
+      "bytes": 99150,
+      "bounds": {
+        "left": 51,
+        "top": 26,
+        "right": 592,
+        "bottom": 607
       }
     }
   ]

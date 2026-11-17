@@ -21,3 +21,33 @@ describe('world mascot art', () => {
     }
   }
 });
+
+describe('anime mascots: Minthư & Jue in manga ink', () => {
+  const KEYS = ['greet', 'hug', 'love', 'shy', 'sulk', 'selfie', 'cheers', 'adventure', 'girl', 'boy', 'girlFace', 'boyFace'];
+  for (const key of KEYS) {
+    it(`${key} is 640², transparent, and clear of all four edges`, async () => {
+      const { checkArt } = await import('../scripts/verify-art.mjs');
+      const r = await checkArt(`public/chars/worlds/anime/${key}.webp`);
+      expect(r, key).toMatchObject({ ok: true, width: 640, height: 640 });
+    });
+  }
+
+  it('is described as Minthư and Jue, never the licensed characters', async () => {
+    const { resolveArtAsset } = await import('@/worlds/art-worlds');
+    for (const key of KEYS) {
+      const alt = resolveArtAsset('anime', key as never).alt;
+      expect(alt, key).not.toMatch(/Nagumo|Osaragi/);
+    }
+    expect(resolveArtAsset('anime', 'hug').alt).toContain('Minthư và Jue');
+  });
+});
+
+describe('mascot cache-busting', () => {
+  it('versions the URLs of worlds whose art was redrawn, so week-long caches pick up the new art', async () => {
+    const { resolveArtAsset } = await import('@/worlds/art-worlds');
+    expect(resolveArtAsset('anime', 'hug').src).toBe('/chars/worlds/anime/hug.webp?v=2');
+    expect(resolveArtAsset('lollipop', 'girl').src).toBe('/chars/worlds/lollipop/girl.webp?v=2');
+    expect(resolveArtAsset('cyberpunk', 'boy').src).toBe('/chars/worlds/cyberpunk/boy.webp?v=2');
+    expect(resolveArtAsset('pixel', 'girl').src).toBe('/chars/worlds/pixel/girl.webp');
+  });
+});
