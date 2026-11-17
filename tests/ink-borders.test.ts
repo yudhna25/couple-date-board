@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-// @ts-expect-error untyped build script
 import { inkFrame, INK_FRAMES } from '../scripts/ink-borders.mjs';
 
 const base = { w: 96, h: 96, slice: 14, seed: 7, wobble: 1.6, weight: 2.6 };

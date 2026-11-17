@@ -5,6 +5,7 @@ const panelRadii = Object.fromEntries(ARTWORLD_TOKEN_KEYS.filter((key) => key.in
 export const animeWorld: WorldPack = {
   silk: { kind: 'toon', base: '--hot', edge: '--ink', sheen: 0, steps: 2 },
   intro: { board: 'slam', enter: 'dash', toss: 'impact', run: 'sprint', particle: 'petal', overshoot: 0.02, squash: 0.06, steps: 0 },
+  introScript: 'manga',
   introFit: { girl: { scale: 0.98, dx: 10, dy: 0 }, boy: { scale: 1.02, dx: -10, dy: 0 } },
   ...{ id: 'anime', label: 'Anime / Manga', description: 'Minthư × Jue, giấy ngà và nét mực manga.', paletteLabel: 'Mực & đỏ rượu', fontPair: 'editorial' },
   fonts: { display: 'Dela Gothic One', body: 'Yomogi' },

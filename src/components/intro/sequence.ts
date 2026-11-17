@@ -17,9 +17,17 @@ export function pullSeconds(desktop: boolean): 1.6 | 1.0 {
   return desktop ? 1.6 : 1.0;
 }
 
-export function introDuration(opts: { desktop: boolean; ribbon: boolean }): number {
+export type IntroScript = 'manga';
+
+/** Beat start times for a world's intro script; the manga panels take until 4.2 s before the board flies. */
+export function introBeats(script?: IntroScript): { land: number; ribbon: number } & Partial<Record<IntroBeat, number>> {
+  return script === 'manga' ? { land: 4.2, ribbon: 5.9 } : INTRO_BEATS;
+}
+
+export function introDuration(opts: { desktop: boolean; ribbon: boolean; script?: IntroScript }): number {
+  const beats = introBeats(opts.script);
   const total = opts.ribbon
-    ? INTRO_BEATS.ribbon + pullSeconds(opts.desktop)
-    : INTRO_BEATS.land + flightSeconds(opts.desktop);
+    ? beats.ribbon + pullSeconds(opts.desktop)
+    : beats.land + flightSeconds(opts.desktop);
   return Math.round(total * 100) / 100;
 }

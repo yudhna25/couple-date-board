@@ -40,6 +40,8 @@ export interface WorldPack {
   silk: SilkMaterial;
   intro?: Partial<IntroSignature>;
   introFit?: IntroFit;
+  /** Opt into a world's own intro script instead of the shared acts. */
+  introScript?: 'manga';
   id: string;
   label: string;
   description: string;
