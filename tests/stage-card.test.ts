@@ -20,7 +20,9 @@ const html = () => renderToStaticMarkup(React.createElement(LiveTimeline, { date
 describe('StageCard extraction', () => {
   it('LiveTimeline renders each stage through StageCard with unchanged markup', async () => {
     if (!existsSync(FIXTURE)) writeFileSync(FIXTURE, html()); // captured once, before the extraction
-    expect(html()).toBe(readFileSync(FIXTURE, 'utf8'));
+    // The page-timeline panel wrapper and pose thumbnail sit around each card; the cards themselves stay byte-identical.
+    const cards = html().replace(/<div class="tl-panel" data-panel="(?:wide|narrow)">/g, '').replace(/<img[^>]*tl-pose[^>]*\/><\/div>/g, '');
+    expect(cards).toBe(readFileSync(FIXTURE, 'utf8'));
     const mod = await import('@/components/tab1-current/StageCard');
     expect(mod.StageCard).toBeTypeOf('function');
   });

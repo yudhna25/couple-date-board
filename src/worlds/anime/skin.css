@@ -158,3 +158,31 @@
   :root[data-art-style='anime'] .chip:active:not(:disabled),
   :root[data-art-style='anime'] .tool-btn:active:not(:disabled) { transform: none; }
 }
+
+/* Timeline A: the day as a manga page. Stages are panels in a two-column page, main and live span the row
+   (timelinePanels), gutters are paper, and the stage number / pin sit on the panel edge like a tag. */
+:root[data-art-style='anime'] .tl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding-left: 0; }
+:root[data-art-style='anime'] .tl::before { display: none; }
+:root[data-art-style='anime'] .tl-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; min-width: 0; }
+:root[data-art-style='anime'] .tl-panel[data-panel='wide'] { grid-column: 1 / -1; }
+:root[data-art-style='anime'] .st { min-width: 0; height: 100%; padding-top: 22px; overflow-wrap: anywhere; transform: none; }
+:root[data-art-style='anime'] .st-node { left: 10px; top: -12px; }
+:root[data-art-style='anime'] .pin { left: 10px; top: -16px; }
+:root[data-art-style='anime'] .st.now::after {
+  content: 'いま！' / '';
+  position: absolute;
+  top: -16px;
+  right: 12px;
+  padding: 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--hot);
+  background: var(--bg);
+  transform: rotate(-6deg);
+  pointer-events: none;
+}
+/* Narrow panels are half a phone wide: the stage title (inline 1.45rem) steps down so it wraps less. */
+:root[data-art-style='anime'] .tl-panel[data-panel='narrow'] .st .display-title { font-size: 1.12rem !important; line-height: 1.15; }
+@media (min-width: 600px) {
+  :root[data-art-style='anime'] .tl-pose { display: block; width: 72px; height: auto; margin-left: -22px; position: relative; z-index: 1; pointer-events: none; }
+}

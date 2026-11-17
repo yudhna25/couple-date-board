@@ -2,6 +2,7 @@
 
 import { CoupleArt } from '@/components/CoupleArt';
 import { StageCard } from './StageCard';
+import { poseForVibe, timelinePanels } from '@/lib/timeline-panels';
 
 import React, { useState } from 'react';
 import {
@@ -52,21 +53,25 @@ export function LiveTimeline({
   }
 
   const stages = getSortedStages(date.stages || []);
+  // Panel sizes only show in worlds that lay the day out as a page (Anime); elsewhere it stays a list.
+  const panels = timelinePanels(stages, state.activeStage?.id ?? null);
 
   return (
     <div className="tl" aria-label="Timeline hành trình buổi hẹn">
       {stages.map((st, idx) => (
-        <StageCard
-          key={st.id}
-          stage={st}
-          index={idx}
-          nowMs={nowMs}
-          viewerId={viewerId}
-          dateId={date.id}
-          expanded={Boolean(expandedStageIds[st.id])}
-          onToggleExpand={toggleExpand}
-          onToggleTodo={onToggleTodo}
-        />
+        <div key={st.id} className="tl-panel" data-panel={panels[idx]}>
+          <StageCard
+            stage={st}
+            index={idx}
+            nowMs={nowMs}
+            viewerId={viewerId}
+            dateId={date.id}
+            expanded={Boolean(expandedStageIds[st.id])}
+            onToggleExpand={toggleExpand}
+            onToggleTodo={onToggleTodo}
+          />
+          <CoupleArt art={poseForVibe(st.vibe)} decorative loading="lazy" className="tl-pose" />
+        </div>
       ))}
     </div>
   );
