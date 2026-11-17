@@ -213,7 +213,7 @@ describe('Studio drafts', () => {
     }));
     expect(html.match(/name="art-world"/g)).toHaveLength(6);
     expect(html).toContain('Anime / Manga');
-    expect(html).toContain('Nagumo × Osaragi');
+    expect(html).toContain('Minthư × Jue');
     expect(html).toContain('Xem lại intro');
     expect(html).toContain('theme-live-preview');
   });
