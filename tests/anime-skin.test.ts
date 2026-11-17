@@ -91,3 +91,20 @@ it('reserves a separate strip for the sheet speech bubble', () => {
   expect(css).toMatch(/\.sheet-head\s*\{[^}]*padding-bottom:\s*16px/);
   expect(css).toMatch(/\.world-frame-sheet-head\s*\{[^}]*--sheet-frame-left:\s*0[^}]*--sheet-frame-right:\s*auto[^}]*--sheet-frame-bottom:\s*3px/);
 });
+
+it('uses Dela Gothic One and Yomogi with Japanese SFX subsets', async () => {
+  const { existsSync, statSync } = await import('node:fs');
+  const { MANGA_SFX_GLYPHS } = await import('@/components/intro/manga/glyphs');
+  expect(animeWorld.fonts).toEqual({ display: 'Dela Gothic One', body: 'Yomogi' });
+  expect(animeWorld.tokens?.['--font-sans']).toContain('--ff-yomogi');
+  expect(animeWorld.tokens?.['--font-sans']).toContain("'Manga Hand JP'");
+  expect(animeWorld.tokens?.['--font-display']).toContain("'Manga SFX'");
+  const fontsCss = readFileSync('src/styles/fonts.css', 'utf8');
+  expect(fontsCss).toMatch(/font-family: 'Manga SFX';[^}]*url\('\/fonts\/manga-sfx-dela\.woff2'\)/s);
+  expect(fontsCss).toMatch(/font-family: 'Manga Hand JP';[^}]*url\('\/fonts\/manga-sfx-yomogi\.woff2'\)/s);
+  for (const f of ['public/fonts/manga-sfx-dela.woff2', 'public/fonts/manga-sfx-yomogi.woff2']) {
+    expect(existsSync(f), f).toBe(true);
+    expect(statSync(f).size, f).toBeLessThan(40_000);
+  }
+  for (const ch of 'チラッ…ん？ドキッ♡見た？きゅんいま！') expect(MANGA_SFX_GLYPHS, ch).toContain(ch);
+});
