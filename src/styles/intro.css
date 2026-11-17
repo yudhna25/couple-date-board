@@ -365,6 +365,8 @@
 }
 
 .manga-panel-2 .manga-panel-art { object-position: 50% 20%; }
+/* Desktop crops panel 3 into a wide strip: keep the two heads (upper third of the art) in it. */
+.manga-panel-3 .manga-panel-art { object-position: 50% 18%; }
 .manga-panel-4 .manga-panel-art { object-position: 50% 100%; }
 
 .manga-panel-frame {
@@ -379,7 +381,6 @@
   fill: none;
   stroke: var(--ink);
   stroke-width: 3px;
-  vector-effect: non-scaling-stroke;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }

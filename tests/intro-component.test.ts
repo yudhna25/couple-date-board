@@ -666,6 +666,10 @@ describe('Intro component', () => {
       const border1 = getNode('manga-panel-border manga-panel-border-1');
       expect(border1.animations.some((a) => (a.keyframes[0] as any).strokeDashoffset === 1)).toBe(true);
       expect(getNode('manga-panel-art manga-panel-art-1').animations.length).toBeGreaterThan(0);
+      // The frame is drawn in real pixels (no viewBox stretch), so the stroke dash covers the whole edge.
+      const panel1 = getNode('manga-panel manga-panel-1');
+      expect(parseFloat(border1.getAttribute('width') ?? '0')).toBeCloseTo(parseFloat(panel1.style.width) - 3, 1);
+      expect(parseFloat(border1.getAttribute('height') ?? '0')).toBeCloseTo(parseFloat(panel1.style.height) - 3, 1);
       const flightsBefore = getNode('intro-board-x').animations.length;
       await vi.advanceTimersByTimeAsync(4200);
       expect(getNode('intro-board-x').animations.length).toBeGreaterThan(flightsBefore);

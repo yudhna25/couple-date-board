@@ -34,11 +34,13 @@ export function mangaPanels(refs: MangaPanelRefs): React.JSX.Element {
             draggable={false}
             decoding="async"
           />
-          <svg className="manga-panel-frame" viewBox="0 0 100 100" preserveAspectRatio="none">
+          {/* Real-pixel units (no viewBox stretch): the intro sizes the rect to its panel, so the
+              stroke dash spans the whole frame. */}
+          <svg className="manga-panel-frame">
             <rect
               ref={(el) => { refs.borders.current[i] = el; }}
               className={`manga-panel-border manga-panel-border-${entry.panel}`}
-              x="0.8" y="0.8" width="98.4" height="98.4" pathLength={1}
+              x="1.5" y="1.5" pathLength={1}
             />
           </svg>
           {entry.sfx.map((line, j) => (

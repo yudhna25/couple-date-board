@@ -420,6 +420,11 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         mangaPanelRefs.current.forEach((el, i) => {
           const p = page.panels[i];
           if (el && p) Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
+          const frame = mangaBorderRefs.current[i];
+          if (frame && p) {
+            frame.setAttribute('width', String(p.w - 3));
+            frame.setAttribute('height', String(p.h - 3));
+          }
         });
         const slot = page.boardSlot;
         if (mangaRootRef.current) mangaRootRef.current.style.transformOrigin = `${slot.x + slot.w / 2}px ${slot.y + slot.h / 2}px`;
