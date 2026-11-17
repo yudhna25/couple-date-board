@@ -14,7 +14,9 @@ import { resolveArtAsset } from '@/lib/art-worlds';
 import { getIntroSignature, getWorldPack } from '@/worlds';
 import { WORLD_UI } from '@/worlds/ui';
 import type { ArtStyle } from '@/types/domain';
-import { INTRO_BEATS, flightSeconds, introDuration, pullSeconds } from './sequence';
+import { INTRO_BEATS, flightSeconds, introBeats, introDuration, pullSeconds } from './sequence';
+import { MANGA_SCRIPT, mangaPage, panelActs } from './manga/script';
+import { mangaPanels } from './manga/MangaPanels';
 import {
   boardAct,
   enterAct,
@@ -129,6 +131,11 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const boardFxRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const tossFxRef = useRef<HTMLSpanElement | null>(null);
   const dustRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const mangaRootRef = useRef<HTMLDivElement | null>(null);
+  const mangaPanelRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mangaArtRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const mangaBorderRefs = useRef<(SVGRectElement | null)[]>([]);
+  const mangaLineRefs = useRef<(HTMLSpanElement | null)[][]>([]);
 
   const revealCallbackRef = useRef(onReveal);
   const completeCallbackRef = useRef(onComplete);
@@ -155,6 +162,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const pack = getWorldPack(world);
   const sig = getIntroSignature(world);
   const fx = introFx(sig);
+  // A world may tell its own intro (Anime: manga panels); it keeps the shared flight, landing and ribbon.
+  const manga = pack.introScript === 'manga';
+  const beats = introBeats(pack.introScript);
   const SignFrame = WORLD_UI[world]?.frames?.sign;
   const pill = introPill(ribbonText);
 
@@ -249,13 +259,15 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     const computeStage = (signRect: Box | null): IntroStage => {
       const vw = window.innerWidth || root.clientWidth || 375;
       const vh = window.innerHeight || root.clientHeight || 812;
-      return introStage({
+      const s = introStage({
         vw,
         vh,
         signRect,
         girlAspect: girlAsset.w / girlAsset.h,
         boyAspect: boyAsset.w / boyAsset.h,
       });
+      // Manga: the board waits inside panel 4, so the flight starts from there instead of mid-screen.
+      return manga ? { ...s, centerOffset: mangaPage(s, vw).offset } : s;
     };
 
     const applyStageStyles = (stage: IntroStage) => {
@@ -400,6 +412,48 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       let stage = computeStage(toSignBox(lease?.signRect));
       applyStageStyles(stage);
 
+      // Manga (Anime): four panels ink in one by one; the board shows up inside panel 4 with its words
+      // already set, then the page zooms toward it and fades as the shared flight takes over at beats.land.
+      const runManga = () => {
+        const vw = window.innerWidth || root.clientWidth || 375;
+        const page = mangaPage(stage, vw);
+        mangaPanelRefs.current.forEach((el, i) => {
+          const p = page.panels[i];
+          if (el && p) Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
+        });
+        const slot = page.boardSlot;
+        if (mangaRootRef.current) mangaRootRef.current.style.transformOrigin = `${slot.x + slot.w / 2}px ${slot.y + slot.h / 2}px`;
+        MANGA_SCRIPT.forEach((entry, i) => {
+          const acts = panelActs(entry, sig);
+          runAct(mangaBorderRefs.current[i] as unknown as HTMLElement, acts.border);
+          runAct(mangaArtRefs.current[i], acts.art);
+          acts.sfx.forEach((act, j) => runAct(mangaLineRefs.current[i]?.[j], act));
+        });
+        const panel4Ms = Math.round(MANGA_SCRIPT[3].at * 1000);
+        [headRef.current, titleRef.current, lineRef.current, ...wordRefs.current].forEach((el) => {
+          if (el) el.style.opacity = '1';
+        });
+        runAct(boardInnerRef.current, {
+          keyframes: [{ opacity: 0 }, { opacity: 1 }],
+          options: { duration: 180, delay: panel4Ms + 180, easing: 'steps(2, end)', fill: 'both' },
+        });
+        scheduleTimer(() => {
+          tossStarted = true;
+          if (unsubHero) {
+            unsubHero();
+            unsubHero = null;
+          }
+        }, panel4Ms);
+        scheduleTimer(() => {
+          runAct(mangaRootRef.current, {
+            keyframes: [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.12' }],
+            options: { duration: 400, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
+          });
+        }, Math.round(beats.land * 1000));
+      };
+
+      if (manga) runManga();
+      else {
       // Beat 1 (0 s): Board pops into the center + world accent (< 0.25 s)
       const [mainBoardAct, accentBoardAct] = boardAct(sig, stage);
       if (mainBoardAct) runAct(boardInnerRef.current, mainBoardAct);
@@ -489,6 +543,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         runAct(boardDipRef.current, toss.boardDip);
         if (fx.toss) runAct(tossFxRef.current, fxAct(fx.toss, sig, 0));
       }, Math.round(INTRO_BEATS.toss * 1000));
+      }
 
       // Beat 5 (3.3 s): Board flies to the real hero sign (or off-screen upward on guest path); backdrop fades over 0.56 s
       scheduleTimer(() => {
@@ -526,15 +581,15 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
             fill: 'forwards',
           },
         });
-      }, Math.round(INTRO_BEATS.land * 1000));
+      }, Math.round(beats.land * 1000));
 
       // Reveal (land + 0.17 s = 3.47 s): page plays its own entrance animations
       scheduleTimer(() => {
         fireReveal();
-      }, Math.round((INTRO_BEATS.land + 0.17) * 1000));
+      }, Math.round((beats.land + 0.17) * 1000));
 
       // Flight end: land on the hero sign if hasTarget, or finish if guest path
-      const flightEndMs = Math.round((INTRO_BEATS.land + flightSeconds(stage.desktop)) * 1000);
+      const flightEndMs = Math.round((beats.land + flightSeconds(stage.desktop)) * 1000);
       scheduleTimer(() => {
         if (!lease || !stage.hasTarget) {
           finish();
@@ -565,9 +620,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       }, flightEndMs);
 
       // Beat 6 (5.0 s): Ribbon pull behind the running pair (only when lease/target exists)
-      const ribbonStartMs = Math.round(INTRO_BEATS.ribbon * 1000);
+      const ribbonStartMs = Math.round(beats.ribbon * 1000);
       const pullMs = Math.round(pullSeconds(stage.desktop) * 1000);
-      const totalWithRibbonMs = Math.round(introDuration({ desktop: stage.desktop, ribbon: true }) * 1000);
+      const totalWithRibbonMs = Math.round(introDuration({ desktop: stage.desktop, ribbon: true, script: pack.introScript }) * 1000);
 
       scheduleTimer(() => {
         if (!lease || !stage.hasTarget) {
@@ -851,6 +906,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         </div>
       </div>
 
+      {manga ? mangaPanels({ root: mangaRootRef, panels: mangaPanelRefs, arts: mangaArtRefs, borders: mangaBorderRefs, lines: mangaLineRefs }) : null}
+
+      {!manga && (<>
       <div className="intro-particles" aria-hidden="true">
         {Array.from({ length: PARTICLE_COUNT }, (_, i) => (
           <span
@@ -896,6 +954,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
           />
         </div>
       </div>
+
+      </>)}
 
       <div ref={pairWrapRef} className="intro-pair" aria-hidden="true">
         <img

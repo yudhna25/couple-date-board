@@ -338,3 +338,85 @@
   box-shadow: -24px -4px 0 var(--border), -16px -12px 0 var(--ink), 18px -6px 0 var(--border), 28px -14px 0 var(--ink), 8px -22px 0 var(--border), -6px -30px 0 var(--ink);
   z-index: -1;
 }
+
+/* Anime manga page (manga/MangaPanels.tsx): panels are placed by mangaPage(); each frame draws itself
+   (stroke-dashoffset), its art inks in right to left (clip-path, stepped), and SFX pop on top. */
+.intro-manga {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.manga-panel {
+  position: absolute;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.manga-panel-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  clip-path: inset(0 0 0 100%);
+}
+
+.manga-panel-2 .manga-panel-art { object-position: 50% 20%; }
+.manga-panel-4 .manga-panel-art { object-position: 50% 100%; }
+
+.manga-panel-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.manga-panel-border {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.manga-sfx,
+.manga-line {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.manga-sfx {
+  font-family: var(--ff-dela), 'Manga SFX', 'Dela Gothic One', sans-serif;
+  font-size: clamp(30px, 9vw, 64px);
+  color: var(--ink);
+  -webkit-text-stroke: 1px var(--card);
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 var(--card), -2px -2px 0 var(--card);
+}
+
+.manga-sfx-1-0 { left: 8%; top: 8%; }
+.manga-sfx-3-0 { right: 6%; top: 10%; color: var(--hot); }
+.manga-sfx-4-0 { right: 5%; bottom: 8%; color: var(--hot); }
+
+.manga-line {
+  font-family: var(--ff-yomogi), 'Manga Hand JP', 'Yomogi', sans-serif;
+  font-size: clamp(16px, 4.4vw, 26px);
+  color: var(--ink);
+  writing-mode: vertical-rl;
+  padding: 12px 8px;
+  background: var(--card);
+  border: 3px solid transparent;
+  border-image: url('/worlds/anime/ink/bubble.svg') 16 / 16px / 0 round;
+  background-clip: padding-box;
+}
+
+.manga-line-2-0 { right: 8%; top: 10%; }
+.manga-line-3-1 { left: 6%; bottom: 10%; }

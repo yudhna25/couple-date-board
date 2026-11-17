@@ -634,4 +634,44 @@ describe('Intro component', () => {
       expect(onComplete).toHaveBeenCalledOnce();
     }
   });
+
+  describe('manga script (anime world)', () => {
+    const all = (tree: React.ReactNode): React.ReactElement<Record<string, any>>[] => {
+      const out: React.ReactElement<Record<string, any>>[] = [];
+      const v = (n: React.ReactNode) => {
+        if (!React.isValidElement(n)) { if (Array.isArray(n)) n.forEach(v); return; }
+        out.push(n as React.ReactElement<Record<string, any>>);
+        React.Children.forEach((n as React.ReactElement<Record<string, any>>).props.children, v);
+      };
+      v(tree);
+      return out;
+    };
+    const cls = (e: React.ReactElement<Record<string, any>>) => String(e.props.className ?? '');
+
+    it('draws four manga panels instead of the couple, with decorative SFX', () => {
+      doc.documentElement.setAttribute('data-art-style', 'anime');
+      const els = all(renderIntro());
+      expect(els.filter((e) => /(^| )manga-panel( |$)/.test(cls(e)))).toHaveLength(4);
+      expect(els.some((e) => cls(e).includes('intro-char'))).toBe(false);
+      const lines = els.filter((e) => /(^| )manga-(sfx|line)( |$)/.test(cls(e)));
+      expect(lines).toHaveLength(5);
+      for (const l of lines) expect(l.props['aria-hidden']).toBe('true');
+    });
+
+    it('inks panel 1 first, then flies the board off at 4.2 s even with no hero to land on', async () => {
+      doc.documentElement.setAttribute('data-art-style', 'anime');
+      renderIntro();
+      await prepIntro();
+      await vi.advanceTimersByTimeAsync(10);
+      const border1 = getNode('manga-panel-border manga-panel-border-1');
+      expect(border1.animations.some((a) => (a.keyframes[0] as any).strokeDashoffset === 1)).toBe(true);
+      expect(getNode('manga-panel-art manga-panel-art-1').animations.length).toBeGreaterThan(0);
+      const flightsBefore = getNode('intro-board-x').animations.length;
+      await vi.advanceTimersByTimeAsync(4200);
+      expect(getNode('intro-board-x').animations.length).toBeGreaterThan(flightsBefore);
+      const total = Math.round(introDuration({ desktop: false, ribbon: false, script: 'manga' }) * 1000);
+      await vi.advanceTimersByTimeAsync(total - 4210 + 50);
+      expect(onComplete).toHaveBeenCalledOnce();
+    });
+  });
 });

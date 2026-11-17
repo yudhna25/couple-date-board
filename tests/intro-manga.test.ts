@@ -50,3 +50,37 @@ describe('manga intro script', () => {
     }
   });
 });
+
+import { introStage } from '@/lib/intro-stage';
+import { mangaPage } from '@/components/intro/manga/script';
+
+describe('manga page layout', () => {
+  const sizes = [
+    [375, 812, { x: 24, y: 120, w: 327, h: 230 }],
+    [390, 844, { x: 24, y: 120, w: 342, h: 236 }],
+    [1440, 900, { x: 510, y: 84, w: 420, h: 240 }],
+    [1440, 900, null],
+  ] as const;
+  const inside = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+    a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+  const gap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+    Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
+
+  for (const [vw, vh, sign] of sizes) {
+    it(`${vw}×${vh}${sign ? '' : ' (no sign)'}: four panels on the page, the board sitting in panel 4`, () => {
+      const stage = introStage({ vw, vh, signRect: sign, girlAspect: 1, boyAspect: 1 });
+      const { panels, boardSlot, offset } = mangaPage(stage, vw);
+      expect(panels).toHaveLength(4);
+      for (const p of panels) expect(inside(p, { x: 8, y: 8, w: vw - 16, h: vh - 16 }), JSON.stringify(p)).toBe(true);
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) expect(gap(panels[i], panels[j]), `${i}-${j}`).toBeGreaterThanOrEqual(8);
+      expect(inside(boardSlot, panels[3])).toBe(true);
+      // The board's own transform puts it exactly on the slot (scale about its centre).
+      const b = stage.board;
+      expect(b.x + b.w / 2 + offset.dx).toBeCloseTo(boardSlot.x + boardSlot.w / 2, 3);
+      expect(b.y + b.h / 2 + offset.dy).toBeCloseTo(boardSlot.y + boardSlot.h / 2, 3);
+      expect(b.w * offset.scale).toBeCloseTo(boardSlot.w, 3);
+      // Room under the board for the couple in panel 4's art.
+      expect(panels[3].y + panels[3].h - (boardSlot.y + boardSlot.h)).toBeGreaterThanOrEqual(stage.desktop ? 160 : 140);
+    });
+  }
+});
