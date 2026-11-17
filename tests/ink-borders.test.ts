@@ -34,9 +34,8 @@ describe('ink frames', () => {
     const slices = { card: 14, button: 10, field: 8, bubble: 16, tab: 10 } as const;
     for (const [name, params] of Object.entries(INK_FRAMES) as [keyof typeof slices, typeof base][]) {
       expect(params.slice, name).toBe(slices[name]);
-      const file = readFileSync(`public/worlds/anime/ink/${name}.svg`, 'utf8').replace(/
-/g, '
-'); // Windows checkouts may use CRLF
+      // Windows checkouts may turn the files' LF into CRLF.
+      const file = readFileSync(`public/worlds/anime/ink/${name}.svg`, 'utf8').replace(/\r\n/g, '\n');
       expect(file, name).toBe(inkFrame(params));
       expect(file, name).toContain(`data-params='${JSON.stringify(params)}'`);
     }
