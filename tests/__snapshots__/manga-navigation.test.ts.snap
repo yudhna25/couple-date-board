@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`existing navigation chrome outside Anime > keeps cyberpunk header markup and styles byte for byte 1`] = `
+{
+  "css": "f4679fe0d1bf5a0a960bc59543567f08499ff13aec2f8c1c97d41250a6cb1ded",
+  "markup": "674d2f7185a7c3f4533ec07a145482e679293cce51ad85581ddd8586a1e74e84",
+}
+`;
+
+exports[`existing navigation chrome outside Anime > keeps illustration header markup and styles byte for byte 1`] = `
+{
+  "css": "e27f0c53619eac715d749ff339a0a7b8a8c71ebe2bc8ba9a5850b666938333df",
+  "markup": "73ae5f0e6c37a8ff7a2c2cbe739e0a82607975578b4d3976fb80f3167c529f9d",
+}
+`;
+
+exports[`existing navigation chrome outside Anime > keeps lollipop header markup and styles byte for byte 1`] = `
+{
+  "css": "355045c3ed7fcead7ff68ba16a17667f5b89b0023f2e35525d1c45dcc9af749e",
+  "markup": "55353b36a3e8000262af361deb86fcce1d6da0f39f29022b8996bd02eea5a0eb",
+}
+`;
+
+exports[`existing navigation chrome outside Anime > keeps pixel header markup and styles byte for byte 1`] = `
+{
+  "css": "496e7461d8930c33b04cf7dd067cfea1c5ec29e86f42406b194e24914b6ec9e6",
+  "markup": "85df9f61f4a51d0ffd06d7bc919c8ba2e8a2090b7de9f6eb79b2a968ad6d1201",
+}
+`;
+
+exports[`existing navigation chrome outside Anime > keeps retro header markup and styles byte for byte 1`] = `
+{
+  "css": "bf38cfbeacbc61e6f0cedaa6b3d6e4f7bba419875cb7f26f4a9d7618ebec05a5",
+  "markup": "270ea46d3c83cbd02b3658af226b6bda9d785a54a116fb767e1915ea26c6f4f0",
+}
+`;
+
+exports[`existing navigation chrome outside Anime > keeps the shared notification and world stylesheet loading unchanged 1`] = `"e42afdf5d1c179e26caf8c637bf10fee462c3799e3465470c9e2077504feb6a8"`;
+
+exports[`existing navigation chrome outside Anime > keeps the shared notification and world stylesheet loading unchanged 2`] = `"104268ed9cd5611d811c659935413fe9bf9991c63808d1456801b8551e31b534"`;

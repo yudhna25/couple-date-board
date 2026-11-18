@@ -24,7 +24,7 @@ export function MangaStageCard({
   return (
     <article className="manga-panel" data-panel={panel} data-spread-panel={spreadPanel} data-state={state}>
       <div className="manga-panel-paper" aria-hidden="true">
-        {past && <MangaInk className="manga-panel-tone" kind="tone" seed={index + 7} options={{ value: 0.46, gradient: 'left' }} />}
+        {past && <MangaInk className="manga-panel-tone" kind="tone" seed={index + 7} options={{ value: 0.42, gradient: 'seeded-edge' }} />}
         {live && <MangaInk className="manga-panel-focus" kind="focus" seed={index + 21}
           options={{ cx: 0.62, cy: 0.3, rx: 0.33, ry: 0.24, n: 250, wmin: 0.6, wmax: 3.6 }} />}
       </div>

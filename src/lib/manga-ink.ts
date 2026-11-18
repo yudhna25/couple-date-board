@@ -96,7 +96,7 @@ export function uniFlash(w: number, h: number, options: UniOptions = {}) {
 }
 
 export type ToneOptions = Seeded & {
-  pitch?: number; value?: number; gradient?: 'flat' | 'bottom' | 'left';
+  pitch?: number; value?: number; gradient?: 'flat' | 'bottom' | 'left' | 'seeded-edge';
   /** Starting fraction for a bottom gradient. */
   from?: number;
 };
@@ -117,13 +117,19 @@ export function dotTone(w: number, h: number, options: ToneOptions = {}): DotPat
   const maxRadius = pitch * 0.56;
   const radiusStep = Math.max(0.01, maxRadius / 192);
   const r = rng(options.seed), phaseX = r() * step * 2, phaseY = r() * step;
+  const edge = (options.seed ?? 0) & 3; // Top, right, bottom, left.
   const paths = new Map<number, string>();
   let dots = 0;
   for (let row = -1; row * step + phaseY <= height + pitch && dots < MAX_DOTS; row++) {
     const y = h * from + row * step + phaseY;
     const offset = row % 2 === 0 ? 0 : step;
     for (let x = phaseX + offset - 4 * step; x <= w + pitch && dots < MAX_DOTS; x += 2 * step) {
-      const gradient = options.gradient === 'bottom' ? (y - h * from) / height : options.gradient === 'left' ? 1 - x / w : 1;
+      let gradient = options.gradient === 'bottom' ? (y - h * from) / height : options.gradient === 'left' ? 1 - x / w : 1;
+      if (options.gradient === 'seeded-edge') {
+        const axis = edge % 2 === 0 ? y / h : x / w;
+        const inward = edge === 0 || edge === 3 ? axis : 1 - axis;
+        gradient = 1 - inward / 0.75;
+      }
       const density = value * Math.min(1, gradient);
       if (density <= 0) continue;
       const steps = Math.max(1, Math.round(maxRadius * Math.sqrt(density) / radiusStep));

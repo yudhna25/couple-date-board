@@ -57,6 +57,28 @@ describe('manga ink effects', () => {
       samples.filter(({ y }) => y >= min && y < max).map(({ radius }) => radius);
     expect(Math.min(...radii(85, 100))).toBeGreaterThan(Math.max(...radii(55, 65)));
   });
+
+  it.each([
+    [7, 'left', (x: number, _y: number) => x],
+    [8, 'top', (_x: number, y: number) => y],
+    [9, 'right', (x: number, _y: number) => 1 - x],
+    [10, 'bottom', (_x: number, y: number) => 1 - y],
+  ] as const)('uses seed %s to fade from the %s edge to bare paper', (seed, _edge, distance) => {
+    const draw = () => dotTone(120, 80, { seed, gradient: 'seeded-edge', value: 0.42 });
+    const dots = draw();
+    const samples = dots.flatMap(({ d, radius }) =>
+      [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)h0/g)].map(([, x, y]) => ({
+        depth: distance(Number(x) / 120, Number(y) / 80), radius,
+      })));
+    const radii = (min: number, max: number) =>
+      samples.filter(({ depth }) => depth >= min && depth < max).map(({ radius }) => radius);
+    const edge = radii(0, 0.2), fade = radii(0.45, 0.65);
+    expect(edge.length).toBeGreaterThan(0);
+    expect(fade.length).toBeGreaterThan(0);
+    expect(Math.min(...edge)).toBeGreaterThan(Math.max(...fade));
+    expect(radii(0.8, 1)).toEqual([]);
+    expect(draw()).toEqual(dots);
+  });
 });
 
 describe('manga balloons and board details', () => {

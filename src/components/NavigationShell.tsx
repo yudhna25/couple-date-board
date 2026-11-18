@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { PartnerProfile } from '@/types/domain';
+import { useArtStyle } from '@/components/ArtWorldProvider';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { Icon } from '@/components/Icon';
+import { burstPath } from '@/lib/manga-ink';
 import type { IconName } from '@/worlds/ui';
 
 export type TabKey = 'tab1' | 'tab2' | 'tab3' | 'tab4' | 'tab5';
@@ -24,6 +26,8 @@ const TAB_ICONS: Record<TabKey, IconName> = {
   tab5: 'tab-theme',
 };
 
+const CREATE_BURST = burstPath(66, 66, { seed: 41, inner: 0.8 });
+
 interface NavigationShellProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
@@ -41,12 +45,17 @@ export function NavigationShell({
   onCreateDateClick,
   notificationSlot,
 }: NavigationShellProps) {
+  const anime = useArtStyle() === 'anime';
   const navRef = useRef<HTMLDivElement | null>(null);
   const pillRef = useRef<HTMLSpanElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const lastRect = useRef<{ x: number; w: number } | null>(null);
 
   const placePill = useCallback((animate: boolean) => {
+    if (anime) {
+      lastRect.current = null;
+      return;
+    }
     const pill = pillRef.current;
     const btn = tabRefs.current[activeTab];
     if (!pill || !btn) return;
@@ -72,7 +81,7 @@ export function NavigationShell({
       );
     }
     lastRect.current = { x: to.x, w: to.w };
-  }, [activeTab]);
+  }, [activeTab, anime]);
 
   useLayoutEffect(() => {
     placePill(true);
@@ -80,7 +89,7 @@ export function NavigationShell({
 
   useEffect(() => {
     const nav = navRef.current;
-    if (!nav) return;
+    if (!nav || !pillRef.current) return;
     const ro = new ResizeObserver(() => placePill(false));
     ro.observe(nav);
     return () => ro.disconnect();
@@ -98,28 +107,39 @@ export function NavigationShell({
     tabRefs.current[key]?.focus();
   }
 
+  const partnerSwitch = (
+    <button
+      key="partner-switch"
+      type="button"
+      onClick={onSwitchPartnerClick}
+      className={`partner-switch ${currentPartner.id === 'partner_b' ? 'is-b' : ''}`}
+      aria-label={`Đang dùng: ${currentPartner.displayName}. Đổi người`}
+    >
+      <PartnerAvatar partner={currentPartner} size={34} />
+      {!anime && <span className="partner-switch-name">{currentPartner.displayName}</span>}
+    </button>
+  );
+  const notifications = <React.Fragment key="notifications">{notificationSlot}</React.Fragment>;
+
   return (
     <header className="app-header">
-      <div className="brand" aria-label="Couple Date Board">
-        <Icon name="heart" size={18} />
-        <span>Date Board</span>
-      </div>
+      {anime ? (
+        <div className="manga-masthead" role="img" aria-label="Couple Date Board">
+          <span className="manga-masthead-logo">Date<span aria-hidden="true">♥</span>Board</span>
+          <small lang="ja" aria-hidden="true">デート・ボード</small>
+        </div>
+      ) : (
+        <div className="brand" aria-label="Couple Date Board">
+          <Icon name="heart" size={18} />
+          <span>Date Board</span>
+        </div>
+      )}
 
-      <button
-        type="button"
-        onClick={onSwitchPartnerClick}
-        className={`partner-switch ${currentPartner.id === 'partner_b' ? 'is-b' : ''}`}
-        aria-label={`Đang dùng: ${currentPartner.displayName}. Đổi người`}
-      >
-        <PartnerAvatar partner={currentPartner} size={34} />
-        <span className="partner-switch-name">{currentPartner.displayName}</span>
-      </button>
-
-      {notificationSlot}
+      {anime ? [notifications, partnerSwitch] : [partnerSwitch, notifications]}
 
       <nav className="tabbar" aria-label="Điều hướng chính">
         <div ref={navRef} className="tabbar-track" onKeyDown={handleKeyDown}>
-          <span ref={pillRef} className="tabbar-pill" aria-hidden="true" />
+          {!anime && <span ref={pillRef} className="tabbar-pill" aria-hidden="true" />}
           {TAB_ITEMS.map((item) => {
             const isActive = item.key === activeTab;
             return (
@@ -143,8 +163,15 @@ export function NavigationShell({
         </div>
       </nav>
 
-      <button type="button" onClick={onCreateDateClick} className="tactile-btn hot create-btn">
-        <Icon name="plus" size={18} />
+      <button type="button" onClick={onCreateDateClick} className={anime ? 'create-btn manga-create-btn' : 'tactile-btn hot create-btn'}>
+        {anime ? (
+          <span className="manga-create-mark" aria-hidden="true">
+            <svg viewBox="0 0 66 66" focusable="false">
+              <path d={CREATE_BURST} vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span>＋</span>
+          </span>
+        ) : <Icon name="plus" size={18} />}
         <span className="create-label">Tạo lịch hẹn</span>
       </button>
     </header>
