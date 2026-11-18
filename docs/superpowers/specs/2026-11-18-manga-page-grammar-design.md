@@ -155,6 +155,26 @@ Yomogi không còn dùng cho thân chữ.
    - Codex vẽ tranh có nhân vật; Gemini vẽ đặc tả đồ vật và bàn tay.
    - Mock 5 dựng ngày mẫu bằng 11 tranh đầu; thư viện đầy đủ (khoảng 25 tranh) làm sau khi Jue duyệt mock.
 
+### 4ter. Tranh cho mọi loại chặng (Jue chọn ngày 18/11: "Thư viện + ảnh thật")
+
+1. **Thư viện tranh theo nhóm hoạt động.**
+   - Có khoảng 18 nhóm, ví dụ: ăn nhà hàng, cà phê/trà sữa, lẩu/nướng, xem phim, bảo tàng/triển lãm, mua sắm, công viên/đi dạo, biển/hồ, xe máy, đi xa, karaoke/concert, game/khu vui chơi, chụp ảnh, thể thao, ở nhà/nấu ăn, spa/nghỉ, lễ hội/pháo hoa/ngắm đêm, quà/bất ngờ/sinh nhật.
+   - Mỗi nhóm có ba cỡ cảnh: cảnh rộng, đặc tả, cận cảm xúc.
+   - App nhận nhóm bằng từ khóa tiếng Việt trong tên chặng và địa điểm (không phân biệt dấu). Nếu không khớp nhóm nào thì dùng nhóm mặc định của loại chặng.
+2. **Bộ tranh cảm xúc dùng cho mọi chặng.** Gồm mắt, đỏ mặt, cười, nắm tay, sau lưng, bóng đen, bầu trời, cùng nền trừu tượng manga. Bộ này đảm bảo chặng lạ nhất vẫn có cảnh đẹp.
+3. **Đạo diễn phân cảnh.**
+   - Chọn tranh theo nhóm, vị trí khung trong cảnh và seed.
+   - Không lặp tranh trong một ngày; nếu nhóm thiếu tranh thì lấy từ bộ cảm xúc.
+   - Kết quả ổn định: cùng một chặng luôn ra cùng một cảnh.
+4. **Ảnh thật thành khung manga.**
+   - Khi chặng đã xong và hai bạn có ảnh chụp trong khung giờ của chặng (ảnh thử thách ngẫu nhiên, ảnh scrapbook), app lọc ảnh thành nét mực và tông chấm, rồi đặt vào khung cận hoặc khung đặc tả của chặng đó.
+   - Ảnh được lọc ngay trên máy, không gửi ra ngoài.
+   - Ảnh của buổi hẹn bí mật đang khoá thì không bao giờ được dùng.
+5. **Jue tự thêm bộ tranh.**
+   - Thư viện do dữ liệu điều khiển. File danh mục (`panels.manifest.json`) ghi mỗi bộ gồm id, tên, từ khóa, và danh sách tranh theo cỡ cảnh; mỗi tranh kèm vùng trống để đặt chữ và điểm lấy nét.
+   - Script `scripts/add-panel-set.mjs` nhận thư mục tranh, kiểm tra kích thước và nền, chuyển sang WebP rồi ghi thêm vào danh mục. Không cần sửa code.
+   - Có hướng dẫn ngắn trong `docs/`, kèm mẫu brief để nhờ Codex hoặc Gemini vẽ bộ mới.
+
 ## 8. Ngoài phạm vi đợt này
 
 - Các tab khác (Lịch hẹn, Scrapbook, Đôi mình, Giao diện): làm mock riêng, Jue duyệt rồi mới làm.
