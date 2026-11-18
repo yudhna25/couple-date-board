@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -87,5 +88,16 @@ describe('Manga spot colours', () => {
     }));
     expect(html).toContain('Màu điểm này quá nhạt trên giấy nên được in đậm hơn để con dấu và chữ hiệu ứng vẫn rõ.');
     expect(render('anime')).not.toContain('quá nhạt trên giấy');
+  });
+});
+
+describe('Theme studio manga stylesheet', () => {
+  it('styles nothing outside the theme studio, since Next loads it for every tab', () => {
+    const css = readFileSync('src/components/tab5-theme/theme-studio-manga.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Split selector lists on top-level commas only, not the ones inside :is(…).
+    const selectors = [...css.matchAll(/([^{}@]+)\{[^{}]*\}/g)].flatMap(([, sel]) => sel.split(/,(?![^()]*\))/).map((one) => one.trim()))
+      .filter((sel) => sel && !/^(from|to|\d+%)$/.test(sel));
+    expect(selectors.length).toBeGreaterThan(10);
+    for (const sel of selectors) expect(sel, sel).toContain('.theme-studio');
   });
 });

@@ -1,7 +1,6 @@
-/* Theme Studio as a manga settings page (設定) — anime world only. Other worlds never show these marks. */
-.manga-vjp,
-.manga-kana,
-.manga-select-seal {
+/* Theme Studio as a manga settings page (設定) — anime world only. Other worlds never show these marks.
+   Next loads this file for every tab, so every rule stays inside .theme-studio (other tabs reuse .manga-vjp). */
+.theme-studio :is(.manga-vjp, .manga-kana, .manga-select-seal) {
   display: none;
 }
 
