@@ -128,6 +128,33 @@ Yomogi không còn dùng cho thân chữ.
 | Kỹ sư trưởng và họa sĩ chính | Codex `gpt-6.2-sol`, effort `xhigh`: viết code theo từng task của plan; vẽ chữ hiệu ứng và tài nguyên hình |
 | Họa sĩ phụ | Gemini 4 Hydrogen qua `agy`: vẽ phương án thay thế để chọn |
 
+## 4bis. Phân cảnh: bản 2 của mục 4 (Jue góp ý chiều 18/11)
+
+**Vì sao làm lại.** Bản 1 lặp lại đúng một công thức cho mọi chặng: ô chú thích bên trái, ảnh mascot bán thân bên phải, một chữ hiệu ứng. Ảnh lấy từ 12 pose có sẵn. Jue nhận xét rằng như vậy không phải manga; manga thay đổi góc nhìn và dùng đặc tả để đánh vào thị giác và cảm xúc. Đây là lỗi brief của Claude.
+
+**Căn cứ:** các hướng dẫn chia khung (コマ割り) của Nhật.
+- Lặp lại bố cục bên trong khung lộ hơn lặp lại cách chia khung, nên phải đổi cỡ cảnh: 引き (cảnh rộng), 寄り (cận), アップ (đặc tả).
+- Đổi góc máy: アオリ (từ dưới lên) đẩy cảm xúc, 俯瞰 (từ trên xuống) giới thiệu tình huống.
+- Không để ba khung liền nhau cùng một cỡ cảnh.
+- Khoảnh khắc chính dùng khung lớn 大ゴマ; khung tràn lề dành cho khung cần nhấn.
+- Viền xéo tạo cảm giác chuyển động.
+
+**Ngữ pháp:**
+1. **Mỗi chặng là một cảnh 2–3 khung, không phải một thẻ.** Chặng đang diễn ra có 3 khung, các chặng khác có 2. Khung mở cảnh mang ô chú thích giờ và địa điểm.
+2. **Đổi cỡ cảnh trong từng cảnh.** Một cảnh trộn cảnh rộng, cận cảnh, đặc tả bàn tay hay đồ vật, cảnh sau lưng và bóng đen. Không có ba khung liền nhau cùng cỡ cảnh. Hai cảnh liền nhau không mở bằng cùng một cỡ cảnh.
+3. **Chặng đang diễn ra được khung lớn.** Khung tràn lề hai bên, góc アオリ, kèm いま!! và chớp gai. Trước khung lớn là các khung dẫn dắt, như đặc tả vé hay đôi mắt.
+4. **Đổi cách chia mỗi hàng.** Có các kiểu: cả hàng, 55/45, 40/60, 50/50 với rãnh xéo, 64/36, khung nhỏ đè lên góc khung lớn. Hai hàng liền nhau không chia giống nhau. Chặng di chuyển dùng rãnh xéo; chặng thư giãn dùng rãnh thẳng.
+5. **Vị trí chữ:**
+   - Ghi chú đặt trong bóng thoại ở khung có nhân vật, hoặc trong khung kể chuyện đen.
+   - Việc cần làm đặt trong mây suy nghĩ.
+   - Chữ hiệu ứng nằm ở vùng trống, không đè lên mặt.
+6. **Chặng đã xong** dùng rãnh đen kiểu hồi tưởng (回想) cùng dấu 済, không phủ tông lên tranh. **Chặng sắp tới** là khung mực hoàn chỉnh.
+7. **Thư viện tranh theo cặp (loại chặng × cỡ cảnh).**
+   - Mỗi loại chặng có tranh cảnh rộng, cận cảnh và đặc tả. Ngoài ra có tranh dùng chung: mắt, đỏ mặt, sau lưng, bóng đen.
+   - Ứng dụng chọn tranh theo vị trí trong cảnh và theo seed, nên hai chặng cùng loại liên tiếp vẫn ra tranh khác nhau.
+   - Codex vẽ tranh có nhân vật; Gemini vẽ đặc tả đồ vật và bàn tay.
+   - Mock 5 dựng ngày mẫu bằng 11 tranh đầu; thư viện đầy đủ (khoảng 25 tranh) làm sau khi Jue duyệt mock.
+
 ## 8. Ngoài phạm vi đợt này
 
 - Các tab khác (Lịch hẹn, Scrapbook, Đôi mình, Giao diện): làm mock riêng, Jue duyệt rồi mới làm.
