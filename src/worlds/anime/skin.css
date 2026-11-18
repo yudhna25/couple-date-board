@@ -834,6 +834,11 @@
   font: 400 11px/1.25 var(--font-num);
 }
 
+/* On phones the fixed create burst (66px at 12px from the edge) sits over the right corner: keep the folio clear of it. */
+@media (max-width: 899px) {
+  :root[data-art-style='anime'] .manga-cover::after { padding-right: 92px; }
+}
+
 :root[data-art-style='anime'] .manga-splash {
   --manga-cut: clamp(22px, 8vw, 38px);
   --manga-board-width: min(81vw, 420px);

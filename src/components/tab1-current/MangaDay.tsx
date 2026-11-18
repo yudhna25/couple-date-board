@@ -6,6 +6,7 @@ import { getFirstStageStartMs, resolveDateState, VN_TIMEZONE } from '@/lib/time'
 import { mangaStageTimes } from '@/lib/manga-scene-layout';
 import { matchStagePhotos } from '@/lib/manga-photo';
 import { directScenes } from '@/lib/manga-storyboard';
+import { letteringForStages } from '@/lib/timeline-panels';
 import manifest from '@/worlds/anime/panels.manifest.json';
 import type { DateEventLog, DatePlan, DateStage } from '@/types/domain';
 
@@ -99,6 +100,7 @@ export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS,
       return sceneNowMs >= times.endMs ? 'past' : 'live';
     }),
   }), [stableStages, id, vibe, photos, timesByStage, sceneNowMs, mobile]);
+  const lettering = useMemo(() => letteringForStages(stableStages), [stableStages]);
   // Keep each stage on the same leaf as the clock changes, so focus stays on its controls.
   const midpoint = Math.max(1, Math.floor(stages.length / 2));
   const leaves = [scenes.slice(0, midpoint), scenes.slice(midpoint)];
@@ -118,7 +120,7 @@ export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS,
                 const index = (page === 0 ? 0 : midpoint) + offset;
                 const stage = stages[index];
                 return (
-                  <MangaScene key={stage.id} scene={scene} stage={stage} index={index}
+                  <MangaScene key={stage.id} scene={scene} stage={stage} index={index} lettering={lettering[index]}
                     dateId={date.id} expanded={Boolean(expandedStageIds[stage.id])} {...interaction} />
                 );
               })}

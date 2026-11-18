@@ -32,6 +32,26 @@ export function kakimojiForVibe(vibe: StageVibe): KakimojiName {
   return LETTERING[vibe] ?? 'don';
 }
 
+/** Each vibe opens on its signature SFX, then cycles through related ones as it recurs in a day. */
+const LETTERING_POOLS: Record<StageVibe, readonly KakimojiName[]> = {
+  food: ['mogumogu', 'wakuwaku', 'kyun'],
+  move: ['tatata', 'wakuwaku'],
+  main: ['don', 'dokidoki', 'wakuwaku'],
+  chill: ['howa', 'yura', 'kyun'],
+  surprise: ['exq', 'dokidoki', 'kyun'],
+};
+
+export function letteringForStages(stages: readonly Pick<DateStage, 'vibe'>[]): KakimojiName[] {
+  const seen: Partial<Record<StageVibe, number>> = {};
+  return stages.map(({ vibe }) => {
+    const pool = LETTERING_POOLS[vibe];
+    if (!pool) return kakimojiForVibe(vibe);
+    const count = seen[vibe] ?? 0;
+    seen[vibe] = count + 1;
+    return pool[count % pool.length];
+  });
+}
+
 export function timelinePanelState(stage: DateStage, nowMs: number) {
   if (nowMs >= Date.parse(stage.endAt)) return 'past';
   return nowMs >= Date.parse(stage.startAt) ? 'live' : 'upcoming';

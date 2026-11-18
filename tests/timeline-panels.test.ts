@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { poseForVibe, timelinePanels } from '@/lib/timeline-panels';
+import { letteringForStages, poseForVibe, timelinePanels } from '@/lib/timeline-panels';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
 import type { DatePlan, DateStage } from '@/types/domain';
 
@@ -70,5 +70,18 @@ describe('page timeline styles', () => {
     expect(anime).toMatch(/\.manga-day[^{}]*\{[^}]*overflow-wrap:\s*anywhere/);
     expect(anime).toMatch(/\.manga-day a:focus-visible,[^{}]*\.manga-day input:focus-visible\s*\{[^}]*outline:/);
     expect(anime).toMatch(/@media \(min-width: 900px\)\s*\{\s*:root\[data-art-style='anime'\] \.manga-day/);
+  });
+});
+
+describe('letteringForStages', () => {
+  it('opens each vibe on its signature lettering', () => {
+    const vibes: DateStage['vibe'][] = ['food', 'move', 'main', 'chill', 'surprise'];
+    expect(letteringForStages(vibes.map((v, i) => st(`s${i}`, v, 6 + i)))).toEqual(['mogumogu', 'tatata', 'don', 'howa', 'exq']);
+  });
+
+  it('varies a vibe that recurs through the day instead of repeating its lettering', () => {
+    const vibes: DateStage['vibe'][] = ['food', 'move', 'food', 'chill', 'food', 'move', 'food'];
+    expect(letteringForStages(vibes.map((v, i) => st(`s${i}`, v, 6 + i))))
+      .toEqual(['mogumogu', 'tatata', 'wakuwaku', 'howa', 'kyun', 'wakuwaku', 'mogumogu']);
   });
 });

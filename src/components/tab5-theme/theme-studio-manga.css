@@ -121,6 +121,21 @@
   pointer-events: none;
 }
 
+/* The live preview is a print specimen: paper sign and ink rules, the spot only on the ribbon, nothing skewed. */
+:root[data-art-style='anime'] .theme-studio .theme-preview-sign {
+  background: var(--page-paper);
+  color: var(--page-ink);
+  border: 2.4px solid var(--page-ink);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 var(--page-ink);
+}
+
+:root[data-art-style='anime'] .theme-studio .theme-preview-ribbon {
+  border: 2px solid var(--page-ink);
+  border-radius: 0;
+  transform: none;
+}
+
 /* Spot colours as round screentone swatches in one row: dots above, solid colour below. */
 :root[data-art-style='anime'] .theme-studio .manga-palette-hint {
   margin: 0 0 12px;

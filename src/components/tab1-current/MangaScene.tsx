@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { InkBalloon } from '@/components/manga/InkBalloon';
-import { Kakimoji } from '@/components/manga/Kakimoji';
+import { Kakimoji, type KakimojiName } from '@/components/manga/Kakimoji';
 import { MangaInk } from '@/components/manga/MangaInk';
 import { MangaPhoto } from '@/components/manga/MangaPhoto';
 import { formatVnTime } from '@/lib/time';
@@ -94,7 +94,7 @@ function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, let
   ) : frame;
 }
 
-export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCardProps & { scene: Scene }) {
+export function MangaScene({ scene, stage, index, nowMs, lettering: vibeLettering, ...todoProps }: StageCardProps & { scene: Scene; lettering?: KakimojiName }) {
   const { state, rows } = scene;
   const phone = rows[0]?.split.startsWith('phone-');
   const times = mangaStageTimes(stage);
@@ -151,7 +151,7 @@ export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCa
                         <MangaInk kind="uni" seed={seed} options={{ n: 170 }} />
                         <Kakimoji name="ima" color="var(--hot)" />
                       </div>
-                    ) : <Kakimoji name={kakimojiForVibe(stage.vibe)} className="manga-panel-vibe" />,
+                    ) : <Kakimoji name={vibeLettering ?? kakimojiForVibe(stage.vibe)} className="manga-panel-vibe" />,
                     balloon: panel.slots.balloon === null ? (
                       <p className="manga-scene-narration">{stage.description}</p>
                     ) : (
