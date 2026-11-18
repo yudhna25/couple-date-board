@@ -24,6 +24,9 @@ vi.mock('react', async (original) => ({
     hooks.state[index] ??= initial;
     return [hooks.state[index], (value: unknown) => { hooks.state[index] = value; }];
   },
+  useSyncExternalStore(_subscribe: unknown, _getSnapshot: unknown, getServerSnapshot: () => boolean) {
+    return getServerSnapshot();
+  },
 }));
 vi.mock('@/lib/manga-photo', async (original) => {
   const actual = await original<typeof import('@/lib/manga-photo')>();

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { MangaScene } from './MangaScene';
 import { mangaChapters, MangaChapter } from './MangaTitlePage';
 import type { StageCardProps } from './StageCard';
@@ -21,6 +21,16 @@ const vnCalendar = new Intl.DateTimeFormat('vi-VN', {
   timeZone: VN_TIMEZONE, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
 });
 const EMPTY_EVENT_LOGS: readonly DateEventLog[] = [];
+const phonePage = '(width < 600px)';
+
+function subscribeToPhonePage(update: () => void) {
+  const query = window.matchMedia(phonePage);
+  query.addEventListener('change', update);
+  return () => query.removeEventListener('change', update);
+}
+
+const isPhonePage = () => window.matchMedia(phonePage).matches;
+const isPhonePageOnServer = () => false;
 
 function vnCalendarDay(ms: number) {
   const { weekday, year, month, day } = Object.fromEntries(vnCalendar.formatToParts(ms).map(({ type, value }) => [type, value]));
@@ -59,6 +69,7 @@ function NextChapter({ dateId, coupleDates, nowMs, viewerId }: {
 
 export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS, stages, expandedStageIds, ...interaction }: MangaDayProps) {
   const { viewerId, nowMs } = interaction;
+  const mobile = useSyncExternalStore(subscribeToPhonePage, isPhonePage, isPhonePageOnServer);
   // LiveTimeline sorts into a fresh array on every tick, even when each stage is unchanged.
   const [previousStages, setPreviousStages] = useState(stages);
   const sameStages = stages.length === previousStages.length && stages.every((stage, index) => stage === previousStages[index]);
@@ -82,12 +93,12 @@ export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS,
     [date, stableStages, eventLogs, viewerId, photoNowMs]);
   const { id, vibe } = date;
   const scenes = useMemo(() => directScenes({
-    stages: stableStages, seed: id, dateVibe: vibe, manifest, photos,
+    stages: stableStages, seed: id, dateVibe: vibe, manifest, photos, mobile,
     states: timesByStage.map((times) => {
       if (!times || sceneNowMs < times.startMs) return 'upcoming';
       return sceneNowMs >= times.endMs ? 'past' : 'live';
     }),
-  }), [stableStages, id, vibe, photos, timesByStage, sceneNowMs]);
+  }), [stableStages, id, vibe, photos, timesByStage, sceneNowMs, mobile]);
   // Keep each stage on the same leaf as the clock changes, so focus stays on its controls.
   const midpoint = Math.max(1, Math.floor(stages.length / 2));
   const leaves = [scenes.slice(0, midpoint), scenes.slice(midpoint)];

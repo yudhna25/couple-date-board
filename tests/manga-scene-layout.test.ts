@@ -32,4 +32,19 @@ describe('lettering on a cropped panel', () => {
     expect(sceneLetteringRect([0, 0, 0.4, 0.4], frame, undefined, undefined, 'kakimoji'))
       .toEqual({ x: 0, y: 0, width: 80, height: 64 });
   });
+
+  it('uses the phone opener crop and requires 12 CSS pixels of clearance from the projected focus', () => {
+    const frame = { width: 300, height: 120 };
+    expect.soft(sceneLetteringRect([0.05, 0.04, 0.5, 0.5], frame, image, undefined, 'caption', true))
+      .toEqual({ x: 15, y: 6, width: 150, height: 75 });
+    expect(sceneLetteringRect([0.05, 0.04, 0.68, 0.5], frame, image, undefined, 'caption', true)).toBeNull();
+  });
+
+  it('keeps phone lettering outside both sides of the slanted seam', () => {
+    const frame = { width: 300, height: 200 };
+    expect(sceneLetteringRect([0, 0, 1, 1], frame, null, 'bottom'))
+      .toEqual({ x: 0, y: 0, width: 300, height: 172 });
+    expect(sceneLetteringRect([0, 0, 1, 1], frame, null, 'top'))
+      .toEqual({ x: 0, y: 28, width: 300, height: 172 });
+  });
 });

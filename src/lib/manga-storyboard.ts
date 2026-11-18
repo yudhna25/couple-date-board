@@ -1,7 +1,8 @@
 import type { DateStage, IntimacyLevel, StageVibe } from '@/types/domain';
 
 export type Shot = 'wide' | 'insert' | 'close' | 'tall';
-export type Split = 'full' | '55/45' | '40/60' | '50/50-diagonal' | '64/36' | 'inset';
+const phoneSplits = ['phone-slanted', 'phone-two-up', 'phone-stacked'] as const;
+export type Split = 'full' | '55/45' | '40/60' | '50/50-diagonal' | '64/36' | 'inset' | typeof phoneSplits[number];
 export type Slot = 'caption' | 'kakimoji' | 'balloon' | 'cloud';
 export type SceneState = 'past' | 'live' | 'upcoming';
 export type SlotRect = readonly [x: number, y: number, width: number, height: number];
@@ -19,6 +20,7 @@ export interface Row {
   split: Split;
   gutter: 'straight' | 'diagonal';
   panels: Panel[];
+  captionOpener?: true;
 }
 
 export interface Scene {
@@ -33,6 +35,8 @@ export interface PanelImage {
   h: number;
   focus: readonly number[];
   safe: readonly number[];
+  /** An art-reviewed quiet area for the phone caption, in source-image coordinates. */
+  mobileCaption?: readonly number[];
 }
 
 export interface PanelSet {
@@ -60,6 +64,7 @@ interface DirectScenesInput {
   seed: number | string;
   manifest: StoryboardManifest;
   photos?: ReadonlyMap<string, readonly string[]>;
+  mobile?: boolean;
 }
 
 export function normalise(value: string): string {
@@ -143,11 +148,12 @@ function pickPanel(
   shots: readonly Shot[],
   used: Set<string>,
   seed: string,
+  captionArt = false,
 ): IllustratedPanel {
   for (const set of sets) {
     if (!set) continue;
     for (const shot of shots) {
-      const available = set.shots[shot].filter(({ src }) => !used.has(src));
+      const available = set.shots[shot].filter((image) => !used.has(image.src) && (!captionArt || image.mobileCaption));
       if (!available.length) continue;
       const image = available[seededIndex(seed, available.length)];
       used.add(image.src);
@@ -179,45 +185,75 @@ function placeSlots(area: SlotRect | null, keys: readonly Slot[]): PanelLayout['
   return slots;
 }
 
-function letterPair(stage: StoryboardStage, opening: IllustratedPanel, detail: IllustratedPanel): void {
-  const openingArea = letteringArea(opening);
+function letterPair(stage: StoryboardStage, opening: IllustratedPanel, detail: IllustratedPanel, mobile: boolean): void {
+  const openingArea = mobile ? null : letteringArea(opening);
   const detailArea = letteringArea(detail);
   const openingSlots: Slot[] = ['caption'];
   const detailSlots: Slot[] = [];
-  (detailArea ? detailSlots : openingSlots).push('kakimoji');
+  (mobile || detailArea ? detailSlots : openingSlots).push('kakimoji');
   const hasNote = Boolean(stage.description?.trim());
-  const speaks = (panel: IllustratedPanel) => panel.image && panel.shot !== 'insert' && letteringArea(panel);
-  const speaker = speaks(detail) ? detailSlots : speaks(opening) ? openingSlots : null;
+  const speaker = detail.image && detail.shot !== 'insert' && detailArea ? detailSlots
+    : opening.image && opening.shot !== 'insert' && openingArea ? openingSlots : null;
   if (hasNote) speaker?.push('balloon');
   opening.slots = placeSlots(openingArea, openingSlots);
+  const caption = opening.image?.mobileCaption;
+  if (mobile && caption) {
+    const [x, y, width, height] = caption;
+    opening.slots.caption = [x, y, width, height];
+  }
   detail.slots = placeSlots(detailArea, detailSlots);
   if (hasNote && !speaker) detail.slots.balloon = null;
   if (stage.todos?.length) detail.slots.cloud = null;
 }
 
-export function directScenes({ stages, states, dateVibe, seed, manifest, photos }: DirectScenesInput): Scene[] {
+export function directScenes({ stages, states, dateVibe, seed, manifest, photos, mobile = false }: DirectScenesInput): Scene[] {
   const byId = new Map(manifest.sets.filter((set) => allowed(set, dateVibe)).map((set) => [set.id, set]));
   const emotion = byId.get('emotion');
   const used = new Set<string>();
   let lastOpening: Shot | undefined;
   let lastSplit: Split | undefined;
+  const briefs = stages.map((stage) => ({
+    stage, key: `${seed}:${stage.id}`, set: byId.get(classifyStage(stage, dateVibe, manifest)),
+    shots: openingShots[stage.vibe] ?? openingShots.main,
+  }));
+  // Reserve reviewed phone art before details can spend it.
+  const phoneOpeners: IllustratedPanel[] = [];
+  if (mobile) {
+    for (const { set, shots, key } of briefs) {
+      const previous = phoneOpeners.at(-1)?.shot;
+      const alternate = shots.filter((shot) => shot !== previous);
+      const pools = [set, emotion];
+      const varied = pickPanel(pools, alternate, used, `${key}:open`, true);
+      const reviewed = varied.image ? varied : pickPanel(pools, shots, used, `${key}:open`, true);
+      phoneOpeners.push(reviewed.image ? reviewed : pickPanel(pools, alternate, used, `${key}:open`));
+    }
+  }
+  const pickDetail = (set: PanelSet | undefined, opening: IllustratedPanel, key: string) =>
+    pickPanel([set, emotion], detailShots.filter((shot) => shot !== opening.shot), used, `${key}:detail`);
+  // A two-up row needs art beside the lettering. Give these details first pick of the remaining art.
+  const sideDetails = phoneOpeners.map((opening, index) => {
+    if (phoneSplits[index % phoneSplits.length] !== 'phone-two-up') return;
+    const { set, key } = briefs[index];
+    return pickDetail(set, opening, key);
+  });
   // Reserve both lead-in panels for every stage before any live stage can claim extra art.
-  const planned = stages.map((stage, index) => {
+  const planned = briefs.map(({ stage, key, set, shots }, index) => {
     const state = states[index] ?? 'upcoming';
-    const key = `${seed}:${stage.id}`;
-    const set = byId.get(classifyStage(stage, dateVibe, manifest));
     const pools = [set, emotion];
-    const openings = (openingShots[stage.vibe] ?? openingShots.main).filter((shot) => shot !== lastOpening);
-    const opening = pickPanel(pools, openings, used, `${key}:open`);
-    const details = detailShots.filter((shot) => shot !== opening.shot);
-    const detail = pickPanel(pools, details, used, `${key}:detail`);
-    letterPair(stage, opening, detail);
+    const openings = shots.filter((shot) => shot !== lastOpening);
+    const opening = phoneOpeners[index] ?? pickPanel(pools, openings, used, `${key}:open`);
+    const detail = sideDetails[index] ?? pickDetail(set, opening, key);
+    letterPair(stage, opening, detail, mobile);
     const diagonal = stage.vibe === 'move' || stage.vibe === 'food';
     const splits = (diagonal ? diagonalSplits : straightSplits).filter((split) => split !== lastSplit);
     const split = splits[seededIndex(`${key}:split`, splits.length)];
     lastOpening = opening.shot;
     lastSplit = split;
-    const row: Row = { split, gutter: diagonal ? 'diagonal' : 'straight', panels: [opening, detail] };
+    const phoneSplit = phoneSplits[index % phoneSplits.length];
+    const row: Row = mobile ? {
+      split: phoneSplit, gutter: phoneSplit === 'phone-slanted' ? 'diagonal' : 'straight', panels: [opening, detail],
+      ...(opening.image?.mobileCaption ? { captionOpener: true as const } : {}),
+    } : { split, gutter: diagonal ? 'diagonal' : 'straight', panels: [opening, detail] };
     return { stageId: stage.id, state, row, set, key };
   });
 
@@ -226,7 +262,7 @@ export function directScenes({ stages, states, dateVibe, seed, manifest, photos 
     const availablePhotos = state === 'past' ? photos?.get(stageId)?.filter((src) => src && !used.has(src)) : undefined;
     if (availablePhotos?.length) {
       const photo = availablePhotos[seededIndex(`${key}:photo`, availablePhotos.length)];
-      const index = row.panels[1].shot === 'wide' ? 0 : 1;
+      const index = !mobile && row.panels[1].shot === 'wide' ? 0 : 1;
       const { shot, slots } = row.panels[index];
       row.panels[index] = { shot, photo, slots: placeSlots(null, Object.keys(slots) as Slot[]) };
       used.add(photo);

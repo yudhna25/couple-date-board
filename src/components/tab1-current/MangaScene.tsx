@@ -4,7 +4,7 @@ import { Kakimoji } from '@/components/manga/Kakimoji';
 import { MangaInk } from '@/components/manga/MangaInk';
 import { MangaPhoto } from '@/components/manga/MangaPhoto';
 import { formatVnTime } from '@/lib/time';
-import { DIAGONAL_CUT, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
+import { CAPTION_OPENER_POSITION, DIAGONAL_CUT, PHONE_DIAGONAL_CUT, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
 import { kakimojiForVibe } from '@/lib/timeline-panels';
 import type { Panel, Scene, Slot } from '@/lib/manga-storyboard';
 import { STAGE_VIBE_LABELS } from '@/types/domain';
@@ -12,13 +12,17 @@ import { StageTodos, type StageCardProps } from './StageCard';
 
 const STATUS = { past: 'Đã xong', live: 'Đang diễn ra', upcoming: 'Sắp tới' };
 
-function ScenePanel({ panel, lettering, seed, cutEdge }: {
+function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, letteringBeside }: {
   panel: Panel;
   lettering: Partial<Record<Slot, ReactNode>>;
   seed: number;
   cutEdge?: CutEdge;
+  captionOpener: boolean;
+  phone: boolean;
+  letteringBeside: boolean;
 }) {
   const { image, photo, shot, slots } = panel;
+  const position = image && (captionOpener ? CAPTION_OPENER_POSITION : image.focus);
   const container = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -32,7 +36,7 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
       const overlays: { box: HTMLDivElement; height: number }[] = [];
       for (const box of boxes) {
         const slot = box.dataset.slot as Slot;
-        const rect = sceneLetteringRect(slots[slot] ?? null, { width, height }, image, cutEdge, slot);
+        const rect = sceneLetteringRect(slots[slot] ?? null, { width, height }, image, cutEdge, slot, captionOpener);
         if (!rect) {
           box.removeAttribute('data-over-art');
           continue;
@@ -61,30 +65,38 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
       observer.disconnect();
       cancelAnimationFrame(pending);
     };
-  }, [image, cutEdge, slots]);
+  }, [image, cutEdge, slots, captionOpener, letteringBeside]);
 
-  return (
-    <div className="manga-scene-panel" data-shot={shot} data-cut-edge={cutEdge} ref={container}>
+  const boxes = (Object.keys(slots) as Slot[]).map((slot) => (
+    <div key={slot} className="manga-scene-lettering" data-slot={slot}>{lettering[slot]}</div>
+  ));
+  const frame = (
+    <div className="manga-scene-panel" data-shot={shot} data-cut-edge={cutEdge}
+      data-caption-opener={captionOpener || undefined} ref={container}>
       <div className="manga-scene-frame">
         <div className="manga-scene-media" ref={media} role={photo ? 'img' : undefined} aria-label={photo ? 'Ảnh kỷ niệm' : undefined}>
           {photo ? <MangaPhoto key={photo} src={photo} /> : image ? (
             // eslint-disable-next-line @next/next/no-img-element -- The manifest's source dimensions define the crop and slots.
             <img src={`/worlds/anime/panels/${image.src}`} alt="" loading="lazy" decoding="async"
-              width={image.w} height={image.h} style={{ objectPosition: `${image.focus[0] * 100}% ${image.focus[1] * 100}%` }} />
+              width={image.w} height={image.h} style={{ objectPosition: position?.map((value) => `${value * 100}%`).join(' ') }} />
           ) : (
             <MangaInk className="manga-scene-tone" kind="tone" seed={seed} options={{ value: 0.09, gradient: 'seeded-edge' }} />
           )}
         </div>
       </div>
-      {(Object.keys(slots) as Slot[]).map((slot) => (
-        <div key={slot} className="manga-scene-lettering" data-slot={slot}>{lettering[slot]}</div>
-      ))}
+      {!letteringBeside && (phone && !('caption' in slots)
+        ? <div className="manga-phone-lettering-panel">{boxes}</div>
+        : boxes)}
     </div>
   );
+  return letteringBeside ? (
+    <>{frame}<div className="manga-phone-lettering-panel" data-beside>{boxes}</div></>
+  ) : frame;
 }
 
 export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCardProps & { scene: Scene }) {
   const { state, rows } = scene;
+  const phone = rows[0]?.split.startsWith('phone-');
   const times = mangaStageTimes(stage);
   const live = state === 'live' && times !== null && Number.isFinite(nowMs);
   const duration = times ? times.endMs - times.startMs : 0;
@@ -109,7 +121,8 @@ export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCa
     </div>
   );
   return (
-    <article className="manga-scene" data-state={state} style={{ '--scene-cut': `${DIAGONAL_CUT}px` } as CSSProperties}>
+    <article className="manga-scene" data-state={state} data-phone={phone || undefined}
+      style={{ '--scene-cut': `${phone ? PHONE_DIAGONAL_CUT : DIAGONAL_CUT}px` } as CSSProperties}>
       {state === 'past' && (
         <div className="manga-scene-stamp" aria-hidden="true">
           <span className="manga-panel-hanko" lang="ja" aria-hidden="true">済</span>
@@ -123,9 +136,14 @@ export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCa
             data-bleed={bleed || undefined}>
             {row.panels.map((panel, panelIndex) => {
               const seed = index * 7 + rowIndex * 3 + panelIndex;
+              const opener = panelIndex === 0;
+              const cutEdge = row.gutter === 'diagonal'
+                ? phone ? (opener ? 'bottom' : 'top') : (opener ? 'right' : 'left')
+                : undefined;
               return (
                 <ScenePanel key={panelIndex} panel={panel} seed={seed}
-                  cutEdge={row.gutter === 'diagonal' ? (panelIndex === 0 ? 'right' : 'left') : undefined}
+                  captionOpener={opener && row.captionOpener === true && Boolean(panel.image)}
+                  phone={Boolean(phone)} cutEdge={cutEdge} letteringBeside={row.split === 'phone-two-up' && !opener}
                   lettering={{
                     caption,
                     kakimoji: payoff ? (

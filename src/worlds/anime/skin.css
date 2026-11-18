@@ -445,6 +445,71 @@
   outline: 4px solid var(--bg);
 }
 
+:root[data-art-style='anime'] .manga-scene-row[data-split^='phone-'] {
+  --frame-height: clamp(168px, 60cqi, 334px);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-art-style='anime'] .manga-scene-row[data-split^='phone-'] > .manga-scene-panel:nth-child(2) {
+  --frame-height: clamp(125px, 38cqi, 220px);
+}
+
+:root[data-art-style='anime'] .manga-scene-row[data-split^='phone-'] > [data-shot='close']:first-child {
+  --frame-height: clamp(175px, 70cqi, 370px);
+}
+
+:root[data-art-style='anime'] .manga-scene-row[data-split='phone-two-up'] {
+  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  align-items: stretch;
+}
+
+:root[data-art-style='anime'] .manga-scene-row[data-split='phone-two-up'] > :first-child {
+  grid-column: 1 / -1;
+}
+
+:root[data-art-style='anime'] .manga-scene-row[data-split='phone-two-up'] > :nth-child(2) .manga-scene-frame {
+  flex: 1;
+  min-height: var(--frame-height);
+}
+
+:root[data-art-style='anime'] .manga-scene-panel[data-cut-edge='bottom'] {
+  --scene-shape: 0 0, 100% 0, 100% 100%, 0 calc(100% - var(--scene-cut));
+}
+
+:root[data-art-style='anime'] .manga-scene-panel[data-cut-edge='top'] {
+  --scene-shape: 0 0, 100% var(--scene-cut), 100% 100%, 0 100%;
+  margin-top: calc(-1 * var(--scene-cut));
+}
+
+:root[data-art-style='anime'] .manga-scene[data-phone] [data-slot='caption']:not([data-over-art]) {
+  order: -1;
+}
+
+:root[data-art-style='anime'] .manga-phone-lettering-panel:has(> [data-slot]:not([data-over-art])) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-evenly;
+  min-width: 0;
+  border: var(--scene-rule) solid var(--ink);
+  background: var(--tone-mid), var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-phone-lettering-panel[data-beside] {
+  flex-direction: column;
+  justify-content: center;
+}
+
+:root[data-art-style='anime'] .manga-phone-lettering-panel > [data-slot]:not([data-over-art]) {
+  max-width: 100%;
+  background: transparent;
+}
+
+:root[data-art-style='anime'] .manga-phone-lettering-panel > [data-slot='kakimoji']:not([data-over-art]) {
+  width: min(100%, 124px);
+  justify-items: center;
+}
+
 :root[data-art-style='anime'] .manga-scene-panel {
   display: flex;
   flex-direction: column;
@@ -554,6 +619,34 @@
 
 :root[data-art-style='anime'] .manga-panel-time { font-size: 11px; font-weight: 800; }
 
+:root[data-art-style='anime'] .manga-scene-panel[data-caption-opener] [data-slot='caption'] { padding: 0; }
+
+:root[data-art-style='anime'] [data-caption-opener] [data-slot='caption'][data-over-art] {
+  width: max-content;
+  max-width: var(--slot-width);
+}
+
+:root[data-art-style='anime'] [data-caption-opener] .manga-panel-caption {
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+:root[data-art-style='anime'] [data-caption-opener] .manga-panel-caption h3 {
+  margin: 0 0 1px;
+  font-size: 15px;
+  line-height: 1.12;
+}
+
+:root[data-art-style='anime'] [data-caption-opener] .manga-panel-caption p:has(+ .manga-panel-map) {
+  display: inline;
+}
+
+:root[data-art-style='anime'] [data-caption-opener] .manga-panel-map {
+  margin-inline-start: 4px;
+  vertical-align: middle;
+}
+
 :root[data-art-style='anime'] .manga-scene-number {
   display: inline-grid;
   place-items: center;
@@ -648,6 +741,8 @@
   --ink: var(--bg);
   margin-top: 7px;
 }
+
+:root[data-art-style='anime'] [data-caption-opener] .manga-panel-caption .manga-ruler { margin-top: 2px; }
 
 :root[data-art-style='anime'] .manga-panel-caption .manga-ruler > div {
   height: 4px;

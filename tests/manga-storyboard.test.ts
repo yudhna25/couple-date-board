@@ -1,9 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   classifyStage, directScenes, normalise, type PanelImage, type PanelSet, type SceneState, type StoryboardManifest,
 } from '@/lib/manga-storyboard';
 import type { StageVibe } from '@/types/domain';
+import { SEED_DATES } from '@/lib/seed-data';
+import { sceneLetteringRect } from '@/lib/manga-scene-layout';
 import animeManifest from '@/worlds/anime/panels.manifest.json';
 
 const classifications: (Partial<PanelSet> & { id: string })[] = [
@@ -39,6 +42,10 @@ const withArt = (shots: Record<string, Partial<PanelSet['shots']>>): StoryboardM
   ...manifest,
   sets: manifest.sets.map((set) => ({ ...set, shots: { ...set.shots, ...shots[set.id] } })),
 });
+const sampleDay = {
+  stages: SEED_DATES[0].stages.slice(0, 7),
+  states: statesFor(7, 3), dateVibe: SEED_DATES[0].vibe, seed: SEED_DATES[0].id, manifest: animeManifest,
+};
 
 describe('manga storyboard', () => {
   it('normalises Vietnamese case and accents, including đ', () => {
@@ -160,6 +167,89 @@ describe('manga storyboard', () => {
     });
     expect(scene.rows[0].panels).toMatchObject([{ shot: 'insert', image: tickets }, { shot: 'close', image: eyes }]);
     expect(scene.rows[1]).toMatchObject({ split: 'full', panels: [{ shot: 'tall', image: hall }] });
+  });
+
+  it('prefers reviewed mobile opener art, uses it once, and leaves desktop direction intact', () => {
+    const reviewed = { ...art('cinema/theatre.webp'), mobileCaption: [0.3, 0.02, 0.65, 0.4] };
+    const reaction = art('cinema/reaction.webp');
+    const input = {
+      stages: [stage('one', 'surprise', 'Xem phim'), stage('two', 'main', 'Xem phim')],
+      states: statesFor(2), dateVibe: null, seed: 7,
+      manifest: withArt({ cinema: { wide: [reviewed], close: [reaction] } }),
+    };
+    const desktop = directScenes(input);
+    expect(desktop[0].rows[0].panels[0].image).toBe(reaction);
+    const phone = directScenes({ ...input, mobile: true });
+    expect(phone[0].rows[0].panels[0]).toMatchObject({ image: reviewed, slots: { caption: reviewed.mobileCaption } });
+    expect(phone[1].rows[0].panels[0].slots.caption).toBeNull();
+    expect(phone.flatMap((scene) => scene.rows[0].panels).filter((panel) => panel.image === reviewed)).toHaveLength(1);
+    expect(directScenes({ ...input, mobile: false })).toEqual(desktop);
+  });
+
+  it('rotates at least three phone compositions with no adjacent repeat', () => {
+    const splits = directScenes({ ...sampleDay, mobile: true }).map(({ rows }) => rows[0].split);
+    for (let i = 1; i < splits.length; i++) expect.soft(splits[i], `stage ${i + 1}`).not.toBe(splits[i - 1]);
+    expect(new Set(splits).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('changes phone opening shot when unused reviewed activity or emotion art offers an alternative', () => {
+    const used = new Set<string>();
+    const library: StoryboardManifest = sampleDay.manifest;
+    let previousShot: string | undefined;
+    for (const [i, { rows }] of directScenes({ ...sampleDay, mobile: true }).entries()) {
+      const opener = rows[0].panels[0];
+      const activity = classifyStage(sampleDay.stages[i], sampleDay.dateVibe, library);
+      const hasAlternative = library.sets.filter(({ id }) => id === activity || id === 'emotion').some(({ shots }) =>
+        Object.entries(shots).some(([shot, images]) => shot !== previousShot && shot !== 'tall'
+          && images.some(({ src, mobileCaption }) => mobileCaption && !used.has(src))));
+      if (hasAlternative) expect.soft(opener.shot, `stage ${i + 1}`).not.toBe(previousShot);
+      if (opener.image) used.add(opener.image.src);
+      previousShot = opener.shot;
+    }
+  });
+
+  it('keeps all seven phone caption slots in the visible, reviewed opener art, including past stages with photos', () => {
+    const photos = new Map(sampleDay.stages.slice(0, 3).map(({ id }) => [id, [`/api/media/log/${id}`]]));
+    for (const { rows, stageId } of directScenes({ ...sampleDay, mobile: true, photos })) {
+      const row = rows[0];
+      const { image, photo, slots } = row.panels[0];
+      expect.soft(row.captionOpener, stageId).toBe(true);
+      expect.soft(photo, stageId).toBeUndefined();
+      expect.soft(image?.mobileCaption, stageId).toBeDefined();
+      expect.soft(slots, stageId).toEqual({ caption: image?.mobileCaption });
+      for (const width of [337, 352]) {
+        const frame = { width, height: width * (row.panels[0].shot === 'close' ? 0.7 : 0.6) - 4 };
+        const cut = row.gutter === 'diagonal' ? 'bottom' : undefined;
+        expect.soft(sceneLetteringRect(slots.caption ?? null, frame, image, cut, 'caption', true), stageId).not.toBeNull();
+      }
+    }
+  });
+
+  it('keeps the complete seven-stage desktop direction', () => {
+    const desktop = directScenes({ ...sampleDay, mobile: false });
+    expect(createHash('sha256').update(JSON.stringify(desktop)).digest('hex')).toMatchInlineSnapshot(`"c5489f5cbb404f618e9da254137e648b85c9df41321239fc0354eff1f4087b80"`);
+  });
+
+  it('keeps the reviewed opener when a past phone scene only has wide art for its detail', () => {
+    const insert = { ...art('meal/insert.webp'), mobileCaption: [0.03, 0.03, 0.4, 0.25] };
+    const [scene] = directScenes({
+      stages: [stage('meal', 'food')], states: ['past'], dateVibe: null, seed: 7, mobile: true,
+      manifest: withArt({ meal: { insert: [insert], wide: [art('meal/wide.webp')] } }),
+      photos: new Map([['meal', ['/api/media/log/meal']]]),
+    });
+    expect(scene.rows[0].panels[0]).toMatchObject({ image: insert, slots: { caption: insert.mobileCaption } });
+    expect(scene.rows[0].panels[1].photo).toBe('/api/media/log/meal');
+  });
+
+  it('follows the stage vibe’s opening-shot preference among reviewed activity panels', () => {
+    const [wide, close] = ['wide', 'close'].map((shot) => ({
+      ...art(`anniversary/${shot}.webp`), mobileCaption: [0.03, 0.03, 0.4, 0.25],
+    }));
+    const [scene] = directScenes({
+      stages: [stage('gift', 'surprise')], states: ['upcoming'], dateVibe: null, seed: 7, mobile: true,
+      manifest: withArt({ anniversary: { wide: [wide], close: [close] } }),
+    });
+    expect(scene.rows[0].panels[0].image).toBe(close);
   });
 
   it('uses emotion for missing shots and never reuses a path, even across sets', () => {

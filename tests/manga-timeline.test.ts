@@ -173,6 +173,17 @@ describe('Anime day', () => {
     expect(todoPanel?.slots.cloud).toBeNull();
   });
 
+  it.each(['past', 'upcoming'] as const)('frames fallback phone lettering as a panel in a %s scene', (state) => {
+    const st = { ...stage('Bảo tàng', 'main', 9), description: 'Nhớ mang nước',
+      todos: [{ id: 'ticket', text: 'Mua vé', doneByA: false, doneByB: false }] };
+    const [scene] = directScenes({ stages: [st], states: [state], manifest, seed: date.id, dateVibe: date.vibe, mobile: true });
+    const html = renderToStaticMarkup(React.createElement(MangaScene, {
+      scene, stage: st, index: 0, dateId: date.id, nowMs: Date.parse(at(9)), viewerId: 'partner_a',
+      expanded: true, onToggleExpand: vi.fn(), onToggleTodo: vi.fn(),
+    }));
+    expect(html).toMatch(/class="manga-phone-lettering-panel"[^>]*>[\s\S]*?data-slot="kakimoji"[\s\S]*?Nhớ mang nước[\s\S]*?Mua vé/);
+  });
+
   it('teases the next upcoming chapter from the full date list using Vietnamese calendar days', () => {
     const nowMs = Date.parse(at(23));
     const archive = { ...date, id: 'old', createdAt: at(6, 16), status: 'archived' as const };
