@@ -167,6 +167,7 @@ Codex là họa sĩ duy nhất. Thư viện tranh theo nhóm được ghi trong 
 3. **Đạo diễn phân cảnh.**
    - Chọn tranh theo nhóm, vị trí khung trong cảnh và seed.
    - Không lặp tranh trong một ngày; nếu nhóm thiếu tranh thì lấy từ bộ cảm xúc.
+   - Nếu bộ cảm xúc cũng hết (Jue chọn "gọn khung", 19/11): không để khung trống. Khung không có tranh bị bỏ khỏi hàng; khung còn lại chiếm cả hàng và nhận hết chữ của chặng. Chặng không còn tranh nào thành một khung chữ: caption và chữ hiệu ứng trên nền chấm (desktop), hoặc caption kèm dải chữ hiệu ứng, không khung trống (điện thoại).
    - Kết quả ổn định: cùng một chặng luôn ra cùng một cảnh.
 4. **Ảnh thật thành khung manga.**
    - Khi chặng đã xong và hai bạn có ảnh chụp trong khung giờ của chặng (ảnh thử thách ngẫu nhiên, ảnh scrapbook), app lọc ảnh thành nét mực và tông chấm, rồi đặt vào khung cận hoặc khung đặc tả của chặng đó.

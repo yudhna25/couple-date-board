@@ -76,13 +76,25 @@ function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, let
     };
   }, [image, cutEdge, slots, captionOpener, letteringBeside]);
 
-  const boxes = (Object.keys(slots) as Slot[]).map((slot) => (
+  const box = (slot: Slot) => (
     <div key={slot} className="manga-scene-lettering" data-slot={slot}>{lettering[slot]}</div>
-  ));
+  );
+  const keys = Object.keys(slots) as Slot[];
+  const boxes = keys.map(box);
+  // Phones: the caption stays with its panel and every other word goes on the lettering panel below.
+  const rest = keys.filter((slot) => slot !== 'caption');
+  const phoneLettering = (
+    <>
+      {'caption' in slots && box('caption')}
+      {rest.length > 0 && <div className="manga-phone-lettering-panel">{rest.map(box)}</div>}
+    </>
+  );
+  // A phone panel with no art left is lettering only: no empty tone frame holds its place.
+  const drawn = Boolean(image || photo);
   const frame = (
     <div className="manga-scene-panel" data-shot={shot} data-cut-edge={cutEdge}
       data-caption-opener={captionOpener || undefined} ref={container}>
-      <div className="manga-scene-frame">
+      {(drawn || !phone) && <div className="manga-scene-frame">
         <div className="manga-scene-media" ref={media} role={photo ? 'img' : undefined} aria-label={photo ? 'Ảnh kỷ niệm' : undefined}>
           {photo ? <MangaPhoto key={photo} src={photo} /> : image ? (
             // eslint-disable-next-line @next/next/no-img-element -- The manifest's source dimensions define the crop and slots.
@@ -92,10 +104,8 @@ function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, let
             <MangaInk className="manga-scene-tone" kind="tone" seed={seed} options={{ value: 0.09, gradient: 'seeded-edge' }} />
           )}
         </div>
-      </div>
-      {!letteringBeside && (phone && !('caption' in slots)
-        ? <div className="manga-phone-lettering-panel">{boxes}</div>
-        : boxes)}
+      </div>}
+      {!letteringBeside && (phone ? phoneLettering : boxes)}
     </div>
   );
   return letteringBeside ? (

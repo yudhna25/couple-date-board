@@ -112,19 +112,22 @@ describe('manga storyboard', () => {
     expect(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, 'spicy_30', permissive)).toBe('romance');
   });
 
-  it('keeps stage order and gives only live scenes a third panel, even with empty shots', () => {
+  it('keeps stage order and folds an empty library into one lettering panel, plus the live payoff', () => {
     expect(directScenes({ stages: [], states: [], dateVibe: null, seed: 7, manifest })).toEqual([]);
     const stages = [stage('museum')];
     for (const state of ['upcoming', 'live', 'past'] as const) {
       const [scene] = directScenes({ stages, states: [state], dateVibe: null, seed: 7, manifest });
       expect(scene).toMatchObject({ stageId: 'museum', state });
-      expect(scene.rows.flatMap((row) => row.panels)).toHaveLength(state === 'live' ? 3 : 2);
+      expect(scene.rows.flatMap((row) => row.panels)).toHaveLength(state === 'live' ? 2 : 1);
+      expect(Object.keys(scene.rows[0].panels[0].slots)).toEqual(expect.arrayContaining(['caption', 'kakimoji']));
     }
   });
 
   it('varies consecutive openings, shots and row splits over 12 stages', () => {
     const stages = Array.from({ length: 12 }, (_, i) => stage(String(i), i < 6 ? 'move' : 'chill'));
-    const scenes = directScenes({ stages, states: statesFor(12, 4), dateVibe: null, seed: 7, manifest });
+    const many = (set: string) => Object.fromEntries((['wide', 'insert', 'close', 'tall'] as const)
+      .map((shot) => [shot, Array.from({ length: 8 }, (_, i) => art(`${set}/${shot}-${i}.webp`))]));
+    const scenes = directScenes({ stages, states: statesFor(12, 4), dateVibe: null, seed: 7, manifest: withArt({ ride: many('ride'), park: many('park') }) });
     expect(scenes.map((scene) => scene.stageId)).toEqual(stages.map(({ id }) => id));
     const rows = scenes.flatMap((scene) => scene.rows);
     const shots = rows.flatMap((row) => row.panels.map((panel) => panel.shot));
@@ -262,7 +265,8 @@ describe('manga storyboard', () => {
     const panels = scenes.flatMap((scene) => scene.rows.flatMap((row) => row.panels));
     const paths = panels.flatMap((panel) => panel.image ? [panel.image.src] : []);
     expect(paths).toEqual(['cinema/theatre.webp', 'emotion/blush.webp']);
-    expect(panels.filter((panel) => panel.image === null)).toHaveLength(5);
+    expect(panels.filter((panel) => panel.image === null)).toHaveLength(3);
+    for (const scene of scenes) expect(scene.rows[0].panels.every((panel) => panel.image) || scene.rows[0].panels.length === 1).toBe(true);
   });
 
   it('varies equally suitable artwork by seed', () => {
@@ -336,7 +340,8 @@ describe('manga storyboard', () => {
     ]);
     const [past, secondPast, live, upcoming] = directScenes({
       stages: Array.from(photos.keys(), (id) => stage(id)), states: statesFor(4, 2),
-      dateVibe: null, seed: 7, manifest, photos,
+      dateVibe: null, seed: 7, photos,
+      manifest: withArt({ museum: { wide: Array.from({ length: 4 }, (_, i) => art(`museum/wide-${i}.webp`)) } }),
     });
     expect(past.rows[0].panels[0].slots.caption).toBeTruthy();
     expect(past.rows[0].panels[1]).toEqual({
@@ -383,6 +388,50 @@ describe('Anime panel manifest', () => {
       expect([...focus, ...safe].every((fraction) => fraction >= 0 && fraction <= 1)).toBe(true);
       expect(safe[0] + safe[2]).toBeLessThanOrEqual(1);
       expect(safe[1] + safe[3]).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('a long day that outruns the art library', () => {
+  // Twelve stops in one town, mostly cafés: more panels than the shipped library holds unused.
+  const titles = [
+    'Cà phê sáng phố cổ', 'Cà phê muối bên sông', 'Dạo phố đèn lồng', 'Cà phê trứng gác mái', 'Ăn cao lầu',
+    'Cà phê view ruộng', 'Thả đèn hoa đăng', 'Cà phê acoustic', 'Ăn bánh mì Phượng', 'Cà phê khuya',
+    'Dạo chợ đêm', 'Cà phê cuối ngày',
+  ];
+  const vibes: StageVibe[] = ['food', 'food', 'chill', 'food', 'food', 'chill', 'surprise', 'food', 'food', 'food', 'chill', 'food'];
+  const longDay = {
+    stages: titles.map((title, i) => ({
+      id: `h${i}`, title, vibe: vibes[i], locationName: 'Phố cổ Hội An',
+      description: i % 3 === 0 ? 'Nhớ mang áo khoác' : undefined,
+      todos: i % 4 === 0 ? [{ id: `t${i}`, text: 'Đặt bàn', doneByA: false, doneByB: false }] : undefined,
+    })),
+    states: statesFor(12, 6), dateVibe: null, seed: 'hoi-an', manifest: animeManifest as StoryboardManifest,
+  };
+
+  it.each([false, true])('never leaves an empty art frame (mobile: %s)', (mobile) => {
+    const scenes = directScenes({ ...longDay, mobile });
+    const seen = new Set<string>();
+    for (const { rows, stageId } of scenes) {
+      const [lead] = rows;
+      expect(Object.keys(lead.panels.flatMap((panel) => Object.keys(panel.slots)).reduce((all, slot) => ({ ...all, [slot]: true }), {})), stageId)
+        .toContain('caption');
+      for (const row of rows) {
+        const drawn = row.panels.filter((panel) => panel.image || panel.photo);
+        if (row.panels.length > 1) expect(drawn, `${stageId} ${row.split}`).toHaveLength(row.panels.length);
+        for (const panel of row.panels) {
+          if (panel.image || panel.photo) continue;
+          // An undrawn panel only survives alone, as lettering (the stage's caption and SFX, or the live いま!!), never as a hole.
+          expect(row.panels, `${stageId} undrawn panel shares a row`).toHaveLength(1);
+          const words = row === lead ? ['caption', 'kakimoji'] : ['kakimoji'];
+          expect(Object.keys(panel.slots), `${stageId} blank tone panel`).toEqual(expect.arrayContaining(words));
+        }
+        for (const panel of drawn) {
+          const src = panel.image?.src ?? panel.photo!;
+          expect(seen.has(src), `${src} repeats`).toBe(false);
+          seen.add(src);
+        }
+      }
     }
   });
 });

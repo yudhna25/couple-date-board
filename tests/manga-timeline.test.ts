@@ -184,6 +184,19 @@ describe('Anime day', () => {
     expect(html).toMatch(/class="manga-phone-lettering-panel"[^>]*>[\s\S]*?data-slot="kakimoji"[\s\S]*?Nhớ mang nước[\s\S]*?Mua vé/);
   });
 
+  it('letters a phone stage with no art left without an empty tone frame', () => {
+    const st = { ...stage('Bảo tàng', 'main', 9), description: 'Nhớ mang nước',
+      todos: [{ id: 'ticket', text: 'Mua vé', doneByA: false, doneByB: false }] };
+    const [scene] = directScenes({ stages: [st], states: ['upcoming'], manifest: { version: 1, sets: [] }, seed: date.id, dateVibe: date.vibe, mobile: true });
+    const html = renderToStaticMarkup(React.createElement(MangaScene, {
+      scene, stage: st, index: 0, dateId: date.id, nowMs: Date.parse(at(8)), viewerId: 'partner_a',
+      expanded: true, onToggleExpand: vi.fn(), onToggleTodo: vi.fn(),
+    }));
+    expect(html).not.toContain('manga-scene-tone');
+    expect(html).toContain('data-slot="caption"');
+    expect(html).toMatch(/class="manga-phone-lettering-panel"[^>]*>[\s\S]*?data-slot="kakimoji"[\s\S]*?Nhớ mang nước[\s\S]*?Mua vé/);
+  });
+
   it('teases the next upcoming chapter from the full date list using Vietnamese calendar days', () => {
     const nowMs = Date.parse(at(23));
     const archive = { ...date, id: 'old', createdAt: at(6, 16), status: 'archived' as const };

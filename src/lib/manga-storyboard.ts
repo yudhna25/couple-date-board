@@ -2,7 +2,7 @@ import type { DateStage, IntimacyLevel, StageVibe } from '@/types/domain';
 
 export type Shot = 'wide' | 'insert' | 'close' | 'tall';
 const phoneSplits = ['phone-slanted', 'phone-two-up', 'phone-stacked'] as const;
-export type Split = 'full' | '55/45' | '40/60' | '50/50-diagonal' | '64/36' | 'inset' | typeof phoneSplits[number];
+export type Split = 'full' | '55/45' | '40/60' | '50/50-diagonal' | '64/36' | 'inset' | typeof phoneSplits[number] | 'phone-single';
 export type Slot = 'caption' | 'kakimoji' | 'balloon' | 'cloud';
 export type SceneState = 'past' | 'live' | 'upcoming';
 export type SlotRect = readonly [x: number, y: number, width: number, height: number];
@@ -206,6 +206,35 @@ function letterPair(stage: StoryboardStage, opening: IllustratedPanel, detail: I
   if (stage.todos?.length) detail.slots.cloud = null;
 }
 
+const SLOT_ORDER: readonly Slot[] = ['caption', 'kakimoji', 'balloon', 'cloud'];
+
+/**
+ * When the library runs out (no repeats in a day), an undrawn panel never holds a place in a row:
+ * the drawn panel takes the whole row and every word of the stage. A stage with no art left becomes
+ * one lettering panel (caption and SFX on tone; on phones, lettering without an empty frame).
+ */
+function compactRow(row: Row, mobile: boolean): Row {
+  const drawn = row.panels.filter((panel) => panel.image || panel.photo);
+  if (drawn.length === row.panels.length) return row;
+  const lead = drawn[0] ?? row.panels[0];
+  const keys = SLOT_ORDER.filter((slot) => row.panels.some((panel) => slot in panel.slots));
+  if (!keys.includes('kakimoji')) keys.splice(1, 0, 'kakimoji');
+  const image = lead.photo ? null : lead.image ?? null;
+  // Desktop letters over the art's safe area (or the whole tone of a lettering panel); phones letter beside it.
+  const area = mobile || lead.photo ? null : letteringArea(lead as IllustratedPanel);
+  const speaks = Boolean(image) && lead.shot !== 'insert';
+  // Share the art (or tone) only among words that may sit on it; the rest go to the strip, not into idle slices.
+  const over = keys.filter((slot) => slot === 'caption' || slot === 'kakimoji' || (slot === 'balloon' && speaks));
+  const slots = placeSlots(area, over);
+  for (const slot of keys) if (!(slot in slots)) slots[slot] = null;
+  const caption = mobile ? image?.mobileCaption : undefined;
+  if (caption) slots.caption = [caption[0], caption[1], caption[2], caption[3]];
+  return {
+    split: mobile ? 'phone-single' : 'full', gutter: 'straight', panels: [{ ...lead, slots } as Panel],
+    ...(caption ? { captionOpener: true as const } : {}),
+  };
+}
+
 export function directScenes({ stages, states, dateVibe, seed, manifest, photos, mobile = false }: DirectScenesInput): Scene[] {
   const byId = new Map(manifest.sets.filter((set) => allowed(set, dateVibe)).map((set) => [set.id, set]));
   const emotion = byId.get('emotion');
@@ -275,6 +304,7 @@ export function directScenes({ stages, states, dateVibe, seed, manifest, photos,
       payoff.slots = placeSlots(letteringArea(payoff), ['kakimoji']);
       rows.push({ split: 'full', gutter: 'straight', panels: [payoff] });
     }
+    rows[0] = compactRow(row, mobile);
     return { stageId, state, rows };
   });
 }
