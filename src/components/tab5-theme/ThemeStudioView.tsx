@@ -9,6 +9,7 @@ import {
 import { CoupleArt } from '@/components/CoupleArt';
 import { rebaseThemeEdit } from '@/lib/theme-edit';
 import type { ApplyScope, ArtStyle, FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
+import './theme-studio-manga.css';
 
 export interface ThemeStudioViewProps {
   theme: ThemeConfig;
@@ -43,6 +44,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
 
   const dirty = !themesEqual(draft, saved);
   const style = resolveArtStyle(draft.artStyle);
+  // Manga page marks (設定, kana, 選 seal, screentone swatches) follow the world being shown.
+  const manga = style === 'anime';
   const world = getArtWorld(style);
   const accentOnly = world.paletteScope === 'accent';
   const customColorKeys = accentOnly ? ['--hot'] as const : CUSTOM_COLOR_KEYS;
@@ -153,13 +156,14 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
     <section className="theme-studio" aria-labelledby={`${id}-heading`}>
       <div className="page-head">
         <h2 id={`${id}-heading`} className="display-title page-title">Giao diện</h2>
+        {manga ? <span className="manga-vjp" aria-hidden="true">設定</span> : null}
         <p className="page-lead">Chọn thế giới của hai đứa, rồi pha chút màu riêng. Xem ngay khi chọn, Lưu để giữ lại.</p>
         {onReplayIntro ? <button type="button" className="tactile-btn ghost theme-replay" onClick={onReplayIntro}>Xem lại intro</button> : null}
       </div>
 
       <form onSubmit={handleApply} className="theme-form" aria-busy={saving} aria-describedby={error ? `${id}-error` : undefined}>
         <fieldset className="tactile-card" disabled={saving}>
-          <legend className="display-title card-title">Thế giới của hai đứa</legend>
+          <legend className="display-title card-title">Thế giới của hai đứa{manga ? <i className="manga-kana" aria-hidden="true">ワールド</i> : null}</legend>
           <div className="art-world-grid">
             {ART_STYLES.map((key) => {
               const option = getArtWorld(key);
@@ -174,6 +178,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   </span>
                   <span className="art-world-label"><span>{option.label}</span><span className="art-world-check" aria-hidden="true">{style === key ? '✓' : '○'}</span></span>
                   <span id={`${id}-${key}-description`} className="art-world-description">{option.description}</span>
+                  {manga && style === key ? <span className="manga-select-seal" aria-hidden="true">選</span> : null}
                 </label>
               );
             })}
@@ -191,7 +196,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         </div>
 
         <fieldset className="tactile-card" disabled={saving}>
-          <legend className="display-title card-title">Bảng màu</legend>
+          <legend className="display-title card-title">{manga ? 'Màu điểm' : 'Bảng màu'}{manga ? <i className="manga-kana" aria-hidden="true">特色</i> : null}</legend>
+          {manga ? <p className="manga-palette-hint">Trang manga in hai màu: mực đen và một màu điểm. Màu bạn chọn tô cho chữ hiệu ứng, con dấu và tim trên logo.</p> : null}
           <div className="palette-grid">
             {(Object.keys(palettes) as Array<Exclude<PalettePreset, 'custom'>>).map((key) => {
               const colors = resolveThemeVariables({ ...draft, palettePreset: key });
@@ -200,7 +206,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   style={{ background: colors['--bg'], color: colors['--ink'], borderColor: colors['--border'] }}>
                   <input type="radio" name="palette" value={key} className="visually-hidden" checked={draft.palettePreset === key}
                     onChange={() => edit((current) => ({ ...current, palettePreset: key }))} />
-                  <span className="palette-sign" aria-hidden="true" style={{ background: colors['--sun'], borderColor: colors['--border'] }}>
+                  <span className="palette-sign" aria-hidden="true"
+                    style={{ background: colors['--sun'], borderColor: colors['--border'], ...(manga ? { '--sw': colors['--hot'] } : {}) } as React.CSSProperties}>
                     <span className="palette-ribbon" style={{ background: colors['--hot'], borderColor: colors['--border'] }} />
                     <span className="palette-dot" style={{ background: colors['--violet'], borderColor: colors['--border'] }} />
                   </span>
@@ -234,7 +241,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         </fieldset>
 
         <fieldset className="tactile-card" disabled={saving}>
-          <legend className="display-title card-title">Phông chữ</legend>
+          <legend className="display-title card-title">Phông chữ{manga ? <i className="manga-kana" aria-hidden="true">書体</i> : null}</legend>
           <div className="font-grid">
             {(Object.keys(FONT_PAIRS) as FontPair[])
               .sort((a, b) => Number(b === world.fontPair) - Number(a === world.fontPair))
