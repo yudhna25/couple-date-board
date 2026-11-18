@@ -1,7 +1,7 @@
 import type { ArtStyle, FontPair } from '@/types/domain';
 import { DEFAULT_TOKENS } from './defaults';
 import { WORLD_PACKS, getWorldPack, type WorldPack } from './index';
-import type { WorldTokenKey } from './types';
+import type { AccentPresets, WorldTokenKey } from './types';
 
 /** Keep the original paths and dimensions: saved stickers also use these keys. */
 export const ILLUSTRATION_ART = {
@@ -35,6 +35,7 @@ export interface ArtWorld {
   readonly label: string;
   readonly description: string;
   readonly paletteLabel: string;
+  readonly accentPresets: AccentPresets;
   readonly paletteScope: NonNullable<WorldPack['paletteScope']>;
   readonly fontPair: FontPair;
   readonly fonts: { readonly display: string; readonly body: string };
@@ -66,7 +67,7 @@ function defineWorld(pack: (typeof WORLD_PACKS)[number]): ArtWorld {
   ) as Record<ArtKey, ArtAsset>;
   return {
     id: pack.id, label: pack.label, description: pack.description, paletteLabel: pack.paletteLabel,
-    paletteScope: pack.paletteScope ?? 'all',
+    paletteScope: pack.paletteScope ?? 'all', accentPresets: pack.accentPresets ?? {},
     fontPair: pack.fontPair, fonts: pack.fonts, readableToggle: pack.readableToggle === true, art,
     vars: { ...DEFAULT_TOKENS, ...pack.tokens, ...pack.colors,
       ...softShadows(pack.id === 'cyberpunk' ? '#000000' : pack.colors['--ink']),

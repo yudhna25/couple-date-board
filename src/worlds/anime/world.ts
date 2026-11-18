@@ -9,6 +9,13 @@ export const animeWorld: WorldPack = {
   introFit: { girl: { scale: 0.98, dx: 10, dy: 0 }, boy: { scale: 1.02, dx: -10, dy: 0 } },
   ...{ id: 'anime', label: 'Anime / Manga', description: 'Minthư × Jue, giấy ngà và nét mực manga.', paletteLabel: 'Mực & đỏ rượu', fontPair: 'editorial' },
   paletteScope: 'accent',
+  // The approved spot inks (Màu điểm); each reads at least 3:1 on the paper.
+  accentPresets: {
+    warm_sun: { label: 'Đỏ rượu', hot: '#B3243A' },
+    romantic_rose: { label: 'Hồng', hot: '#D9547A' },
+    midnight_cocktail: { label: 'Matcha', hot: '#2E7D5B' },
+    ocean_breeze: { label: 'Lam biển', hot: '#2F5DA8' },
+  },
   fonts: { display: 'Noto Serif', body: 'Be Vietnam Pro' },
   colors: {
     '--bg': '#FCFBF8', '--card': '#FCFBF8', '--ink': '#121012', '--muted': '#54474C',

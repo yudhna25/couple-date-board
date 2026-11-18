@@ -1,4 +1,6 @@
-import type { FontPair } from '@/types/domain';
+import type { FontPair, PalettePreset } from '@/types/domain';
+
+export type AccentPresets = Partial<Record<Exclude<PalettePreset, 'custom'>, { label: string; hot: string }>>;
 import type { ArtColorToken, WorldToken } from './art-worlds';
 
 export type WorldTokenKey = WorldToken | '--font-jp' | '--font-num';
@@ -47,6 +49,8 @@ export interface WorldPack {
   description: string;
   paletteLabel: string;
   paletteScope?: 'all' | 'accent';
+  /** With paletteScope 'accent', each preset only supplies a spot ink; name it for that ink. */
+  accentPresets?: AccentPresets;
   fontPair: FontPair;
   fonts: { display: string; body: string };
   colors: Record<ArtColorToken, string>;

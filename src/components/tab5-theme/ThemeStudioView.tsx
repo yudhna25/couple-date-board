@@ -54,6 +54,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const adjustedCard = !accentOnly && draft.palettePreset === 'custom'
     && normalizeCustomColor(draft.customVars?.['--card']) !== undefined
     && normalizeCustomColor(draft.customVars?.['--card']) !== vars['--card'];
+  const customSpot = normalizeCustomColor(draft.customVars?.['--hot']);
+  const adjustedSpot = accentOnly && draft.palettePreset === 'custom' && customSpot !== undefined && customSpot !== vars['--hot'];
 
   // Board refreshes can bring a newer saved theme while this tab is open.
   useEffect(() => {
@@ -236,6 +238,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
               </div>
               {!accentOnly ? <p className="theme-color-help">Màu chữ tự cân để dễ đọc trên nền và thẻ.</p> : null}
               {adjustedCard ? <p className="theme-color-help" role="status">Màu thẻ đang dùng màu nền để giữ chữ rõ. Chọn hai màu nền gần nhau để pha riêng màu thẻ.</p> : null}
+              {adjustedSpot ? <p className="theme-color-help" role="status">Màu điểm này quá nhạt trên giấy nên được in đậm hơn để con dấu và chữ hiệu ứng vẫn rõ.</p> : null}
             </>
           ) : null}
         </fieldset>

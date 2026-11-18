@@ -150,7 +150,17 @@ function readableColor(candidates: string[], surfaces: string[], minimum = 4.5):
 /** warm_sun is the existing default key; with artStyle it means that world's default. */
 export function getPalettePresets(artStyle?: unknown): typeof PALETTE_PRESETS {
   const world = getArtWorld(artStyle);
-  return { ...PALETTE_PRESETS, warm_sun: { label: world.paletteLabel, vars: world.vars } };
+  const presets: typeof PALETTE_PRESETS = { ...PALETTE_PRESETS, warm_sun: { label: world.paletteLabel, vars: world.vars } };
+  for (const [key, accent] of Object.entries(world.accentPresets) as [keyof typeof presets, { label: string; hot: string }][]) {
+    presets[key] = { label: accent.label, vars: { ...presets[key].vars, '--hot': accent.hot } };
+  }
+  return presets;
+}
+
+function mixHex(from: string, to: string, amount: number): string {
+  const channel = (offset: number) => Math.round(parseInt(from.slice(offset, offset + 2), 16) * (1 - amount)
+    + parseInt(to.slice(offset, offset + 2), 16) * amount).toString(16).padStart(2, '0');
+  return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
 }
 
 export function resolveThemeVariables(config: ThemeConfig): Record<string, string> {
@@ -171,7 +181,13 @@ export function resolveThemeVariables(config: ThemeConfig): Record<string, strin
   }
 
   let surfaces = [vars['--bg'], vars['--card']];
-  if (!accentOnly) {
+  if (accentOnly) {
+    // Stamps, seals and SFX print in the spot ink: deepen it toward the ink until it reads on paper.
+    const spot = vars['--hot'];
+    for (let step = 1; step <= 10 && surfaces.some((surface) => contrastRatio(vars['--hot'], surface) < 3); step += 1) {
+      vars['--hot'] = mixHex(spot, vars['--ink'], step / 10);
+    }
+  } else {
     const textChoices = [vars['--ink'], '#221429', '#FFFFFF', '#000000'];
     let ink = readableColor(textChoices, surfaces);
     if (!ink) {

@@ -10,6 +10,9 @@
   --page-ink: var(--ink);
   --page-paper: var(--bg);
   --page-spot: var(--hot);
+  --page-focus: var(--focus);
+  --page-display: var(--font-display);
+  --page-sans: var(--font-sans);
 }
 
 :root[data-art-style='anime'] .theme-studio .page-head {
@@ -33,6 +36,7 @@
   font: 900 11px var(--font-jp, serif);
   font-style: normal;
   letter-spacing: 0.3em;
+  white-space: nowrap;
 }
 
 /* A settings page reads as one printed page: sections are headed, not boxed. */
@@ -85,14 +89,16 @@
   display: none;
 }
 
+/* Captions share the page's type; each world shows itself in the art, not the lettering. */
 :root[data-art-style='anime'] .theme-studio .art-world-label {
   padding: 9px 10px 0;
-  font: 900 1rem/1.2 var(--font-display);
+  font: 900 1rem/1.2 var(--page-display);
 }
 
 :root[data-art-style='anime'] .theme-studio .art-world-description {
   padding: 3px 10px 10px;
   color: var(--page-ink);
+  font-family: var(--page-sans);
   font-size: 0.78rem;
   line-height: 1.45;
 }
@@ -125,7 +131,7 @@
 
 :root[data-art-style='anime'] .theme-studio .palette-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 72px));
   gap: 8px;
 }
 
@@ -207,7 +213,21 @@
   text-align: right;
 }
 
-:root[data-art-style='anime'] .theme-studio :is(.art-world-card, .palette-card, .font-card):focus-within {
-  outline: 3px solid var(--page-spot);
+:root[data-art-style='anime'] .theme-studio :is(.art-world-card, .palette-card, .font-card):has(input:focus-visible) {
+  outline: 3px solid var(--page-focus);
   outline-offset: 3px;
+}
+
+@media (min-width: 760px) {
+  :root[data-art-style='anime'] .theme-studio .art-world-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Forced colours drop shadows and backgrounds: mark the chosen world, spot ink and font with a system outline. */
+@media (forced-colors: active) {
+  :root[data-art-style='anime'] .theme-studio :is(.art-world-card.is-on, .palette-card.is-on .palette-sign, .font-card.is-on) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
 }

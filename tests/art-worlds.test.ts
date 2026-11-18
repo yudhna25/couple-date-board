@@ -64,8 +64,8 @@ describe('world theme resolution', () => {
   } as const;
 
   it.each([
-    ['warm_sun', '#B3243A'], ['romantic_rose', '#C92A42'],
-    ['midnight_cocktail', '#FF3E7F'], ['ocean_breeze', '#FF6B6B'],
+    ['warm_sun', '#B3243A'], ['romantic_rose', '#D9547A'],
+    ['midnight_cocktail', '#2E7D5B'], ['ocean_breeze', '#2F5DA8'],
   ] as const)('keeps the anime world tokens with the %s spot color', (palettePreset, hot) => {
     const world = getArtWorld('anime');
     expect(resolveThemeVariables(theme('anime', { palettePreset, fontPair: world.fontPair })))
@@ -73,8 +73,9 @@ describe('world theme resolution', () => {
   });
 
   it.each([
-    ['#fff', '#FFFFFF'], ['#000', '#000000'],
-    ['#abc', '#AABBCC'], ['red', '#B3243A'], [undefined, '#B3243A'],
+    // Spots too pale for paper are deepened; tests/theme-studio-manga.test.ts covers those.
+    ['#a13', '#AA1133'], ['#000', '#000000'],
+    ['#2f5da8', '#2F5DA8'], ['red', '#B3243A'], [undefined, '#B3243A'],
   ] as const)('only accepts a valid custom anime spot color (%s)', (spot, hot) => {
     const world = getArtWorld('anime');
     const vars = resolveThemeVariables(theme('anime', {
@@ -270,7 +271,7 @@ describe('Studio drafts', () => {
 
   it('uses resolved anime paper, ink and custom spot in the Studio preview', () => {
     const draft = theme('anime', {
-      palettePreset: 'custom', customVars: { '--bg': '#000', '--card': '#fff', '--hot': '#abc' },
+      palettePreset: 'custom', customVars: { '--bg': '#000', '--card': '#fff', '--hot': '#a13' },
     });
     const html = renderToStaticMarkup(React.createElement(ThemeStudioView, {
       theme: draft, onSaveTheme: async () => {}, onPreviewTheme: () => {},
@@ -279,7 +280,7 @@ describe('Studio drafts', () => {
     expect(preview).toContain('--bg:#FCFBF8');
     expect(preview).toContain('--card:#FCFBF8');
     expect(preview).toContain('--ink:#121012');
-    expect(preview).toContain('--hot:#AABBCC');
+    expect(preview).toContain('--hot:#AA1133');
     for (const [key, value] of Object.entries(resolveThemeVariables(draft))) {
       expect(preview).toContain(`${key}:${value.replaceAll("'", '&#x27;')}`);
     }

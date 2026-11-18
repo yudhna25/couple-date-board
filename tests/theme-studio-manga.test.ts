@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { getArtWorld } from '@/lib/art-worlds';
+import { contrastRatio, getPalettePresets, resolveThemeVariables } from '@/lib/theme';
 import type { ThemeConfig } from '@/types/domain';
 
 const theme = (artStyle: string): ThemeConfig => ({
@@ -45,5 +46,46 @@ describe('Theme studio in the manga world', () => {
       expect(html).not.toMatch(/manga-vjp|manga-kana|manga-select-seal|--sw:|Màu điểm|Trang manga/);
       expect(html).toMatch(/<legend class="display-title card-title">Bảng màu</);
     }
+  });
+});
+
+describe('Manga spot colours', () => {
+  const paper = '#FCFBF8';
+  const spot = (palettePreset: string, customVars?: Record<string, string>) =>
+    resolveThemeVariables({ ...theme('anime'), palettePreset, customVars } as ThemeConfig)['--hot'];
+
+  it('offers the approved spot inks, named for the colour they print', () => {
+    const presets = getPalettePresets('anime');
+    expect(Object.fromEntries(Object.entries(presets).map(([key, { label, vars }]) => [key, [label, vars['--hot']]]))).toEqual({
+      warm_sun: ['Đỏ rượu', '#B3243A'],
+      romantic_rose: ['Hồng', '#D9547A'],
+      midnight_cocktail: ['Matcha', '#2E7D5B'],
+      ocean_breeze: ['Lam biển', '#2F5DA8'],
+    });
+    for (const key of Object.keys(presets)) expect(contrastRatio(spot(key), paper), key).toBeGreaterThanOrEqual(3);
+    expect(spot('ocean_breeze')).toBe('#2F5DA8');
+  });
+
+  it('keeps the other worlds on their full palettes', () => {
+    expect(getPalettePresets('illustration').ocean_breeze.label).toBe('Biển nhạt');
+    expect(getPalettePresets('pixel').romantic_rose.label).toBe('Hồng & matcha');
+  });
+
+  it('deepens a custom spot too pale to print on paper, and keeps one that already reads', () => {
+    for (const pale of ['#FCFBF8', '#FFFFFF', '#FFE4EC']) {
+      const hot = spot('custom', { '--hot': pale });
+      expect(hot).not.toBe(pale);
+      expect(contrastRatio(hot, paper), pale).toBeGreaterThanOrEqual(3);
+    }
+    expect(spot('custom', { '--hot': '#2F5DA8' })).toBe('#2F5DA8');
+  });
+
+  it('tells the couple when their custom spot was deepened', () => {
+    const html = renderToStaticMarkup(React.createElement(ThemeStudioView, {
+      theme: { ...theme('anime'), palettePreset: 'custom', customVars: { '--hot': '#FFE4EC' } } as ThemeConfig,
+      onSaveTheme: async () => {}, onPreviewTheme: () => {}, onReplayIntro: () => {},
+    }));
+    expect(html).toContain('Màu điểm này quá nhạt trên giấy nên được in đậm hơn để con dấu và chữ hiệu ứng vẫn rõ.');
+    expect(render('anime')).not.toContain('quá nhạt trên giấy');
   });
 });
