@@ -15,7 +15,15 @@ import { getIntroSignature, getWorldPack } from '@/worlds';
 import { WORLD_UI } from '@/worlds/ui';
 import type { ArtStyle } from '@/types/domain';
 import { INTRO_BEATS, flightSeconds, introBeats, introDuration, pullSeconds } from './sequence';
-import { MANGA_SCRIPT, mangaPage, panelActs } from './manga/script';
+import {
+  MANGA_SCRIPT,
+  avoidFaceOverlap,
+  coverCropRect,
+  mangaPage,
+  panelActs,
+  placePanelLines,
+  projectImageBox,
+} from './manga/script';
 import { mangaPanels } from './manga/MangaPanels';
 import {
   boardAct,
@@ -429,6 +437,65 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         const slot = page.boardSlot;
         if (mangaRootRef.current) mangaRootRef.current.style.transformOrigin = `${slot.x + slot.w / 2}px ${slot.y + slot.h / 2}px`;
         MANGA_SCRIPT.forEach((entry, i) => {
+          const p = page.panels[i];
+          const lineEls = mangaLineRefs.current[i] ?? [];
+          if (p) {
+            const measured = entry.sfx.map((_, j) => {
+              const el = lineEls[j];
+              if (!el || !(el.offsetWidth > 0 && el.offsetHeight > 0)) return null;
+              const fs = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(el).fontSize) : NaN;
+              return { w: el.offsetWidth, h: el.offsetHeight, fontSize: Number.isFinite(fs) && fs > 0 ? fs : undefined };
+            });
+            const extraAvoid = entry.panel === 4
+              ? [{ x: slot.x - p.x, y: slot.y - p.y, w: slot.w, h: slot.h }]
+              : [];
+            const placed = placePanelLines(entry, p, vw, { extraAvoid, measured });
+            const crop = coverCropRect(p, entry.size, entry.position);
+            const avoid = [...entry.faces.map((f) => projectImageBox(crop, f)), ...extraAvoid];
+            const order = entry.sfx
+              .map((line, j) => ({ line, j }))
+              .sort((a, b) => (a.line.kind === 'line' ? 0 : 1) - (b.line.kind === 'line' ? 0 : 1));
+            for (const { line, j } of order) {
+              const el = lineEls[j];
+              const box = placed[j];
+              if (!el || !box) continue;
+              const applyFontAndPadding = (fontSize: number, scale: number) => {
+                el.style.fontSize = `${Math.round(fontSize * 10) / 10}px`;
+                if (line.kind === 'line') {
+                  const pv = Math.max(6, Math.round(12 * scale));
+                  const ph = Math.max(4, Math.round(8 * scale));
+                  el.style.padding = `${pv}px ${ph}px`;
+                }
+              };
+              if (box.scale < 1) applyFontAndPadding(box.fontSize, box.scale);
+              let finalBox: Box = box;
+              if (el.offsetWidth > 0 && el.offsetHeight > 0) {
+                const minFont = line.kind === 'sfx' ? 18 : 12;
+                const live = avoidFaceOverlap({
+                  panel: p,
+                  textBox: { w: el.offsetWidth, h: el.offsetHeight },
+                  target: { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+                  faces: avoid,
+                  minScale: Math.min(1, minFont / box.fontSize),
+                });
+                if (live.scale < 1) {
+                  applyFontAndPadding(box.fontSize * live.scale, box.scale * live.scale);
+                  finalBox = avoidFaceOverlap({
+                    panel: p,
+                    textBox: { w: el.offsetWidth, h: el.offsetHeight },
+                    target: { x: live.x + live.w / 2, y: live.y + live.h / 2 },
+                    faces: avoid,
+                    minScale: 1,
+                  });
+                } else {
+                  finalBox = live;
+                }
+              }
+              el.style.left = `${Math.round(finalBox.x * 10) / 10}px`;
+              el.style.top = `${Math.round(finalBox.y * 10) / 10}px`;
+              avoid.push({ x: finalBox.x, y: finalBox.y, w: finalBox.w, h: finalBox.h });
+            }
+          }
           const acts = panelActs(entry, sig);
           runAct(mangaBorderRefs.current[i] as unknown as HTMLElement, acts.border);
           runAct(mangaArtRefs.current[i], acts.art);

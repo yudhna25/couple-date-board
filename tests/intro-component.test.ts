@@ -677,5 +677,120 @@ describe('Intro component', () => {
       await vi.advanceTimersByTimeAsync(total - 4210 + 50);
       expect(onComplete).toHaveBeenCalledOnce();
     });
+
+    it('renders art object-position from panel data and hot tone classes on heart SFX', () => {
+      doc.documentElement.setAttribute('data-art-style', 'anime');
+      const els = all(renderIntro());
+      const arts = els.filter((e) => cls(e).includes('manga-panel-art'));
+      expect(arts.map((a) => a.props.style?.objectPosition)).toEqual([
+        '50% 50%',
+        '50% 20%',
+        '50% 18%',
+        '50% 100%',
+      ]);
+      const lines = els.filter((e) => /(^| )manga-(sfx|line)( |$)/.test(cls(e)));
+      expect(lines.filter((l) => cls(l).includes('is-hot')).map((l) => l.props.children)).toEqual([
+        'ドキッ♡',
+        'きゅん♡',
+      ]);
+    });
+
+    it.each([
+      [375, 812],
+      [390, 844],
+      [1440, 900],
+    ])('positions every SFX and speech line at runtime inside its panel with zero face overlap at %sx%s', async (vw, vh) => {
+      const {
+        MANGA_SCRIPT,
+        boxesOverlap,
+        coverCropRect,
+        estimateMangaLineSize,
+        mangaPage,
+        projectImageBox,
+      } = await import('@/components/intro/manga/script');
+      const { introStage } = await import('@/lib/intro-stage');
+
+      win.innerWidth = vw;
+      win.innerHeight = vh;
+      doc.documentElement.setAttribute('data-art-style', 'anime');
+      setupHeroTarget();
+      renderIntro();
+      await prepIntro();
+      await vi.advanceTimersByTimeAsync(10);
+
+      const stage = introStage({
+        vw,
+        vh,
+        signRect: { x: 30, y: 120, w: 315, h: 184 },
+        girlAspect: 1,
+        boyAspect: 1,
+      });
+      const { panels, boardSlot } = mangaPage(stage, vw);
+
+      MANGA_SCRIPT.forEach((entry, i) => {
+        const panel = panels[i];
+        const crop = coverCropRect(panel, entry.size, entry.position);
+        const faces = entry.faces.map((f) => projectImageBox(crop, f));
+        const placedBoxes: { x: number; y: number; w: number; h: number }[] = [];
+
+        entry.sfx.forEach((line, j) => {
+          const hot = line.tone === 'hot' ? ' is-hot' : '';
+          const node = getNode(`manga-${line.kind} manga-${line.kind}-${entry.panel}-${j}${hot}`);
+          const left = parseFloat(node.style.left);
+          const top = parseFloat(node.style.top);
+          expect(Number.isFinite(left), `P${entry.panel}:${line.text} style.left`).toBe(true);
+          expect(Number.isFinite(top), `P${entry.panel}:${line.text} style.top`).toBe(true);
+          const base = estimateMangaLineSize(line, vw);
+          const fontSize = node.style.fontSize ? parseFloat(node.style.fontSize) : base.fontSize;
+          const scale = fontSize / base.fontSize;
+          const dim = estimateMangaLineSize(line, vw, scale);
+          const box = { x: left, y: top, w: dim.w, h: dim.h };
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.y).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.w).toBeLessThanOrEqual(panel.w + 0.5);
+          expect(box.y + box.h).toBeLessThanOrEqual(panel.h + 0.5);
+          for (const f of faces) {
+            expect(boxesOverlap(box, f), `P${entry.panel}:${line.text} at ${vw}x${vh}`).toBe(false);
+          }
+          if (entry.panel === 4) {
+            const localSlot = { x: boardSlot.x - panel.x, y: boardSlot.y - panel.y, w: boardSlot.w, h: boardSlot.h };
+            expect(boxesOverlap(box, localSlot), `P4:${line.text} behind board`).toBe(false);
+          }
+          for (const prev of placedBoxes) {
+            expect(boxesOverlap(box, prev), `P${entry.panel} sibling overlap`).toBe(false);
+          }
+          placedBoxes.push(box);
+        });
+      });
+    });
+
+    it('shrinks further if measured DOM offsetWidth still grazes a projected face after first pass', async () => {
+      const { MANGA_SCRIPT, boxesOverlap, coverCropRect, mangaPage, projectImageBox } = await import('@/components/intro/manga/script');
+      const { introStage } = await import('@/lib/intro-stage');
+      win.innerWidth = 1440;
+      win.innerHeight = 900;
+      doc.documentElement.setAttribute('data-art-style', 'anime');
+      // Simulate a desktop Panel 2 balloon whose real DOM width only drops below 51px
+      // when fontSize drops below 16px (after first-pass box.scale = 0.72 gives ~18.7px).
+      const line2 = getNode('manga-line manga-line-2-0') as FakeNode & { offsetWidth?: number; offsetHeight?: number };
+      Object.defineProperty(line2, 'offsetWidth', {
+        get() {
+          const fs = parseFloat(this.style.fontSize);
+          return Number.isFinite(fs) && fs < 16 ? 38 : 54;
+        },
+      });
+      Object.defineProperty(line2, 'offsetHeight', { get: () => 95 });
+      setupHeroTarget();
+      renderIntro();
+      await prepIntro();
+      await vi.advanceTimersByTimeAsync(10);
+
+      const stage = introStage({ vw: 1440, vh: 900, signRect: { x: 30, y: 120, w: 315, h: 184 }, girlAspect: 1, boyAspect: 1 });
+      const panel2 = mangaPage(stage, 1440).panels[1];
+      const face2 = projectImageBox(coverCropRect(panel2, MANGA_SCRIPT[1].size, MANGA_SCRIPT[1].position), MANGA_SCRIPT[1].faces[0]);
+      const placed = { x: parseFloat(line2.style.left), y: parseFloat(line2.style.top), w: line2.offsetWidth!, h: line2.offsetHeight! };
+      expect(placed.w).toBe(38);
+      expect(boxesOverlap(placed, face2)).toBe(false);
+    });
   });
 });

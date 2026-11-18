@@ -30,6 +30,7 @@ export function mangaPanels(refs: MangaPanelRefs): React.JSX.Element {
             ref={(el) => { refs.arts.current[i] = el; }}
             className={`manga-panel-art manga-panel-art-${entry.panel}`}
             src={mangaPanelSrc(entry.panel)}
+            style={{ objectPosition: `${entry.position[0] * 100}% ${entry.position[1] * 100}%` }}
             alt=""
             draggable={false}
             decoding="async"
@@ -47,7 +48,7 @@ export function mangaPanels(refs: MangaPanelRefs): React.JSX.Element {
             <span
               key={line.text}
               ref={(el) => { (refs.lines.current[i] ??= [])[j] = el; }}
-              className={`manga-${line.kind} manga-${line.kind}-${entry.panel}-${j}`}
+              className={`manga-${line.kind} manga-${line.kind}-${entry.panel}-${j}${line.tone === 'hot' ? ' is-hot' : ''}`}
               aria-hidden="true"
             >
               {line.text}

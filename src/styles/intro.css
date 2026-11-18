@@ -403,9 +403,9 @@
   text-shadow: 3px 3px 0 var(--card), -2px -2px 0 var(--card);
 }
 
-.manga-sfx-1-0 { left: 8%; top: 8%; }
-.manga-sfx-3-0 { right: 6%; top: 10%; color: var(--hot); }
-.manga-sfx-4-0 { right: 5%; bottom: 8%; color: var(--hot); }
+.manga-sfx.is-hot {
+  color: var(--hot);
+}
 
 .manga-line {
   font-family: var(--ff-yomogi), 'Manga Hand JP', 'Yomogi', sans-serif;
@@ -418,6 +418,3 @@
   border-image: url('/worlds/anime/ink/bubble.svg') 16 / 16px / 0 round;
   background-clip: padding-box;
 }
-
-.manga-line-2-0 { right: 8%; top: 10%; }
-.manga-line-3-1 { left: 6%; bottom: 10%; }
