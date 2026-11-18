@@ -181,6 +181,153 @@
 - A fresh-context whole-branch review, then one fix pass.
 - Send screenshots to Jue.
 
+---
+
+## Phase 2: scenes, panel library, real photos (Jue approved mock 5, 18/11)
+
+**Why:** Jue rejected Task 4's stage panels because one recipe repeated with reused poses.
+
+**Spec:** §4bis covers scene grammar; §4ter covers art for any stage, real photos and Jue-added sets.
+
+**Visual target:** mock 5.
+- `scratchpad/mock5/index.html`, built by `build5.cjs` from `page2v5.html`. It will be copied to `docs/superpowers/mocks/2026-11-18-manga-page/mock5/` with its images.
+- **Library list:** `docs/superpowers/art/panel-library.md`.
+
+**Team:**
+- **Codex** (lead engineer and only artist) owns Tasks 7, 10 and 11.
+- **Gemini** (senior coder via `agy`; no art) owns Tasks 8 and 9 and cross-reviews Codex's Task 7/10 diffs.
+- Their files never overlap.
+
+**Manifest schema** (`src/worlds/anime/panels.manifest.json`; images in `public/worlds/anime/panels/<set>/<name>.webp`):
+
+```json
+{ "version": 1, "sets": [ {
+  "id": "beach", "label": "Biển",
+  "keywords": ["bien", "vung tau"],
+  "stageVibes": ["move", "chill"],
+  "dateVibes": null,
+  "shots": {
+    "wide":   [{ "src": "beach/wide-1.webp", "w": 1536, "h": 1024, "focus": [0.6, 0.7], "safe": [0, 0, 0.4, 0.35] }],
+    "insert": [], "close": [], "tall": []
+  }
+} ] }
+```
+
+**Field rules:**
+- `keywords`: lowercase with diacritics removed.
+- `dateVibes`:
+  - `null` means the set is allowed for any date.
+  - A list means only those dates; `romance` has `["spicy_30"]`.
+- `safe`: `[x, y, w, h]` as fractions of the image (the quiet area for lettering).
+- `focus`: the `object-position` point.
+- The set `emotion` is the shared fallback.
+
+### Task 7 (Codex): classifier and storyboard director (pure)
+
+**Files:**
+- `src/lib/manga-storyboard.ts`
+- `src/worlds/anime/panels.manifest.json`, seeded with the approved mock-5 images converted to WebP
+- `public/worlds/anime/panels/**`
+- tests
+
+**Behaviour:**
+- `classifyStage(stage, dateVibe, manifest)` returns a set id.
+  - Match normalised keywords in the title, then in the location.
+  - Fall back to the stage vibe's default set; if nothing fits, use `emotion`.
+  - Respect `dateVibes` gating.
+- `directScenes({ stages, states, dateVibe, seed, manifest, photos })` returns a list of `Scene { stageId, rows: Row[] }`.
+  - `Row = { split, panels: Panel[] }`.
+  - `Panel = { shot, image | photo, slots }`, where `slots` holds caption, kakimoji, balloon and cloud placed inside the image's `safe` rect.
+- **Grammar rules (spec §4bis):**
+  - 2–3 panels per stage, and 3 for live.
+  - Never 3 panels in a row with the same shot.
+  - Consecutive scenes open with different shots.
+  - Row splits never repeat back to back (`full`, `55/45`, `40/60`, `50/50-diagonal`, `64/36`, `inset`).
+  - The live stage gets a `tall` 大ゴマ bleed when the set has one.
+  - Move uses diagonal gutters; chill uses straight gutters.
+- **Images:**
+  - No image repeats within a day.
+  - If a set runs short, pick from `emotion`.
+  - Output is deterministic for a given seed and stable when the clock ticks.
+
+**Tests:**
+- Every rule above.
+- Gating: romance never appears outside `spicy_30`.
+- Vietnamese diacritics in the title ("Đi biển Vũng Tàu" → `beach`).
+- 0, 1 and 12 stages.
+
+### Task 8 (Gemini): real photos as manga panels
+
+**Files:**
+- `src/lib/manga-photo.ts`
+- `src/components/manga/MangaPhoto.tsx`
+- tests
+
+**Behaviour:**
+- `matchStagePhotos(date, stages, eventLogs)` returns a map from stage id to photo URLs.
+  - It takes event logs with `mediaUrl` whose `completedAt` falls inside the stage window.
+  - It only uses stages that are over.
+  - It never uses a date that is secret-locked for the viewer.
+- `mangaFilter(pixels, w, h)` is pure and works on a `Uint8ClampedArray`:
+  1. Convert to luminance with a levels stretch.
+  2. Ink the edges (Sobel threshold).
+  3. Render solids black.
+  4. Render midtones as a 45° dot screen whose dot radius grows with darkness.
+  5. Leave highlights as paper.
+- `<MangaPhoto src/>` decodes lazily, filters once onto a canvas, and caches the result.
+  - The photo never leaves the browser.
+  - It is `alt=""` with a Vietnamese label on its panel.
+
+**Tests:**
+- Window matching, including edges.
+- Secret guard.
+- Filter determinism.
+- Black, white and grey input map to ink, paper and dots.
+
+### Task 9 (Gemini): Jue adds art sets himself
+
+**Files:**
+- `scripts/add-panel-set.mjs`
+- `docs/superpowers/art/add-panel-set.md` (Vietnamese guide, plus a brief template for asking Codex to draw a new set)
+- tests for its pure helpers
+
+**Behaviour:**
+- `node scripts/add-panel-set.mjs <folder> --id beach --label "Biển" --keywords "biển, vũng tàu" [--date-vibes spicy_30]`:
+  1. Read the images named `wide-*`, `insert-*`, `close-*` and `tall-*`.
+  2. Check their sizes and that they are opaque and full-bleed.
+  3. Convert them to WebP (≤ 200 KB) into `public/worlds/anime/panels/<id>/`.
+  4. Default `focus` and `safe` per shot, or read them from an optional `meta.json`.
+  5. Append to or merge into the manifest with keywords normalised.
+- Re-running the script is idempotent.
+
+### Task 10 (Codex, after 7 and 8): render scenes
+
+**Files:**
+- `src/components/tab1-current/MangaDay.tsx`
+- `src/components/tab1-current/MangaStageCard.tsx` (becomes `MangaScene`)
+- `src/worlds/anime/skin.css`
+- tests
+
+**Behaviour:** render `directScenes` output exactly like mock 5:
+- Rows with their splits, bleed for the 大ゴマ, and inset panels with a paper keyline.
+- 回想 black gutters behind past scenes, plus 済.
+- Slot placement: no lettering over faces.
+- `MangaPhoto` for past stages that have photos.
+- Every interaction is kept (todos, map, expand, focus). The desktop spread is kept.
+
+### Task 11 (Codex art and Claude): library batches 2–4
+
+- Follow `panel-library.md`, at most 12 images per batch.
+- Claude reviews every image, checking faces, hand anatomy and safe areas.
+- Approved images are installed with Task 9's script.
+
+### Task 12: verification and cross review
+
+- Run Phase 1's Task 6 checks.
+- Gemini reviews Codex's Task 7/10 diffs, and Codex reviews Gemini's Task 8/9 diffs.
+- Claude gates the fixes.
+- Screenshots go to Jue.
+
 ## Art track (parallel, scratchpad only)
 
 - **Codex (main artist):** redraw ドキドキ (the ド strokes were malformed), and add ワクワク and !? as candidates.

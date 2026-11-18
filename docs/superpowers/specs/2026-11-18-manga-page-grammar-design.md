@@ -126,7 +126,9 @@ Yomogi không còn dùng cho thân chữ.
 | --- | --- |
 | Điều phối và chỉ đạo mỹ thuật | Claude: viết brief, duyệt diff và ảnh chụp, chạy kiểm chứng, commit |
 | Kỹ sư trưởng và họa sĩ chính | Codex `gpt-6.2-sol`, effort `xhigh`: viết code theo từng task của plan; vẽ chữ hiệu ứng và tài nguyên hình |
-| Họa sĩ phụ | Gemini 4 Hydrogen qua `agy`: vẽ phương án thay thế để chọn |
+| Lập trình viên senior | Gemini 4 Hydrogen qua `agy`. Jue đổi vai ngày 18/11 vì tranh Gemini vẽ còn yếu, nên Gemini không vẽ nữa. Gemini làm các module độc lập với Codex và review chéo code của Codex. |
+
+Codex là họa sĩ duy nhất. Thư viện tranh theo nhóm được ghi trong `docs/superpowers/art/panel-library.md`.
 
 ## 4bis. Phân cảnh: bản 2 của mục 4 (Jue góp ý chiều 18/11)
 
