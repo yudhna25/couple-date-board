@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Manga Tabs Mock</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Dela+Gothic+One&family=Noto+Serif:wght@600;800;900&family=Noto+Serif+JP:wght@700;900&family=Patrick+Hand&display=block" rel="stylesheet">
+<style>
+  :root { --paper:#FCFBF8; --ink:#121012; --spot:#B3243A; --gap:#E4E0D8;
+    --serif:'Noto Serif','Noto Serif JP',serif; --jp:'Noto Serif JP',serif; --sans:'Be Vietnam Pro',sans-serif; --num:'Dela Gothic One',sans-serif; --hand:'Patrick Hand',cursive; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--gap); font-family:var(--sans); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  .row { display:flex; gap:24px; align-items:flex-start; padding:0; }
+  .screen { position:relative; width:390px; min-height:844px; background:var(--paper); overflow:hidden; padding-bottom:92px; }
+  .mast { height:50px; display:flex; align-items:center; padding:0 14px; border-bottom:2.5px solid var(--ink); }
+  .logo { font:400 21px/1 var(--num); transform:skewX(-9deg); display:flex; flex-direction:column; }
+  .logo b { color:var(--spot); font-weight:400; } .logo small { font:700 7.5px var(--jp); letter-spacing:.5em; margin-top:2px; transform:skewX(9deg); }
+  .mast-r { margin-left:auto; display:flex; gap:12px; align-items:center; }
+  .ava { width:32px; height:32px; border-radius:50%; border:2px solid var(--ink); overflow:hidden; } .ava img { width:100%; height:100%; object-fit:cover; }
+  .fx { position:absolute; inset:0; pointer-events:none; } .fx svg { display:block; overflow:visible; }
+  .abs { position:absolute; }
+  .head { position:relative; padding:18px 16px 10px; display:flex; gap:12px; align-items:flex-start; }
+  .head h1 { font:900 28px/1.05 var(--serif); }
+  .head p { font:500 12px/1.45 var(--sans); margin-top:6px; max-width:280px; }
+  .vjp { writing-mode:vertical-rl; font:900 34px/1 var(--jp); letter-spacing:.1em; margin-left:auto; }
+  .vjp small { font-size:11px; letter-spacing:.3em; }
+  .chip { display:inline-flex; align-items:center; gap:4px; border:1.5px solid var(--ink); padding:3px 8px; font:700 11px var(--sans); background:var(--paper); }
+  .chip.on { background:var(--ink); color:var(--paper); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; height:34px; padding:0 14px; border:2px solid var(--ink); font:800 12px var(--sans); background:var(--paper); box-shadow:3px 3px 0 var(--ink); }
+  .btn.ink { background:var(--ink); color:var(--paper); }
+  .nombre { font:600 11px var(--serif); letter-spacing:.1em; }
+  .tabs { position:absolute; left:0; bottom:0; width:390px; display:flex; gap:5px; padding:7px 10px 12px; background:var(--paper); border-top:1px solid var(--ink); }
+  .tabs::before { content:''; position:absolute; left:0; right:0; top:3px; border-top:2.5px solid var(--ink); }
+  .tabs a { position:relative; flex:1; height:50px; border:1.8px solid var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font:700 11px var(--sans); margin-top:6px; color:var(--ink); }
+  .tabs a.on { background:var(--ink); color:var(--paper); } .tabs a.on::after { content:''; position:absolute; right:5px; top:5px; width:6px; height:6px; border-radius:50%; background:var(--spot); }
+  .tabs svg { width:20px; height:20px; }
+  .fab { position:absolute; right:12px; bottom:84px; width:64px; height:64px; } .fab .plus { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:400 28px var(--num); }
+  .toc { padding:4px 14px 0; }
+  .toc-row { display:grid; grid-template-columns:118px 1fr; gap:12px; padding:14px 0; border-bottom:1.5px solid var(--ink); position:relative; }
+  .thumb { position:relative; height:96px; border:2.4px solid var(--ink); overflow:hidden; background:var(--paper); }
+  .thumb img { width:100%; height:100%; object-fit:cover; }
+  .thumb.secret { background:var(--ink); }
+  .chap { font:900 12px/1 var(--jp); background:var(--ink); color:var(--paper); display:inline-block; padding:4px 7px 3px; letter-spacing:.06em; }
+  .toc-title { display:flex; align-items:baseline; gap:6px; margin-top:6px; }
+  .toc-title h3 { font:900 17px/1.15 var(--serif); }
+  .leader { flex:1; border-bottom:2px dotted var(--ink); transform:translateY(-4px); min-width:12px; }
+  .pg { font:400 14px var(--num); }
+  .meta { font:600 11.5px/1.4 var(--sans); margin-top:4px; }
+  .acts { display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap; }
+  .acts .btn { height:28px; padding:0 10px; box-shadow:2px 2px 0 var(--ink); font-size:11.5px; }
+  .seal { width:46px; height:46px; }
+  .vol-wrap { padding:6px 16px 0; }
+  .vol { position:relative; width:250px; height:356px; margin:6px auto 0; }
+  .vol .spine { position:absolute; left:-12px; top:6px; width:14px; height:350px; background:var(--ink); }
+  .vol .cover { position:absolute; inset:0; border:2.6px solid var(--ink); background:var(--paper); overflow:hidden; box-shadow:7px 7px 0 var(--ink); }
+  .vol .cover img { position:absolute; left:-10px; top:62px; width:272px; height:272px; object-fit:cover; }
+  .vol .vlogo { position:absolute; left:12px; top:12px; font:400 19px/1 var(--num); transform:skewX(-9deg); }
+  .vol .vlogo b { color:var(--spot); font-weight:400; }
+  .vol .vauth { position:absolute; left:14px; top:40px; font:900 12px var(--serif); }
+  .vol .vnum { position:absolute; right:12px; top:10px; width:44px; height:44px; border-radius:50%; background:var(--ink); color:var(--paper); display:flex; align-items:center; justify-content:center; font:400 24px var(--num); }
+  .vol .obi { position:absolute; left:0; right:0; bottom:0; height:92px; background:var(--spot); color:#fff; padding:10px 12px; border-top:2.6px solid var(--ink); }
+  .vol .obi b { font:900 15px/1.2 var(--serif); display:block; }
+  .vol .obi small { font:700 11px var(--sans); display:block; margin-top:4px; }
+  .vol .obi i { position:absolute; right:10px; bottom:8px; font:900 11px var(--jp); font-style:normal; letter-spacing:.2em; }
+  .page { position:relative; margin:22px 16px 0; border:2.4px solid var(--ink); padding:16px 14px 26px; background:var(--paper); }
+  .page h3 { font:900 20px/1.15 var(--serif); text-align:center; }
+  .page .when { text-align:center; font:700 11.5px var(--sans); margin-top:4px; }
+  .page .art { display:block; width:100%; height:180px; object-fit:cover; margin:12px auto 0; border:2px solid var(--ink); }
+  .page .quote { position:relative; margin:14px 4px 0; height:84px; }
+  .page .quote .t { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 26px; font:600 12.5px/1.35 var(--sans); }
+  .page .score { display:flex; align-items:center; justify-content:space-between; margin-top:10px; font:700 12px var(--sans); }
+  .page .score b { font:400 22px var(--num); }
+  .pg-n { position:absolute; right:8px; bottom:6px; }
+  .cast { padding:0 14px; }
+  .chr { position:relative; display:grid; grid-template-columns:136px 1fr; gap:12px; padding:14px 0; border-bottom:1.5px solid var(--ink); }
+  .portrait { position:relative; height:168px; border:2.4px solid var(--ink); overflow:hidden; }
+  .portrait img { width:100%; height:100%; object-fit:cover; }
+  .chr h3 { font:900 26px/1 var(--serif); margin-top:2px; }
+  .chr .role { font:700 11px var(--sans); letter-spacing:.04em; margin-top:4px; }
+  .chr .role i { font:900 11px var(--jp); font-style:normal; letter-spacing:.2em; }
+  .chr .bal { position:relative; height:70px; margin-top:10px; }
+  .chr .bal .t { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 16px; font:600 12px/1.3 var(--sans); }
+  .hug { position:relative; width:160px; height:48px; margin-top:8px; }
+  .hug .t { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font:800 12px var(--sans); }
+  .nick { margin-top:8px; border-bottom:2px solid var(--ink); font:400 15px var(--hand); padding:2px 2px 4px; color:#555; }
+  .days { position:relative; overflow:hidden; text-align:center; padding:18px 0 14px; border-bottom:1.5px solid var(--ink); }
+  .days .n { font:400 64px/1 var(--num); letter-spacing:-.02em; }
+  .days .l { font:900 15px var(--serif); margin-top:4px; }
+  .data { margin:14px 0 0; border:2.4px solid var(--ink); }
+  .data .h { background:var(--ink); color:var(--paper); font:900 12px var(--jp); letter-spacing:.3em; padding:5px 10px; }
+  .data .r { display:flex; justify-content:space-between; align-items:baseline; padding:9px 12px; border-top:1.5px solid var(--ink); font:700 12px var(--sans); }
+  .data .r b { font:900 17px var(--serif); }
+  .after { position:relative; margin:16px 0 0; padding:14px 120px 16px 14px; border:2.4px solid var(--ink); min-height:150px;
+    background-image:repeating-linear-gradient(to bottom, transparent 0 25px, rgba(18,16,18,.22) 25px 26px); }
+  .after .h { font:900 17px var(--serif); } .after .h i { font:900 11px var(--jp); font-style:normal; letter-spacing:.3em; margin-left:6px; }
+  .after .note { font:400 17px/26px var(--hand); margin-top:8px; }
+  .after .by { font:700 11px var(--sans); margin-top:4px; }
+  .after img { position:absolute; right:10px; bottom:10px; width:100px; height:100px; object-fit:cover; border:2px solid var(--ink); }
+  .worlds { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:4px 16px 0; }
+  .wcard { position:relative; border:2.4px solid var(--ink); background:var(--paper); }
+  .wcard .img { height:110px; overflow:hidden; border-bottom:2px solid var(--ink); position:relative; }
+  .wcard .img img { width:100%; height:100%; object-fit:contain; }
+  .wcard .nm { font:900 13px var(--serif); padding:6px 8px 0; }
+  .wcard .ds { font:500 11px/1.35 var(--sans); padding:2px 8px 8px; }
+  .wcard.sel { box-shadow:5px 5px 0 var(--ink); }
+  .sel-stamp { position:absolute; right:-10px; top:-12px; width:58px; height:58px; }
+  .sec { padding:18px 16px 0; }
+  .sec h2 { font:900 18px var(--serif); display:flex; align-items:baseline; gap:8px; }
+  .sec h2 i { font:900 11px var(--jp); font-style:normal; letter-spacing:.3em; }
+  .sec p { font:500 11.5px/1.4 var(--sans); margin-top:4px; }
+  .swatches { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; }
+  .sw { width:62px; text-align:center; font:700 11px var(--sans); }
+  .sw .dot { position:relative; width:56px; height:56px; margin:0 auto 4px; border:2.4px solid var(--ink); border-radius:50%; overflow:hidden; }
+  .sw.on .dot { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--ink); }
+  .fonts .f { display:flex; justify-content:space-between; align-items:center; border:2px solid var(--ink); padding:10px 12px; margin-top:10px; }
+  .fonts .f b { font:900 18px var(--serif); } .fonts .f span { font:600 11px var(--sans); }
+  .fonts .f.on { background:var(--ink); color:var(--paper); }
+</style>
+</head>
+<body>
+<div class="row">
+
+<section class="screen" id="A">
+  <header class="mast"><div class="logo"><div>Date<b>♥</b>Board</div><small>デート・ボード</small></div><div class="mast-r"><div class="ava"><img src="R/chars/worlds/anime/boyFace.webp"></div></div></header>
+  <div class="head"><div><h1>Mục lục<br>các chương</h1><p>Mới tạo nằm trên cùng. Lịch bí mật chỉ người lên kế hoạch xem &amp; sửa được trước giờ mở khoá.</p></div><div class="vjp">目次<small>もくじ</small></div></div>
+  <div class="toc">
+    <div class="toc-row">
+      <div class="thumb"><img src="R/worlds/anime/panels/travel/wide-1.webp" style="object-position:60% 40%"></div>
+      <div><span class="chap">第3話</span> <span class="chip">Du lịch</span>
+        <div class="toc-title"><h3>Đà Lạt mộng mơ</h3><span class="leader"></span><span class="pg">14.12</span></div>
+        <div class="meta">6 chặng · Bắt đầu 06:30 · tạo bởi Anh</div>
+        <div class="acts"><span class="btn">Sửa</span><span class="btn">Xoá</span><span class="chip on">予告 Sắp tới</span></div></div>
+    </div>
+    <div class="toc-row">
+      <div class="thumb secret"><div class="fx" data-fx="focus" data-o='{"cx":0.5,"cy":0.5,"rx":0.25,"ry":0.3,"n":160,"wmin":0.8,"wmax":3,"jit":0.4,"seed":3,"color":"#FCFBF8"}'></div><div class="abs" data-fx-abs="hanko" data-o='{"t":"秘","sub":"BÍ MẬT","c":"#FCFBF8"}' style="left:30px; top:18px; width:58px; height:58px"></div></div>
+      <div><span class="chap">第2話</span> <span class="chip">Bí mật</span>
+        <div class="toc-title"><h3>Lịch hẹn bí mật</h3><span class="leader"></span><span class="pg">??.??</span></div>
+        <div class="meta">Mở khoá sau 2 ngày 04 giờ · tạo bởi Bé</div>
+        <div class="acts"><span class="chip on">秘 Người ấy chưa thấy</span></div></div>
+    </div>
+    <div class="toc-row">
+      <div class="thumb"><img src="R/worlds/anime/panels/park/sc-chill-back.webp" style="object-position:50% 60%"></div>
+      <div><span class="chap">第1話</span> <span class="chip">Relax day</span> <span class="chip">Công khai</span>
+        <div class="toc-title"><h3>Chủ Nhật tui iu #1</h3><span class="leader"></span><span class="pg">08.11</span></div>
+        <div class="meta">9 chặng · Bắt đầu 07:00 · tạo bởi Anh lúc 22:37</div>
+        <div class="acts"><span class="btn">Sửa</span><span class="btn">Xoá</span></div></div>
+      <div class="abs seal" data-fx-abs="hanko" data-o='{"t":"完","sub":"XONG"}' style="left:-6px; top:6px"></div>
+    </div>
+  </div>
+  <div class="abs nombre" style="left:14px; bottom:96px">i</div>
+  <div class="fab"><div class="fx" data-fx="burst" data-o='{"seed":41,"n":16,"inner":0.8,"fill":"#FCFBF8"}'></div><div class="plus">＋</div></div>
+  <nav class="tabs" data-on="1"></nav>
+</section>
+
+<section class="screen" id="B">
+  <header class="mast"><div class="logo"><div>Date<b>♥</b>Board</div><small>デート・ボード</small></div><div class="mast-r"><div class="ava"><img src="R/chars/worlds/anime/boyFace.webp"></div></div></header>
+  <div class="head"><div><h1>Tuyển tập<br>kỷ niệm</h1><p>Mỗi buổi hẹn là một chương. Gom lại thành tập, mở ra đọc lại bất cứ lúc nào.</p></div><div class="vjp">単行本</div></div>
+  <div class="vol-wrap">
+    <div class="vol"><div class="spine"></div><div class="cover">
+      <div class="fx" data-fx="focus" data-o='{"cx":0.5,"cy":0.55,"rx":0.42,"ry":0.3,"n":220,"wmin":1,"wmax":4,"jit":0.4,"seed":8}'></div>
+      <img src="R/chars/worlds/anime/hug.webp">
+      <div class="vlogo">Date<b>♥</b>Board</div><div class="vauth">作・Anh × Bé</div><div class="vnum">1</div>
+      <div class="obi"><b>"Vị chanh dây chua ngọt đầu môi…"</b><small>Đêm Cocktail &amp; Phim Ngoài Trời · 7.3/10</small><i>全1話収録</i></div>
+    </div></div>
+    <div style="display:flex; gap:10px; justify-content:center; margin-top:20px"><span class="btn ink">Đọc cả tập</span><span class="btn">Thêm trang</span></div>
+  </div>
+  <div class="page">
+    <h3>Đêm Cocktail &amp; Phim Ngoài Trời</h3><div class="when">18:30 · 24/10/2026 · 第1話</div>
+    <img class="art" src="R/worlds/anime/panels/rooftop-bar/wide-1.webp">
+    <div class="quote"><div class="fx" data-fx="balloon" data-o='{"type":"round","seed":5,"tail":[40,-14]}'></div><div class="t">"Vị chanh dây chua ngọt đầu môi nhưng hậu vị rượu rum ấm nồng kéo dài mãi!"</div></div>
+    <div class="score"><span>Điểm của hai đứa</span><b>7.3/10</b></div>
+    <div class="acts" style="margin-top:12px; justify-content:center"><span class="btn">Trang trí</span><span class="btn">Nhật ký</span><span class="btn">Sửa điểm</span></div>
+    <div class="nombre pg-n">1</div>
+  </div>
+  <nav class="tabs" data-on="2"></nav>
+</section>
+
+<section class="screen" id="C">
+  <header class="mast"><div class="logo"><div>Date<b>♥</b>Board</div><small>デート・ボード</small></div><div class="mast-r"><div class="ava"><img src="R/chars/worlds/anime/boyFace.webp"></div></div></header>
+  <div class="head"><div><h1>Nhân vật<br>chính</h1><p>Chạm vào người kia để họ nhún nhảy. Đặt biệt danh, hoặc gửi một cái ôm.</p></div><div class="vjp">登場人物</div></div>
+  <div class="cast">
+    <div class="chr">
+      <div class="portrait"><img src="R/chars/worlds/anime/boyFace.webp"></div>
+      <div><h3>Anh</h3><div class="role">nam chính · <i>ヒーロー</i> · bạn</div>
+        <div class="bal"><div class="fx" data-fx="balloon" data-o='{"type":"round","seed":11,"tail":[-14,40]}'></div><div class="t">"Hôm nay muốn đi đâu nào em ơi?"</div></div>
+        <span class="btn" style="margin-top:6px">Sửa hồ sơ</span></div>
+    </div>
+    <div class="chr">
+      <div class="portrait"><img src="R/chars/worlds/anime/girlFace.webp"></div>
+      <div><h3>Bé</h3><div class="role">nữ chính · <i>ヒロイン</i></div>
+        <div class="bal"><div class="fx" data-fx="balloon" data-o='{"type":"round","seed":13,"tail":[-14,40]}'></div><div class="t">"Đang thèm ăn đồ ngon và đi chơi đây!"</div></div>
+        <div class="hug"><div class="fx" data-fx="burst" data-o='{"seed":7,"n":18,"inner":0.84,"fill":"#B3243A"}'></div><div class="t">Gửi một cái ôm</div></div>
+        <div class="nick">Biệt danh mới cho Bé…</div></div>
+    </div>
+    <div class="days"><div class="fx" data-fx="focus" data-o='{"cx":0.5,"cy":0.45,"rx":0.42,"ry":0.42,"n":180,"wmin":0.8,"wmax":3.2,"jit":0.5,"seed":9}'></div>
+      <div style="position:relative"><div class="n">1009</div><div class="l">ngày bên nhau</div><span class="btn" style="margin-top:8px; height:28px; font-size:11.5px">Sửa ngày bắt đầu</span></div></div>
+    <div class="data"><div class="h">データ</div>
+      <div class="r"><span>Buổi hẹn hoàn thành</span><b>1 buổi</b></div>
+      <div class="r"><span>Điểm hạnh phúc trung bình</span><b>7.25/10</b></div>
+      <div class="r"><span>Vibe yêu thích</span><b>Cocktail day</b></div></div>
+    <div class="after"><div class="h">Lời nhắn cho lần sau<i>あとがき</i></div>
+      <div class="note">"Sân thượng tối gió hơi lạnh mà tụi mình quên mang áo khoác, lần sau nhớ dặn nhau mang áo ấm nha!"</div>
+      <div class="by">— Bé viết · Đêm Cocktail</div>
+      <span class="btn" style="margin-top:10px; height:28px; font-size:11.5px">Đã nói chuyện rồi</span>
+      <img src="R/worlds/anime/panels/emotion/close-sulk.webp"></div>
+  </div>
+  <nav class="tabs" data-on="3"></nav>
+</section>
+
+<section class="screen" id="D">
+  <header class="mast"><div class="logo"><div>Date<b>♥</b>Board</div><small>デート・ボード</small></div><div class="mast-r"><div class="ava"><img src="R/chars/worlds/anime/boyFace.webp"></div></div></header>
+  <div class="head"><div><h1>Giao diện</h1><p>Chọn thế giới của hai đứa rồi pha chút màu riêng. Xem ngay khi chọn, Lưu để giữ lại.</p><span class="btn" style="margin-top:10px; height:30px">Xem lại intro</span></div><div class="vjp">設定</div></div>
+  <div class="sec" style="padding-top:6px"><h2>Thế giới<i>ワールド</i></h2></div>
+  <div class="worlds" style="margin-top:10px">
+    <div class="wcard sel"><div class="img"><img src="R/worlds/anime/panels/romance/close-1.webp" style="object-fit:cover"></div><div class="nm">Anime / Manga</div><div class="ds">Minthư × Jue, giấy ngà và nét mực manga.</div><div class="sel-stamp" data-fx-abs="hanko" data-o='{"t":"選","sub":"ĐANG DÙNG"}'></div></div>
+    <div class="wcard"><div class="img"><img src="R/chars/love.webp"></div><div class="nm">Illustration</div><div class="ds">Giấy kem, nét mực tinh nghịch.</div></div>
+    <div class="wcard"><div class="img" style="background:#151022"><img src="R/chars/worlds/cyberpunk/love.webp"></div><div class="nm">Cyberpunk</div><div class="ds">Mực đêm, nét cyan và hồng neon.</div></div>
+    <div class="wcard"><div class="img"><img src="R/chars/worlds/retro/love.webp"></div><div class="nm">Retro 80s</div><div class="ds">Màu in ấm của những ngày băng cát-sét.</div></div>
+    <div class="wcard"><div class="img"><img src="R/chars/worlds/lollipop/love.webp"></div><div class="nm">Lollipop</div><div class="ds">Kẹo hồng, mint mát, đường cong tròn.</div></div>
+    <div class="wcard"><div class="img"><img src="R/chars/worlds/pixel/love.webp" style="image-rendering:pixelated"></div><div class="nm">Pixel</div><div class="ds">Sprite rõ khối, phiêu lưu hai người.</div></div>
+  </div>
+  <div class="sec"><h2>Màu điểm<i>特色</i></h2><p>Trang manga in hai màu: mực đen và một màu điểm. Màu bạn chọn tô cho chữ hiệu ứng, con dấu và tim trên logo.</p>
+    <div class="swatches">
+      <div class="sw on"><div class="dot" data-fx-abs="swatch" data-o='{"c":"#B3243A"}'></div>Đỏ rượu</div>
+      <div class="sw"><div class="dot" data-fx-abs="swatch" data-o='{"c":"#D9547A"}'></div>Hồng</div>
+      <div class="sw"><div class="dot" data-fx-abs="swatch" data-o='{"c":"#2F5DA8"}'></div>Lam biển</div>
+      <div class="sw"><div class="dot" data-fx-abs="swatch" data-o='{"c":"#2E7D5B"}'></div>Matcha</div>
+      <div class="sw"><div class="dot" data-fx-abs="swatch" data-o='{"c":"rainbow"}'></div>Tự pha</div>
+    </div></div>
+  <div class="sec fonts"><h2>Phông chữ<i>書体</i></h2>
+    <div class="f on"><b>Hẹn hò nhé</b><span>Mặc định · Noto Serif</span></div>
+    <div class="f"><b style="font-family:var(--sans)">Hẹn hò nhé</b><span>Be Vietnam Pro</span></div></div>
+  <nav class="tabs" data-on="4"></nav>
+</section>
+
+</div>
+<script>
+const R = '../../../../../public';
+document.querySelectorAll('img').forEach((i) => { const s = i.getAttribute('src'); if (s.startsWith('R/')) i.src = R + s.slice(1); });
+const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const f1 = (n) => n.toFixed(1);
+const svg = (w, h, body) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+function focus(w, h, o) { const r = rng(o.seed), cx = o.cx * w, cy = o.cy * h, rx = o.rx * w, ry = o.ry * h, far = Math.hypot(w, h); let d = '';
+  for (let i = 0; i < o.n; i++) { const a = r() * Math.PI * 2, k = 1 + Math.pow(r(), 1.6) * o.jit; const x0 = cx + Math.cos(a) * rx * k, y0 = cy + Math.sin(a) * ry * k, x1 = cx + Math.cos(a) * far, y1 = cy + Math.sin(a) * far; const wd = o.wmin + Math.pow(r(), 2.2) * (o.wmax - o.wmin), px = -Math.sin(a) * wd, py = Math.cos(a) * wd; d += `M${f1(x0)} ${f1(y0)}L${f1(x1 + px)} ${f1(y1 + py)}L${f1(x1 - px)} ${f1(y1 - py)}Z`; }
+  return `<path d="${d}" fill="${o.color || 'var(--ink)'}"/>`; }
+function tone(w, h, o) { const p = o.pitch, R2 = Math.hypot(w, h), c = Math.SQRT1_2; let d = '';
+  for (let u = -R2; u < R2; u += p) for (let v = -R2; v < R2; v += p) { const x = (u - v) * c + w / 2, y = (u + v) * c + h / 2; if (x < -p || y < -p || x > w + p || y > h + p) continue; const t = o.grad === 'bottom' ? (y / h - o.from) / (1 - o.from) : 1; const k = Math.max(0, Math.min(1, t)) * o.max; if (k < 0.03) continue; const rad = p * 0.56 * Math.sqrt(k); d += `M${f1(x - rad)} ${f1(y)}a${rad.toFixed(2)} ${rad.toFixed(2)} 0 1 0 ${(2 * rad).toFixed(2)} 0a${rad.toFixed(2)} ${rad.toFixed(2)} 0 1 0 ${(-2 * rad).toFixed(2)} 0`; }
+  return `<path d="${d}" fill="${o.color || 'var(--ink)'}"/>`; }
+function burstPath(w, h, o, pad = 3) { const r = rng(o.seed), n = o.n * 2, cx = w / 2, cy = h / 2, rx = w / 2 - pad, ry = h / 2 - pad, inner = o.inner || 0.78; let d = '';
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.12, k = i % 2 ? inner + r() * 0.05 : 1 - r() * 0.08; d += (i ? 'L' : 'M') + f1(cx + Math.cos(a) * rx * k) + ' ' + f1(cy + Math.sin(a) * ry * k); } return d + 'Z'; }
+function roundPath(w, h, o) { const r = rng(o.seed), cx = w / 2, cy = h / 2, rx = w / 2 - 2, ry = h / 2 - 2, N = 72; const [tx, ty] = o.tail, ta = Math.atan2((ty - cy) / ry, (tx - cx) / rx), half = 0.2; const pts = [];
+  for (let i = 0; i <= N; i++) { const a = ta + half + (i / N) * (Math.PI * 2 - 2 * half), k = 1 + Math.sin(i * 0.9 + r()) * 0.008; pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
+  const [ax, ay] = pts[pts.length - 1], [bx, by] = pts[0], mx = (ax + bx) / 2, my = (ay + by) / 2; let d = 'M' + pts.map((p) => f1(p[0]) + ' ' + f1(p[1])).join('L');
+  d += `Q${f1(mx + (tx - mx) * 0.35)} ${f1(my + (ty - my) * 0.35 + 6)} ${f1(tx)} ${f1(ty)}Q${f1(mx + (tx - mx) * 0.45 - 4)} ${f1(my + (ty - my) * 0.4)} ${f1(bx)} ${f1(by)}Z`; return d; }
+for (const el of document.querySelectorAll('[data-fx]')) { const o = JSON.parse(el.dataset.o || '{}'), w = el.offsetWidth, h = el.offsetHeight, k = el.dataset.fx; let body = '';
+  if (k === 'focus') body = focus(w, h, o); else if (k === 'tone') body = tone(w, h, o);
+  else if (k === 'burst') body = `<path d="${burstPath(w, h, o)}" fill="${o.fill}" stroke="var(--ink)" stroke-width="2"/>`;
+  else if (k === 'balloon') body = `<path d="${roundPath(w, h, o)}" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/>`;
+  el.innerHTML = svg(w, h, body); }
+let hk = 0;
+for (const el of document.querySelectorAll('[data-fx-abs="hanko"]')) { const o = JSON.parse(el.dataset.o), w = el.offsetWidth, c = w / 2, col = o.c || 'var(--spot)', id = 'rough' + (hk++);
+  el.innerHTML = svg(w, w, `<defs><filter id="${id}"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.7"/><feComposite in="SourceGraphic" operator="in"/></filter></defs><g filter="url(#${id})" transform="rotate(-12 ${c} ${c})" fill="none" stroke="${col}"><circle cx="${c}" cy="${c}" r="${c - 3}" stroke-width="3"/><circle cx="${c}" cy="${c}" r="${c - 8}" stroke-width="1.2"/><text x="${c}" y="${c - 1}" text-anchor="middle" dominant-baseline="central" font-family="Noto Serif JP" font-weight="900" font-size="${w * 0.36}" fill="${col}" stroke="none">${o.t}</text><text x="${c}" y="${c + w * 0.3}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="800" font-size="${Math.max(6, w * 0.1)}" letter-spacing="0.5" fill="${col}" stroke="none">${o.sub || ''}</text></g>`); }
+let sk = 0;
+for (const el of document.querySelectorAll('[data-fx-abs="swatch"]')) { const o = JSON.parse(el.dataset.o), w = el.offsetWidth, gid = 'rb' + (sk++); const fill = o.c === 'rainbow' ? `url(#${gid})` : o.c;
+  el.innerHTML = svg(w, w, `<defs><linearGradient id="${gid}"><stop offset="0" stop-color="#2F5DA8"/><stop offset=".5" stop-color="#D9547A"/><stop offset="1" stop-color="#E8B43A"/></linearGradient></defs><rect width="${w}" height="${w}" fill="var(--paper)"/>${tone(w, w, { pitch: 5, max: 0.95, color: fill })}<rect x="0" y="${w * 0.55}" width="${w}" height="${w}" fill="${fill}"/>`); }
+const ICONS = ['<path d="M12 3.2c4.9-.2 8.9 3.8 8.8 8.7-.1 4.9-4 8.8-8.9 8.9C7 20.9 3.1 16.9 3.2 12 3.3 7.1 7.2 3.4 12 3.2z"/><path d="M12 7.3q.2 2.6-.1 4.9 1.8 1.1 3.6 2.2"/>', '<path d="M4.2 6q7.9-.6 15.7.1.4 6.8-.1 13.7-7.8.5-15.6-.1-.4-6.9 0-13.7zM4.3 10.1q7.8-.4 15.5.2"/>', '<path d="M5.1 3.4q6-.5 11.9.2q1.3 1.1 2.4 2.6q.4 7.3-.2 14.5-7 .5-14.1-.2-.4-8.6 0-17.1zM8.6 3.6q.3 8.6-.1 17.2"/>', '<path d="M12 19.8C9 17.6 4.1 13.9 3.6 9.6 3.2 6.3 5.4 4.2 7.9 4.3c1.8.1 3.2 1.2 4.1 2.8.9-1.7 2.4-2.8 4.3-2.8 2.5.1 4.4 2.3 4 5.4-.6 4.3-5.4 7.9-8.3 10.1z"/>', '<path d="M12 3.4c5-.1 8.8 3.4 8.6 7.6-.1 2.5-2 3.6-4 3.5-1.6-.1-2.6.8-2.1 2.4.6 1.9-.6 3.4-2.6 3.3C7.1 20.1 3.4 16.4 3.4 12 3.4 7.3 7.1 3.5 12 3.4z"/>'];
+const LABELS = ['Hiện tại', 'Lịch hẹn', 'Scrapbook', 'Đôi mình', 'Giao diện'];
+for (const nav of document.querySelectorAll('nav.tabs')) { const on = +nav.dataset.on; nav.innerHTML = LABELS.map((l, i) => `<a class="${i === on ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${ICONS[i]}</svg>${l}</a>`).join(''); }
+</script>
+</body>
+</html>
