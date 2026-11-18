@@ -7,8 +7,11 @@ import gsap from 'gsap';
 import { useArtStyle } from '@/components/ArtWorldProvider';
 import { worldMotion } from '@/worlds/motion';
 import { CoupleArt } from '@/components/CoupleArt';
+import type { VolumeObi } from '@/lib/manga-volume';
 import { ScrapPage } from '@/types/domain';
+import { MangaVolumeCover } from './MangaVolumeCover';
 import { ScrapPageView } from './ScrapPageView';
+import '../scrapbook-manga.css';
 
 export interface BookPage {
   id: string;
@@ -21,6 +24,7 @@ interface BookViewerProps {
   coupleNames: [string, string];
   /** Open straight to this page (0-based among pages); undefined shows the cover. */
   startPage?: number;
+  obi?: VolumeObi | null;
   onClose: () => void;
 }
 
@@ -28,8 +32,9 @@ interface BookViewerProps {
  * The whole scrapbook as a book. Each leaf is a two-sided card that rotates around the spine with
  * GSAP; flipped leaves stack on the left, so desktop reads as an open spread and phones as one page.
  */
-export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewerProps) {
+export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: BookViewerProps) {
   const artStyle = useArtStyle();
+  const anime = artStyle === 'anime';
   const leaves = pages.length + 2; // cover + pages + back cover
   const [cur, setCur] = useState(startPage === undefined ? 0 : startPage + 1);
   const [size, setSize] = useState({ w: 360, h: 480, spread: false });
@@ -177,14 +182,20 @@ export function BookViewer({ pages, coupleNames, startPage, onClose }: BookViewe
             >
               <div className="leaf-face front">
                 {i === 0 ? (
-                  <div className="book-cover">
-                    <span className="book-cover-kicker display-title">Scrapbook</span>
-                    <h3 className="display-title book-cover-title">
-                      {coupleNames[0]} &amp; {coupleNames[1]}
-                    </h3>
-                    <CoupleArt art="hug" decorative className="book-cover-art" />
-                    <span className="book-cover-meta">{pages.length} trang kỷ niệm</span>
-                  </div>
+                  anime ? (
+                    <div className="book-cover is-manga-cover">
+                      <MangaVolumeCover coupleNames={coupleNames} pageCount={pages.length} obi={obi} />
+                    </div>
+                  ) : (
+                    <div className="book-cover">
+                      <span className="book-cover-kicker display-title">Scrapbook</span>
+                      <h3 className="display-title book-cover-title">
+                        {coupleNames[0]} &amp; {coupleNames[1]}
+                      </h3>
+                      <CoupleArt art="hug" decorative className="book-cover-art" />
+                      <span className="book-cover-meta">{pages.length} trang kỷ niệm</span>
+                    </div>
+                  )
                 ) : i === leaves - 1 ? (
                   <div className="book-end">
                     <CoupleArt art="love" decorative className="book-end-art" />

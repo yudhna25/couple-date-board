@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`existing CreatedDatesQueue outside Anime > keeps the cyberpunk queue markup byte for byte 1`] = `"bef66bdc0b51e96e34338699e1cf14a811ccca0900a2e4cd3495cc36914af8aa"`;
+
+exports[`existing CreatedDatesQueue outside Anime > keeps the illustration queue markup byte for byte 1`] = `"bef66bdc0b51e96e34338699e1cf14a811ccca0900a2e4cd3495cc36914af8aa"`;
+
+exports[`existing CreatedDatesQueue outside Anime > keeps the lollipop queue markup byte for byte 1`] = `"bef66bdc0b51e96e34338699e1cf14a811ccca0900a2e4cd3495cc36914af8aa"`;
+
+exports[`existing CreatedDatesQueue outside Anime > keeps the pixel queue markup byte for byte 1`] = `"bef66bdc0b51e96e34338699e1cf14a811ccca0900a2e4cd3495cc36914af8aa"`;
+
+exports[`existing CreatedDatesQueue outside Anime > keeps the retro queue markup byte for byte 1`] = `"bef66bdc0b51e96e34338699e1cf14a811ccca0900a2e4cd3495cc36914af8aa"`;

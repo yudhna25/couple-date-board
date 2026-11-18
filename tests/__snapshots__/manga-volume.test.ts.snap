@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`existing Scrapbook outside Anime > keeps the cyberpunk scrapbook and book markup byte for byte 1`] = `"07036540cca28903fc4c56ead5164692a9d564300763e2f83353c0bb0494f691"`;
+
+exports[`existing Scrapbook outside Anime > keeps the illustration scrapbook and book markup byte for byte 1`] = `"3660a5c7e19c0aaef35df17b050bb7776fb0b9b091ba94e70d6e909651edd6e2"`;
+
+exports[`existing Scrapbook outside Anime > keeps the lollipop scrapbook and book markup byte for byte 1`] = `"ed014b5de6e6f72513f3f50e28302b187243721aa68de2cc7ea4509bb2fab699"`;
+
+exports[`existing Scrapbook outside Anime > keeps the pixel scrapbook and book markup byte for byte 1`] = `"0943a9c30f685f8f9e6a00ae5bfa87dece676c12397ee6ad6b7b724a4b695d79"`;
+
+exports[`existing Scrapbook outside Anime > keeps the retro scrapbook and book markup byte for byte 1`] = `"0d4dd6128172ca541dbb8cf4aec14dab81e7326c368c95e6f20aadeceaee0c49"`;

@@ -546,8 +546,13 @@ export default function CoupleDateBoardApp() {
             viewerId={viewerId}
             threshold={theme.lowScoreThreshold}
             scrapbook={scrapbook}
+            nowMs={nowMs}
             onDeleteDate={handleDeleteDate}
             onRateDateClick={(d) => setRatingTargetDate(d)}
+            onCreateDateClick={() => {
+              setEditingDate(null);
+              setShowCreateModal(true);
+            }}
             onSavePage={async (dateId, page) => {
               const res = await requestMutation(`/api/dates/${dateId}/scrapbook`, {
                 method: 'PUT',

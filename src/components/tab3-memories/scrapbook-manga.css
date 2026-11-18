@@ -1,0 +1,385 @@
+/* Tab 3 (Scrapbook) as a printed manga 単行本 tankōbon volume — anime world only. */
+:root[data-art-style='anime'] .manga-scrapbook {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-wrap: anywhere;
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 0 12px;
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-head .page-title {
+  margin: 0;
+  font: 900 28px/1.08 var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-head .page-lead {
+  margin: 6px 0 0;
+  max-width: 280px;
+  color: var(--ink);
+  font: 500 12px/1.45 var(--font-sans);
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-vjp {
+  flex: none;
+  margin-left: auto;
+  writing-mode: vertical-rl;
+  font: 900 34px/1 var(--font-jp, serif);
+  letter-spacing: 0.1em;
+}
+
+:root[data-art-style='anime'] .manga-vol-wrap {
+  padding: 6px 8px 0 18px;
+}
+
+:root[data-art-style='anime'] .manga-vol {
+  position: relative;
+  width: min(100%, 250px);
+  height: 356px;
+  margin: 6px auto 0;
+}
+
+:root[data-art-style='anime'] .manga-vol-spine {
+  position: absolute;
+  left: -12px;
+  top: 6px;
+  width: 14px;
+  height: 350px;
+  background: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-vol-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 2.6px solid var(--ink);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow: 7px 7px 0 var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+:root[data-art-style='anime'] .manga-vol-cover:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+:root[data-art-style='anime'] .manga-vol-art {
+  position: absolute;
+  left: -10px;
+  top: 62px;
+  width: 272px;
+  height: 272px;
+  pointer-events: none;
+}
+
+:root[data-art-style='anime'] .manga-vol-logo {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 1;
+  font: 400 19px/1 var(--font-num);
+  transform: skewX(-9deg);
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--bg), 1px 0 0 var(--bg), -1px 0 0 var(--bg), 0 1px 0 var(--bg), 0 -1px 0 var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-vol-logo > span {
+  margin-inline: 1px;
+  color: var(--hot);
+  -webkit-text-stroke: 1.25px var(--ink);
+  paint-order: stroke fill;
+}
+
+:root[data-art-style='anime'] .manga-vol-auth {
+  position: absolute;
+  left: 14px;
+  right: 60px;
+  top: 40px;
+  z-index: 1;
+  font: 900 12px/1.25 var(--font-display);
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 6px var(--bg), 1px 0 0 var(--bg), -1px 0 0 var(--bg), 0 1px 0 var(--bg), 0 -1px 0 var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-vol-auth [lang='ja'] {
+  font-family: var(--font-jp, serif);
+}
+
+:root[data-art-style='anime'] .manga-vol-num {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 24px/1 var(--font-num);
+}
+
+:root[data-art-style='anime'] .manga-vol-obi {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 92px;
+  padding: 10px 12px 24px;
+  border-top: 2.6px solid var(--ink);
+  background: var(--hot);
+  color: var(--hot-ink, var(--bg));
+  text-align: left;
+}
+
+:root[data-art-style='anime'] .manga-vol-obi b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 900 15px/1.2 var(--font-display);
+}
+
+:root[data-art-style='anime'] .manga-vol-obi small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+  padding-right: 74px;
+  font: 700 11px/1.3 var(--font-sans);
+}
+
+:root[data-art-style='anime'] .manga-vol-obi i {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font: 900 11px/1 var(--font-jp, serif);
+  font-style: normal;
+  letter-spacing: 0.16em;
+}
+
+:root[data-art-style='anime'] .manga-vol-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn,
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-ink-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-image: none;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 800 12px/1.2 var(--font-sans);
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn.is-ink,
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-ink-btn.is-ink {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn.danger-text {
+  color: var(--danger-ink);
+}
+
+:root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn:focus-visible,
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-ink-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-scrap-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 22px;
+  margin-top: 24px;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 14px 28px;
+  border: 2.4px solid var(--ink);
+  background: var(--bg);
+  animation: none;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page-head {
+  text-align: center;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page-head .scrap-card-title {
+  margin: 0;
+  font: 900 20px/1.15 var(--font-display);
+}
+
+:root[data-art-style='anime'] .manga-scrap-when {
+  margin: 4px 0 0;
+  font: 700 11.5px/1.35 var(--font-sans);
+  color: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-scrap-when [lang='ja'] {
+  font-family: var(--font-jp, serif);
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-thumb {
+  width: 100%;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-thumb:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-page {
+  border-radius: 0;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-thumb .scrap-folio {
+  display: none;
+}
+
+:root[data-art-style='anime'] .manga-scrap-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  font: 700 12px/1.3 var(--font-sans);
+}
+
+:root[data-art-style='anime'] .manga-scrap-score b.is-num {
+  font: 400 20px/1 var(--font-num);
+}
+
+:root[data-art-style='anime'] .manga-scrap-score b.is-pending {
+  font: 700 12px/1.3 var(--font-sans);
+  text-align: right;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-card-actions {
+  justify-content: center;
+  gap: 8px;
+}
+
+:root[data-art-style='anime'] .manga-scrap-page .scrap-card-actions .manga-ink-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 11.5px;
+}
+
+:root[data-art-style='anime'] .manga-scrap-folio {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  font: 600 11px/1 var(--font-num);
+  letter-spacing: 0.08em;
+}
+
+:root[data-art-style='anime'] .manga-scrap-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  border: 2.4px solid var(--ink);
+  background: var(--tone-light), var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-add-page-note {
+  margin: 0 0 12px;
+  font: 500 13px/1.5 var(--font-sans);
+  color: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-add-page-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+:root[data-art-style='anime'] .manga-add-page-sheet .manga-add-page-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+}
+
+:root[data-art-style='anime'] .book-cover.is-manga-cover {
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  container-type: inline-size;
+}
+
+:root[data-art-style='anime'] .book-cover.is-manga-cover .manga-vol-art {
+  left: -4%;
+  top: 17%;
+  width: 108%;
+  height: 76%;
+}
+
+:root[data-art-style='anime'] .book-cover.is-manga-cover .manga-vol-logo {
+  font-size: 7.5cqw;
+}
+
+:root[data-art-style='anime'] .book-cover.is-manga-cover .manga-vol-auth {
+  top: 11.5%;
+  font-size: 4.5cqw;
+}
+
+:root[data-art-style='anime'] .book-cover.is-manga-cover .manga-vol-num {
+  width: 17cqw;
+  height: 17cqw;
+  font-size: 9cqw;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn,
+  :root[data-art-style='anime'] .manga-scrapbook .manga-vol-cover,
+  :root[data-art-style='anime'] .manga-scrapbook .scrap-thumb {
+    transition: none;
+    animation: none;
+  }
+
+  :root[data-art-style='anime'] .manga-scrapbook .manga-ink-btn:active {
+    transform: none;
+  }
+}
