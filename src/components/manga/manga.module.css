@@ -1,0 +1,47 @@
+.ink,
+.canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.balloon {
+  position: relative;
+  isolation: isolate;
+  padding: 0.75em 16%;
+}
+
+.balloonContent {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+
+.lettering {
+  position: relative;
+  display: inline-block;
+  width: 4em;
+  pointer-events: none;
+  /* The ink keyline keeps light spot colors visible against the paper halo. */
+  filter: drop-shadow(0 0 0.65px var(--ink)) drop-shadow(0 0 0.65px var(--ink))
+    drop-shadow(1px 0 var(--bg)) drop-shadow(-1px 0 var(--bg))
+    drop-shadow(0 1px var(--bg)) drop-shadow(0 -1px var(--bg));
+}
+
+.mask {
+  position: absolute;
+  inset: 0;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swing {
+    display: none;
+  }
+}
