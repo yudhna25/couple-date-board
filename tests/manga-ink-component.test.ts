@@ -107,3 +107,12 @@ it('hides swing ink when reduced motion is requested', () => {
   const css = readFileSync('src/components/manga/manga.module.css', 'utf8');
   expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.swing\s*\{\s*display:\s*none;/);
 });
+
+it('gives a secret board a solid ink face and a paper inner frame and grommets', () => {
+  hooks.manual = true;
+  hooks.size = { width: 316, height: 236 };
+  const html = renderToStaticMarkup(overlay({ kind: 'board', options: { dark: true } }));
+  expect(html).toContain('<rect width="316" height="236" fill="var(--ink)"');
+  expect(html).toMatch(/<rect x="7"[^>]*stroke="var\(--bg\)"/);
+  expect(html).toMatch(/<circle cx="34" cy="22"[^>]*stroke="var\(--bg\)"/);
+});

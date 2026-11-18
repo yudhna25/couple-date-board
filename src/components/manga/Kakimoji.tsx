@@ -11,6 +11,9 @@ export const KAKIMOJI_ASSETS = {
   kyun: [820, 408],
   gogogo: [820, 820],
   puran: [820, 354],
+  dokidoki: [817, 909],
+  wakuwaku: [820, 307],
+  exq: [820, 770],
 } as const;
 
 export type KakimojiName = keyof typeof KAKIMOJI_ASSETS;

@@ -21,7 +21,7 @@ type InkOptions = {
 };
 type InkEffect = {
   [Kind in keyof InkOptions]: { kind: Kind; options?: Omit<InkOptions[Kind], 'seed'> }
-}[keyof InkOptions] | { kind: 'board'; options?: never };
+}[keyof InkOptions] | { kind: 'board'; options?: { dark?: boolean } };
 
 export type MangaInkProps = InkEffect & { seed?: number; className?: string; style?: CSSProperties };
 
@@ -65,16 +65,18 @@ function draw(w: number, h: number, { kind, options, seed }: MangaInkProps) {
       return <path d={sparkles(w, h, { ...options, seed })} fill={paper} stroke={ink} strokeWidth={1.3} strokeLinejoin="round" />;
     case 'board': {
       const { shadow, thickness, inset, grommets } = boardFx(w, h, { seed });
+      const surface = options?.dark ? ink : paper;
+      const line = options?.dark ? paper : ink;
       return (
         <>
           <svg x={shadow.x} y={shadow.y} width={w} height={h} overflow="hidden">{dots(shadow.dots)}</svg>
           <path d={thickness} fill={ink} />
-          <rect width={w} height={h} fill={paper} stroke={ink} strokeWidth={2.6} />
-          <rect x={inset} y={inset} width={w - 2 * inset} height={h - 2 * inset} fill="none" stroke={ink} strokeWidth={0.9} />
+          <rect width={w} height={h} fill={surface} stroke={ink} strokeWidth={2.6} />
+          <rect x={inset} y={inset} width={w - 2 * inset} height={h - 2 * inset} fill="none" stroke={line} strokeWidth={0.9} />
           {grommets.map(([x, y]) => (
             <g key={x}>
-              <circle cx={x} cy={y} r={8.5} fill={paper} stroke={ink} strokeWidth={2.4} />
-              <circle cx={x} cy={y} r={3.6} fill={ink} />
+              <circle cx={x} cy={y} r={8.5} fill={surface} stroke={line} strokeWidth={2.4} />
+              <circle cx={x} cy={y} r={3.6} fill={line} />
             </g>
           ))}
         </>

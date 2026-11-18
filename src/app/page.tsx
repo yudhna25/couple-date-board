@@ -462,6 +462,8 @@ export default function CoupleDateBoardApp() {
           <div>
             <HangingSignsHero
               heroDates={heroDates}
+              coupleDates={dates}
+              partners={partners}
               selectedDateId={currentHeroDate?.id || ''}
               onSelectDateId={setSelectedHeroDateId}
               viewerId={viewerId}

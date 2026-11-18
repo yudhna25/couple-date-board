@@ -6,10 +6,13 @@ import type { DatePlan } from '@/types/domain';
 // Exercise the hero's own effects/RAF in node; only hook scheduling and DOM/GPU
 // boundaries are substituted (there is no browser renderer in this repository).
 const hooks = vi.hoisted(() => ({ cursor: 0, slots: [] as unknown[], effects: [] as (() => void)[] }));
+const world = vi.hoisted(() => ({ style: 'illustration' }));
+vi.mock('@/components/ArtWorldProvider', () => ({ useArtStyle: () => world.style, useArtWorld: () => ({ id: world.style }) }));
 vi.mock('react', async (original) => {
   const actual = await original<typeof import('react')>();
   return { ...actual,
     useId: () => 'hero-test',
+    useMemo: (make: () => unknown) => make(),
     useRef: (initial: unknown) => {
       const i = hooks.cursor++;
       return hooks.slots[i] ?? (hooks.slots[i] = { current: initial });
@@ -48,8 +51,15 @@ function rect(x: number, y: number, width: number, height: number): DOMRect {
 }
 function node(key: string) {
   const attrs: Record<string, string> = {};
-  return { style: {}, dataset: {} as Record<string, string>, clientWidth: key === 'hero-stage' ? 343 : 375,
+  const properties: Record<string, string> = {};
+  const style: Record<string, string> & { setProperty(name: string, value: string): void } = Object.assign(
+    {} as Record<string, string>, { setProperty: (name: string, value: string) => { properties[name] = value; } },
+  );
+  return { style, properties,
+    dataset: {} as Record<string, string>, clientWidth: key === 'hero-stage' ? 343 : 375,
     clientHeight: 520, offsetWidth: 300, offsetHeight: 240, offsetTop: 52,
+    scrollLeft: 0, scrollTo: vi.fn(),
+    parentElement: { offsetLeft: key === 'signwrap1' ? 750 : 250, offsetWidth: 420, querySelector: () => null },
     getBoundingClientRect: () => key.startsWith('signwrap') ? rect(25, 150, 300, 240) : rect(-16, 100, 375, 520),
     setAttribute: (name: string, value: string) => { attrs[name] = value; }, attrs,
     getTotalLength: () => 400, getPointAtLength: (length: number) => ({ x: length, y: 50 }),
@@ -88,6 +98,7 @@ function tick(time: number) {
 }
 beforeEach(() => {
   hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
+  world.style = 'illustration';
   nodes = new Map(); frames = new Map(); resizeTargets = []; serial = 0; now = 0; reduced = false; setPath.mockReset(); setReveal.mockReset();
   win = Object.assign(new EventTarget(), { innerWidth: 375, devicePixelRatio: 3,
     matchMedia: (query: string) => {
@@ -102,6 +113,37 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   vi.stubGlobal('ResizeObserver', class { constructor(fn: ResizeObserverCallback) { resize = fn; } observe(target: unknown) { resizeTargets.push(target); } disconnect() {} });
   vi.stubGlobal('IntersectionObserver', class { constructor(fn: IntersectionObserverCallback) { intersect = fn; } observe() {} disconnect() {} });
+});
+
+it('nails Anime strings to the rule and fades swing ink in the spring loop', () => {
+  world.style = 'anime';
+  render();
+  const sign = nodes.get('signwrap0')!;
+  const opacity = () => Number(sign.properties['--manga-swing-opacity']);
+  expect(nodes.get('path0')!.attrs.d).toMatch(/^M39,0 .*34\.0,74\.0$/);
+  expect(opacity()).toBe(0);
+  tick(16);
+  expect(opacity()).toBeGreaterThan(0);
+  expect(nodes.get('path0')!.attrs.d).toMatch(/^M39,0 (?!.*34\.0,74\.0$)/);
+  for (let t = 32; t <= 3000; t += 16) tick(t);
+  expect(opacity()).toBe(0);
+  render('b');
+  tick(3024);
+  expect(Number(nodes.get('signwrap1')!.properties['--manga-swing-opacity'])).toBeGreaterThan(0);
+  motion.matches = true;
+  motion.dispatchEvent(new Event('change'));
+  expect(Number(nodes.get('signwrap1')!.properties['--manga-swing-opacity'])).toBe(0);
+});
+
+it('centres the selected chapter in the desktop splash rail', () => {
+  world.style = 'anime';
+  Object.assign(win, { innerWidth: 1440 });
+  nodes.set('sign-rail count-2', { ...node('sign-rail count-2'), clientWidth: 920 });
+  render();
+  const rail = nodes.get('sign-rail count-2')!;
+  expect(rail.scrollTo).not.toHaveBeenCalled();
+  render('b');
+  expect(rail.scrollTo).toHaveBeenCalledWith({ left: 500, behavior: 'smooth' });
 });
 afterEach(() => {
   for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();

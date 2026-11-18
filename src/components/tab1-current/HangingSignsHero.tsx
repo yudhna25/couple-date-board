@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   applyWindPush,
   computePerfProfile,
@@ -23,7 +23,12 @@ import {
 import { DatePlan, INTIMACY_LABELS, PartnerId } from '@/types/domain';
 import { WorldFrame } from '@/components/WorldFrame';
 import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { Kakimoji } from '@/components/manga/Kakimoji';
+import { MangaInk } from '@/components/manga/MangaInk';
+import { BOARD_GROMMET_X, boardGrommets } from '@/lib/manga-ink';
 import { burstHearts } from '@/lib/hearts';
+import { MangaBoardFace, MangaChapter, MangaSplashArt, MangaSplashPaper, mangaChapters, type CoverPartners } from './MangaTitlePage';
 
 interface HangingSignsHeroProps {
   heroDates: DatePlan[];
@@ -34,17 +39,21 @@ interface HangingSignsHeroProps {
   nowMs: number;
   onRateDateClick?: (date: DatePlan) => void;
   onCreateDateClick?: () => void;
+  coupleDates?: DatePlan[];
+  partners?: CoverPartners;
 }
 
 const MAX_SIGNS = 3;
 const EYE_INSET_X = 36;
 const EYE_Y = 18;
+const NAIL_INSET = BOARD_GROMMET_X + 5;
 const RIBBON_REPEATS = 8;
 
 interface SignBox {
   w: number;
   h: number;
   top: number;
+  grommets?: ReturnType<typeof boardGrommets>;
 }
 
 const restState = (): SpringSignState => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, dragging: false });
@@ -58,7 +67,11 @@ export function HangingSignsHero({
   nowMs,
   onRateDateClick,
   onCreateDateClick,
+  coupleDates,
+  partners,
 }: HangingSignsHeroProps) {
+  const anime = useArtStyle() === 'anime';
+  const chapters = useMemo(() => anime ? mangaChapters(coupleDates) : undefined, [anime, coupleDates]);
   const ribbonId = useId().replace(/:/g, '');
   const heroRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -146,6 +159,7 @@ export function HangingSignsHero({
     let ribbonWidth = 64;
     let ribbonUnit = 0;
     let isVisible = true;
+    const lastAngles = Array.from({ length: MAX_SIGNS }, () => 0);
 
     const measure = () => {
       heroW = heroEl.clientWidth;
@@ -156,7 +170,8 @@ export function HangingSignsHero({
       setSilkWidth(ribbonWidth);
       signRefs.current.forEach((el, i) => {
         if (!el) return;
-        boxes.current[i] = { w: el.offsetWidth, h: el.offsetHeight, top: el.offsetTop };
+        const w = el.offsetWidth, h = el.offsetHeight;
+        boxes.current[i] = { w, h, top: el.offsetTop, grommets: anime ? boardGrommets(w, h) : undefined };
       });
       // Every viewport: bottom-left → top-right. Point 0 is pinned on screen at
       // the hero's bottom-left corner: the page ribbon continues from there.
@@ -170,33 +185,52 @@ export function HangingSignsHero({
       }
     };
 
-    const drawSign = (i: number) => {
+    const drawSign = (i: number, dt = 0) => {
       const el = signRefs.current[i];
       if (!el) return;
       const s = springs.current[i];
-      const rotY = Math.max(-16, Math.min(16, s.x * 0.12));
-      const rotX = Math.max(-10, Math.min(10, -s.y * 0.1));
-      el.style.transform = `perspective(1000px) translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) rotateZ(${s.r.toFixed(
+      const still = anime && reducedMotion;
+      const { x, y, r } = still ? { x: 0, y: 0, r: 0 } : s;
+      const rotY = Math.max(-16, Math.min(16, x * 0.12));
+      const rotX = Math.max(-10, Math.min(10, -y * 0.1));
+      el.style.transform = `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
         2
       )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
+      if (anime) {
+        // While held, the pointer sets the angle directly rather than stepping spring velocity.
+        const speed = s.dragging && dt ? (r - lastAngles[i]) / dt : s.vr;
+        const opacity = still ? 0 : Math.min(1, Math.max(0, (Math.abs(speed) - 1) / 42));
+        lastAngles[i] = r;
+        el.style.setProperty('--manga-swing-opacity', String(opacity));
+      }
 
       const left = stringRefs.current[i]?.[0], right = stringRefs.current[i]?.[1];
       const box = boxes.current[i];
       if (!left || !right || !box.w) return;
       const cx = box.w / 2;
       const cy = box.top + box.h / 2;
-      const rad = (s.r * Math.PI) / 180;
+      const rad = (r * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
+      const rotXRad = rotX * Math.PI / 180, rotYRad = rotY * Math.PI / 180;
       for (let side = 0; side < 2; side++) {
         const path = side === 0 ? left : right;
-        const ex = side === 0 ? EYE_INSET_X : box.w - EYE_INSET_X;
-        const dx = ex - cx, dy = box.top + EYE_Y - cy;
-        const x2 = cx + dx * cos - dy * sin + s.x;
-        const y2 = cy + dx * sin + dy * cos + s.y;
+        const [ex, ey] = box.grommets?.[side] ?? [side === 0 ? EYE_INSET_X : box.w - EYE_INSET_X, EYE_Y];
+        const nail = anime ? (side === 0 ? NAIL_INSET : box.w - NAIL_INSET) : ex;
+        let dx = ex - cx, dy = box.top + ey - cy;
+        let scale = 1;
+        if (anime) {
+          // Project the attachment through the same X/Y tilt and perspective as the board.
+          const z = dy * Math.sin(rotXRad);
+          scale = 1000 / (1000 - z * Math.cos(rotYRad) + dx * Math.sin(rotYRad));
+          dx = dx * Math.cos(rotYRad) + z * Math.sin(rotYRad);
+          dy *= Math.cos(rotXRad);
+        }
+        const x2 = cx + (dx * cos - dy * sin + x) * scale;
+        const y2 = cy + (dx * sin + dy * cos + y) * scale;
         // A slack string: the control point hangs below the midpoint when the sign is lifted.
         const sag = Math.max(0, box.top - (y2 - 0)) * 0.35;
-        path.setAttribute('d', `M${ex},0 Q${((ex + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+        path.setAttribute('d', `M${nail},0 Q${((nail + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
       }
     };
 
@@ -364,7 +398,7 @@ export function HangingSignsHero({
           if (!signRefs.current[i]) continue;
           if (!held) {
             stepSignPhysics(springs.current[i], dt, springs.current[i]);
-            drawSign(i);
+            drawSign(i, dt);
           }
         }
         drawRibbon(now);
@@ -433,16 +467,26 @@ export function HangingSignsHero({
       restoreRibbonRef.current = () => {};
     };
     // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
-  }, [heroDates.length, ribbonText]);
+  }, [heroDates.length, ribbonText, anime]);
 
   // A newly chosen sign gets a little swing so selection feels physical.
   useEffect(() => {
+    if (anime && window.innerWidth >= 900) {
+      const rail = railRef.current;
+      const slot = signRefs.current[selectedIndex]?.parentElement;
+      if (rail && slot) {
+        const left = slot.offsetLeft + (slot.offsetWidth - rail.clientWidth) / 2;
+        if (Math.abs(rail.scrollLeft - left) > 1) {
+          rail.scrollTo({ left, behavior: reducedMotionRef.current ? 'auto' : 'smooth' });
+        }
+      }
+    }
     if (reducedMotionRef.current) return;
     const s = springs.current[selectedIndex];
     if (!s || s.dragging) return;
     springs.current[selectedIndex] = { ...s, vy: s.vy - 220, vr: s.vr + 40 };
     ensureLoopRef.current();
-  }, [selectedIndex]);
+  }, [selectedIndex, anime]);
 
   function kick(i: number, vx: number, vy: number) {
     springs.current[i] = applyWindPush(springs.current[i], vx, vy);
@@ -507,7 +551,7 @@ export function HangingSignsHero({
     if (e && d.travel < 6) {
       const now = performance.now();
       if (lastTap.current.i === i && now - lastTap.current.t < 320) {
-        burstHearts(e.clientX, e.clientY, 14);
+        if (!anime || !reducedMotionRef.current) burstHearts(e.clientX, e.clientY, 14);
         springs.current[i] = { ...springs.current[i], vy: springs.current[i].vy - 260 };
         lastTap.current = { i: -1, t: 0 };
       } else {
@@ -596,6 +640,8 @@ export function HangingSignsHero({
 
   const selectedDate = heroDates[selectedIndex];
   const art = selectedDate ? pickHeroArt(selectedDate, resolveDateState(selectedDate, viewerId, nowMs)) : null;
+  const adjacentDate = heroDates[selectedIndex + 1] ?? heroDates[selectedIndex - 1];
+  const adjacentChapter = adjacentDate && chapters?.get(adjacentDate.id);
 
   const ribbonLine = Array.from({ length: RIBBON_REPEATS }, () => ribbonText.trim()).join('   ✦   ');
 
@@ -628,8 +674,9 @@ export function HangingSignsHero({
   }
 
   return (
-    <section className="hero-block" aria-label="Các buổi hẹn sắp tới">
-      <div ref={heroRef} className="hero-stage">
+    <section className={anime ? 'hero-block manga-cover' : 'hero-block'} aria-label="Các buổi hẹn sắp tới">
+      <div ref={heroRef} className={anime ? 'hero-stage manga-splash' : 'hero-stage'}>
+        {anime && <MangaSplashPaper />}
         <div ref={ribbonLayerRef} className="ribbon" aria-hidden="true">
           <svg className="ribbon-fallback" aria-hidden="true">
             <path ref={ribbonOutlineRef} className="ribbon-outline" />
@@ -649,7 +696,7 @@ export function HangingSignsHero({
             onFallback={() => restoreRibbonRef.current()} />
         </div>
 
-        {art && (
+        {!anime && art && (
           <>
             <span key={`l-${art[0]}`} className="hero-art left">
               <CoupleArt art={art[0]} decorative ref={(el) => { artRefs.current[0] = el; }} />
@@ -673,6 +720,12 @@ export function HangingSignsHero({
                 <svg className="slot-strings" aria-hidden="true">
                   <path ref={(el) => { stringRefs.current[i][0] = el; }} />
                   <path ref={(el) => { stringRefs.current[i][1] = el; }} />
+                  {anime && (
+                    <>
+                      <circle className="manga-nail" cx={NAIL_INSET} r="3.5" />
+                      <circle className="manga-nail" cx="100%" r="3.5" transform={`translate(-${NAIL_INSET} 0)`} />
+                    </>
+                  )}
                 </svg>
                 <div
                   ref={(el) => { signRefs.current[i] = el; }}
@@ -691,35 +744,56 @@ export function HangingSignsHero({
                   onClick={(e) => handleSignClick(i, e)}
                   onKeyDown={(e) => handleKeyDown(i, e)}
                 >
+                  {anime && (
+                    <>
+                      <MangaInk kind="swing" className="manga-swing-lines" />
+                      <Kakimoji name="yura" rotate={9} className="manga-yura" />
+                    </>
+                  )}
                   <div
                     className={`sign ${resolved.isSecretLocked ? 'secret-locked' : ''} ${
                       justUnlocked === date.id ? 'just-unlocked' : ''
-                    }`}
+                    }${anime ? ' manga-board' : ''}`}
                   >
-                    <WorldFrame part="sign" />
-                    <div className="eye l" />
-                    <div className="eye r" />
-                    <div className="face-compact">
-                      <CompactFace date={date} resolved={resolved} nowMs={nowMs} />
-                    </div>
-                    <div className="face-full">
-                      <FullFace
-                        date={date}
-                        resolved={resolved}
-                        nowMs={nowMs}
-                        onRateDateClick={onRateDateClick}
-                      />
-                    </div>
+                    {anime ? (
+                      <MangaBoardFace date={date} resolved={resolved} chapter={chapters?.get(date.id)} partners={partners}>
+                        <FaceDetails date={date} resolved={resolved} nowMs={nowMs} onRateDateClick={onRateDateClick} manga />
+                      </MangaBoardFace>
+                    ) : (
+                      <>
+                        <WorldFrame part="sign" />
+                        <div className="eye l" />
+                        <div className="eye r" />
+                        <div className="face-compact">
+                          <CompactFace date={date} resolved={resolved} nowMs={nowMs} />
+                        </div>
+                        <div className="face-full">
+                          <FullFace date={date} resolved={resolved} nowMs={nowMs} onRateDateClick={onRateDateClick} />
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
+        {anime && art && <MangaSplashArt art={art[1]} partners={partners} />}
       </div>
       <p className="hero-hint">
-        {heroDates.length > 1 ? 'Chọn một tấm bảng để xem lịch trình · ' : ''}
-        Kéo thử, bảng sẽ đung đưa
+        {anime ? (
+          <>
+            ↑ kéo thử đi, bảng đung đưa đó~
+            {adjacentDate && (
+              <> · vuốt ngang xem {adjacentChapter ? <MangaChapter chapter={adjacentChapter} /> : 'bảng hẹn'} →</>
+            )}
+          </>
+        ) : (
+          <>
+            {heroDates.length > 1 ? 'Chọn một tấm bảng để xem lịch trình · ' : ''}
+            Kéo thử, bảng sẽ đung đưa
+          </>
+        )}
       </p>
     </section>
   );
@@ -783,13 +857,7 @@ function FullFace({
   resolved,
   nowMs,
   onRateDateClick,
-}: {
-  date: DatePlan;
-  resolved: ResolvedDateState;
-  nowMs: number;
-  onRateDateClick?: (date: DatePlan) => void;
-}) {
-  const cd = formatCountdownParts(resolved.countdownTargetMs, nowMs);
+}: FaceDetailsProps) {
   return (
     <>
       <div className="sign-head">
@@ -804,7 +872,22 @@ function FullFace({
       <h2 className="display-title sign-title">
         {resolved.isSecretLocked ? 'Lịch hẹn bí mật' : date.title}
       </h2>
+      <FaceDetails date={date} resolved={resolved} nowMs={nowMs} onRateDateClick={onRateDateClick} />
+    </>
+  );
+}
 
+interface FaceDetailsProps {
+  date: DatePlan;
+  resolved: ResolvedDateState;
+  nowMs: number;
+  onRateDateClick?: (date: DatePlan) => void;
+}
+
+function FaceDetails({ date, resolved, nowMs, onRateDateClick, manga }: FaceDetailsProps & { manga?: boolean }) {
+  const cd = formatCountdownParts(resolved.countdownTargetMs, nowMs);
+  return (
+    <>
       {resolved.isSecretLocked ? (
         <>
           <div className="sign-caption">Kế hoạch tự mở khóa sau</div>
@@ -817,13 +900,17 @@ function FullFace({
           <Countdown cd={cd} />
         </>
       ) : resolved.phase === 'during' && resolved.activeStage ? (
-        <div>
+        <div className={manga ? 'manga-live' : undefined}>
           <div className="sign-progress-head">
-            <span>Đang ở: {resolved.activeStage.title}</span>
+            {manga ? (
+              <span><span className="manga-live-label">Đang ở <span aria-hidden="true">▸</span> </span><b>{resolved.activeStage.title}</b></span>
+            ) : (
+              <span>Đang ở: {resolved.activeStage.title}</span>
+            )}
             <span className="tabular-nums">{resolved.stageProgressPct}%</span>
           </div>
           <div
-            className="sign-progress"
+            className={manga ? 'manga-ruler' : 'sign-progress'}
             role="progressbar"
             aria-label="Tiến độ chặng hiện tại"
             aria-valuenow={resolved.stageProgressPct}
@@ -832,7 +919,7 @@ function FullFace({
           >
             <div style={{ width: `${resolved.stageProgressPct}%` }} />
           </div>
-          <div className="sign-note tabular-nums">
+          <div className={manga ? 'visually-hidden' : 'sign-note tabular-nums'}>
             Chặng này còn {cd.hours}:{cd.minutes}:{cd.seconds}
             {resolved.nextStage && ` · Tiếp theo: ${resolved.nextStage.title}`}
           </div>

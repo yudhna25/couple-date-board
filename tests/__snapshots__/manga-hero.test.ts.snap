@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`existing hanging boards outside Anime > keeps all shared styles byte for byte and scopes every title-page rule to Anime 1`] = `"3db2e2265dd507eff8792ddd0405668310edf2ce4c63cfaeffaf7234584cd431"`;
+
+exports[`existing hanging boards outside Anime > keeps all shared styles byte for byte and scopes every title-page rule to Anime 2`] = `"cf111175fdd7c635bb86283a2f3650135b14e4137d93bd4e890ad0b2c5ac3055"`;
+
+exports[`existing hanging boards outside Anime > keeps all shared styles byte for byte and scopes every title-page rule to Anime 3`] = `"fb67bc4dc51d6de054f5664a09e3dc1051c3276675ab994a0c8feec18372621f"`;
+
+exports[`existing hanging boards outside Anime > keeps the cyberpunk hero markup byte for byte 1`] = `"3f2572f6377a4fd189ec2308c9e9db0b08b22a313ec2ce60514e2b29c6dbc0b1"`;
+
+exports[`existing hanging boards outside Anime > keeps the illustration hero markup byte for byte 1`] = `"3a848493def2f6add76cca7a6e46e5ded03399c417bb5dc88e464d6dd462d3fc"`;
+
+exports[`existing hanging boards outside Anime > keeps the lollipop hero markup byte for byte 1`] = `"1882ace05385cc5d7599968c70d8075a1c26192b2c85f4da1805a66d3cde87a6"`;
+
+exports[`existing hanging boards outside Anime > keeps the pixel hero markup byte for byte 1`] = `"8c31d60659a6eb4c11a5375bdc0ecf74372e54fd97d23a63571d7b7066b42757"`;
+
+exports[`existing hanging boards outside Anime > keeps the retro hero markup byte for byte 1`] = `"64d48c4a6170745c71dd1f5b237634d7655644d681969f475be608e81363eb65"`;

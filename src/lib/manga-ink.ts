@@ -213,10 +213,12 @@ export function sparkles(w: number, h: number, options: SparkleOptions = {}): st
   }).join('');
 }
 
-const boardGrommets = (w: number, h: number): Point[] => {
-  const x = Math.min(34, w / 4), y = Math.min(22, h / 2);
+export const BOARD_GROMMET_X = 34;
+
+export function boardGrommets(w: number, h: number): [Point, Point] {
+  const x = Math.min(BOARD_GROMMET_X, w / 4), y = Math.min(22, h / 2);
   return [[x, y], [w - x, y]];
-};
+}
 
 export function boardFx(w: number, h: number, { seed }: Seeded = {}) {
   const shadow = { x: 14, y: 18, dots: dotTone(w, h, { pitch: 3.6, value: 0.6, seed }) };

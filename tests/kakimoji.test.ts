@@ -1,10 +1,10 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 import { expect, it } from 'vitest';
 
-const names = ['yura', 'ima', 'tatata', 'mogumogu', 'howa', 'don', 'kyun', 'gogogo', 'puran'] as const;
+const names = ['yura', 'ima', 'tatata', 'mogumogu', 'howa', 'don', 'kyun', 'gogogo', 'puran', 'dokidoki', 'wakuwaku', 'exq'] as const;
 const dir = 'public/worlds/anime/sfx';
 
 it('ships only the approved lettering as small WebPs with an alpha channel', async () => {
@@ -15,6 +15,7 @@ it('ships only the approved lettering as small WebPs with an alpha channel', asy
     expect(format, name).toBe('webp');
     expect(hasAlpha, name).toBe(true);
     expect(statSync(file).size, name).toBeLessThan(40_000);
+    expect(readFileSync(file).includes(Buffer.from('VP8L')), name).toBe(true);
   }
 });
 
