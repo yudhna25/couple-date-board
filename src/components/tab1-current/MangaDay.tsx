@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { MangaScene } from './MangaScene';
 import { mangaChapters, MangaChapter } from './MangaTitlePage';
 import type { StageCardProps } from './StageCard';
 import { getFirstStageStartMs, resolveDateState, VN_TIMEZONE } from '@/lib/time';
-import { timelinePanelState } from '@/lib/timeline-panels';
+import { mangaStageTimes } from '@/lib/manga-scene-layout';
 import { matchStagePhotos } from '@/lib/manga-photo';
 import { directScenes } from '@/lib/manga-storyboard';
 import manifest from '@/worlds/anime/panels.manifest.json';
@@ -20,6 +20,7 @@ type MangaDayProps = Pick<StageCardProps, 'nowMs' | 'viewerId' | 'onToggleExpand
 const vnCalendar = new Intl.DateTimeFormat('vi-VN', {
   timeZone: VN_TIMEZONE, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
 });
+const EMPTY_EVENT_LOGS: readonly DateEventLog[] = [];
 
 function vnCalendarDay(ms: number) {
   const { weekday, year, month, day } = Object.fromEntries(vnCalendar.formatToParts(ms).map(({ type, value }) => [type, value]));
@@ -56,11 +57,37 @@ function NextChapter({ dateId, coupleDates, nowMs, viewerId }: {
   return null;
 }
 
-export function MangaDay({ date, coupleDates = [], eventLogs = [], stages, expandedStageIds, ...interaction }: MangaDayProps) {
-  const states = stages.map((stage) => timelinePanelState(stage, interaction.nowMs));
+export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS, stages, expandedStageIds, ...interaction }: MangaDayProps) {
   const { viewerId, nowMs } = interaction;
-  const photos = matchStagePhotos(date, stages, eventLogs, { viewerId, nowMs });
-  const scenes = directScenes({ stages, states, seed: date.id, dateVibe: date.vibe, manifest, photos });
+  // LiveTimeline sorts into a fresh array on every tick, even when each stage is unchanged.
+  const [previousStages, setPreviousStages] = useState(stages);
+  const sameStages = stages.length === previousStages.length && stages.every((stage, index) => stage === previousStages[index]);
+  const stableStages = sameStages ? previousStages : stages;
+  if (!sameStages) setPreviousStages(stages);
+
+  const timesByStage = useMemo(() => stableStages.map(mangaStageTimes), [stableStages]);
+  // The latest elapsed boundary classifies stages just as the real clock would.
+  let latestStart = Number.MIN_SAFE_INTEGER;
+  let latestEnd = Number.MIN_SAFE_INTEGER;
+  for (const times of timesByStage) {
+    if (!times) continue;
+    if (times.startMs <= nowMs) latestStart = Math.max(latestStart, times.startMs);
+    if (times.endMs <= nowMs) latestEnd = Math.max(latestEnd, times.endMs);
+  }
+  const sceneNowMs = Math.max(latestStart, latestEnd);
+  const revealMs = Date.parse(date.revealAt ?? '');
+  const revealedToGuest = date.visibility === 'secret' && viewerId !== date.creatorId && Number.isFinite(revealMs) && revealMs <= nowMs;
+  const photoNowMs = revealedToGuest ? Math.max(latestEnd, revealMs) : latestEnd;
+  const photos = useMemo(() => matchStagePhotos(date, stableStages, eventLogs, { viewerId, nowMs: photoNowMs }),
+    [date, stableStages, eventLogs, viewerId, photoNowMs]);
+  const { id, vibe } = date;
+  const scenes = useMemo(() => directScenes({
+    stages: stableStages, seed: id, dateVibe: vibe, manifest, photos,
+    states: timesByStage.map((times) => {
+      if (!times || sceneNowMs < times.startMs) return 'upcoming';
+      return sceneNowMs >= times.endMs ? 'past' : 'live';
+    }),
+  }), [stableStages, id, vibe, photos, timesByStage, sceneNowMs]);
   // Keep each stage on the same leaf as the clock changes, so focus stays on its controls.
   const midpoint = Math.max(1, Math.floor(stages.length / 2));
   const leaves = [scenes.slice(0, midpoint), scenes.slice(midpoint)];

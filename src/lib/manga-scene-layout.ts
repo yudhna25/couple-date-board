@@ -1,7 +1,14 @@
-import type { PanelImage, SlotRect } from './manga-storyboard';
+import type { PanelImage, Slot, SlotRect } from './manga-storyboard';
+import type { DateStage } from '@/types/domain';
 
 export const DIAGONAL_CUT = 10;
 export type CutEdge = 'left' | 'right';
+
+export function mangaStageTimes(stage: Pick<DateStage, 'startAt' | 'endAt'>) {
+  const startMs = Date.parse(stage.startAt);
+  const endMs = Date.parse(stage.endAt);
+  return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? { startMs, endMs } : null;
+}
 
 /** Project a director slot into the visible part of an object-fit: cover frame. */
 export function sceneLetteringRect(
@@ -9,6 +16,7 @@ export function sceneLetteringRect(
   frame: { width: number; height: number },
   image?: PanelImage | null,
   cutEdge?: CutEdge,
+  kind?: Slot,
 ) {
   const { width, height } = frame;
   if (!slot || width <= 0 || height <= 0) return null;
@@ -26,5 +34,8 @@ export function sceneLetteringRect(
   const bottom = Math.min(height, offsetY + (y + h) * artHeight);
 
   if (right <= left || bottom <= top) return null;
-  return { x: left, y: top, width: right - left, height: bottom - top };
+  const rect = { x: left, y: top, width: right - left, height: bottom - top };
+  if (kind === 'kakimoji' && (rect.width < 64 || rect.height < 48)) return null;
+  if (kind && kind !== 'kakimoji' && rect.width < 96) return null;
+  return rect;
 }

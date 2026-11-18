@@ -1,6 +1,7 @@
 ﻿import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import { ART_STYLES } from '@/lib/art-worlds';
@@ -11,6 +12,7 @@ import manifest from '@/worlds/anime/panels.manifest.json';
 import type { DateEventLog, DatePlan, DateStage } from '@/types/domain';
 
 const at = (hour: number, day = 18) => `2026-11-${day}T${String(hour).padStart(2, '0')}:00:00+07:00`;
+const skin = readFileSync(new URL('../src/worlds/anime/skin.css', import.meta.url), 'utf8');
 const date: DatePlan = {
   id: 'day', creatorId: 'partner_a', title: 'Chủ Nhật tui iu #1', visibility: 'public',
   revealAt: null, vibe: 'relax', status: 'active', createdAt: at(6), stages: [],
@@ -86,6 +88,18 @@ describe('Anime day', () => {
     expect(html.match(/data-split="full"/g)).toHaveLength(2);
   });
 
+  it.each([
+    { startAt: undefined }, { endAt: undefined },
+    { startAt: 'không rõ' }, { endAt: 'không rõ' },
+    { endAt: at(8) },
+  ])('renders an unscheduled stage safely with timestamps %j', (timestamps) => {
+    const broken = { ...stage('Đi dạo', 'chill', 8), endAt: at(10), ...timestamps } as DateStage;
+    const html = timeline({ date: { ...date, stages: [broken, stage('Chặng tiếp theo', 'main', 11)] } });
+    expect(html).toContain('Chưa rõ giờ');
+    expect(html).toContain('Chặng tiếp theo');
+    expect(html).not.toMatch(/manga-ruler|data-state="live"|NaN/);
+  });
+
   it('bleeds the live tall panel to the leaf edges and letters it with the flash', () => {
     const st = stage('Bảo tàng', 'main', 9);
     const image = { src: 'museum/tall.webp', w: 683, h: 1024, focus: [0.5, 0.5], safe: [0.5, 0.7, 0.4, 0.3] };
@@ -149,6 +163,16 @@ describe('Anime day', () => {
     expect(open).toContain('width:42%');
   });
 
+  it('reserves an unclipped todo strip and lets live lettering report its natural height', () => {
+    const st = { ...stage('Bảo tàng', 'main', 9), todos: [{ id: 'ticket', text: 'Mua vé', doneByA: false, doneByB: false }] };
+    const [scene] = directScenes({ stages: [st], states: ['live'], manifest: { ...manifest, sets: [] }, seed: date.id, dateVibe: date.vibe });
+    const todoPanel = scene.rows[0].panels.find((panel) => 'cloud' in panel.slots);
+    const overlay = skin.match(/\.manga-scene-lettering\[data-over-art\]\s*\{([^}]+)\}/)?.[1];
+    expect(overlay).toBeDefined();
+    expect.soft(overlay).not.toMatch(/max-height\s*:|overflow\s*:\s*(?:clip|hidden)/);
+    expect(todoPanel?.slots.cloud).toBeNull();
+  });
+
   it('teases the next upcoming chapter from the full date list using Vietnamese calendar days', () => {
     const nowMs = Date.parse(at(23));
     const archive = { ...date, id: 'old', createdAt: at(6, 16), status: 'archived' as const };
@@ -163,6 +187,13 @@ describe('Anime day', () => {
     expect(html).toContain('つづく');
     expect(html).not.toContain('Chương muộn hơn');
     expect(timeline({ nowMs, date: later, coupleDates: [later, next, date, archive] })).not.toContain('KỲ SAU');
+  });
+
+  it('keeps the hashira in the footer flow below the art even on an empty day', () => {
+    expect(timeline()).toMatch(/<footer class="manga-day-footer">[^]*?<span class="manga-hashira"[^]*?<\/footer>/);
+    const column = skin.match(/\.manga-hashira\s*\{([^}]+)\}/g)?.at(-1);
+    expect(column).toBeDefined();
+    expect(column).not.toMatch(/position\s*:\s*(?:absolute|fixed)|inset\s*:/);
   });
 
   it('uses the secret title in the teaser and keeps the locked day from showing its stages', () => {

@@ -54,6 +54,28 @@ describe('manga storyboard', () => {
     expect(classifyStage({ title: 'Bạn bè', vibe: 'chill' }, null, manifest)).toBe('park');
   });
 
+  it.each([
+    ['Đi đảo Phú Quốc', '', 'main', null, 'beach'],
+    ['Cho em một món quà bất ngờ', '', 'surprise', null, 'anniversary'],
+    ['Trả phòng khách sạn', '', 'chill', null, 'stay'],
+    ['Ăn tối', 'Rooftop Sky Bar', 'food', 'cocktail', 'rooftop-bar'],
+    ['Ăn tối', 'Quán nướng', 'food', null, 'hotpot-bbq'],
+    ['Vì sẽ là một ngày dài nên nghỉ trưa là điều cần thiết', '', 'chill', null, 'park'],
+    ['Chở em', '', 'main', null, 'ride'],
+    ['Chợ đêm', '', 'main', null, 'night-market'],
+    ['Đi dạo', '', 'main', null, 'park'],
+    ['Trà sữa', '', 'main', null, 'cafe'],
+    ['Hát karaoke', '', 'main', null, 'music'],
+    ['Đi bơi', '', 'main', null, 'active'],
+    ['Cho em', 'Bảo tàng', 'move', null, 'museum'],
+    ['Mua hạt giống', '', 'main', null, 'museum'],
+    ['Bói bài', '', 'chill', null, 'park'],
+    ['Đi bói', '', 'main', null, 'museum'],
+    ['Chờ đêm ở công viên', '', 'main', null, 'park'],
+  ] as const)('classifies Vietnamese title %s with venue %s', (title, locationName, vibe, dateVibe, set) => {
+    expect(classifyStage({ title, locationName, vibe }, dateVibe, animeManifest)).toBe(set);
+  });
+
   it('uses the five vibe defaults in the absence of a match and emotion when a default is missing', () => {
     for (const [vibe, id] of [
       ['food', 'meal'], ['move', 'ride'], ['main', 'museum'], ['chill', 'park'], ['surprise', 'anniversary'],
@@ -70,6 +92,17 @@ describe('manga storyboard', () => {
     expect(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, 'spicy_30', manifest)).toBe('romance');
     expect(classifyStage({ title: 'Chặng A', vibe: 'main' }, 'spicy_30', manifest)).toBe('romance');
     expect(classifyStage({ title: 'Quán cà phê & bar', vibe: 'food' }, 'cocktail', manifest)).toBe('rooftop-bar');
+  });
+
+  it.each([{ dateVibes: null }, { dateVibes: ['relax', 'spicy_30'] }])('hard-gates romance even when the manifest permits $dateVibes', ({ dateVibes }) => {
+    const romance = manifest.sets.find(({ id }) => id === 'romance')!;
+    const permissive = {
+      ...manifest,
+      sets: [{ ...romance, dateVibes, stageVibes: ['main'] }, ...manifest.sets.filter(({ id }) => id !== 'romance')],
+    };
+    expect.soft(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, 'relax', permissive)).toBe('museum');
+    expect.soft(classifyStage({ title: 'Một chặng', vibe: 'main' }, 'relax', permissive)).toBe('museum');
+    expect(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, 'spicy_30', permissive)).toBe('romance');
   });
 
   it('keeps stage order and gives only live scenes a third panel, even with empty shots', () => {
@@ -158,16 +191,17 @@ describe('manga storyboard', () => {
         todos: [{ id: 'bag', text: 'Xếp túi', doneByA: false, doneByB: false }],
       }],
       states: ['upcoming'], dateVibe: null, seed: 4,
-      manifest: withArt({ park: { wide: [art('park/day.webp')], close: [art('park/reaction.webp')] } }),
+      manifest: withArt({ park: { wide: [art('park/day.webp')], close: [art('park/reaction.webp', [0.1, 0.2, 0.4, 0.5])] } }),
     });
     const [opener, detail] = scene.rows[0].panels;
     expect(opener.slots.caption).toBeTruthy();
-    expect(detail.slots).toMatchObject({ kakimoji: expect.any(Array), balloon: expect.any(Array), cloud: expect.any(Array) });
+    expect(detail.slots).toMatchObject({ kakimoji: expect.any(Array), balloon: expect.any(Array), cloud: null });
     for (const panel of [opener, detail]) {
       const [left, top, width, height] = panel.image!.safe;
       let lastBottom = top;
       for (const rect of Object.values(panel.slots)) {
-        const [x, y, w, h] = rect!;
+        if (!rect) continue;
+        const [x, y, w, h] = rect;
         expect(w).toBeGreaterThan(0);
         expect(h).toBeGreaterThan(0);
         expect(x).toBeGreaterThanOrEqual(left);
@@ -190,6 +224,19 @@ describe('manga storyboard', () => {
     });
     expect(scene.rows[0].panels[0].slots.caption).toBeTruthy();
     expect(scene.rows[0].panels[1].slots).toEqual({ balloon: null });
+  });
+
+  it('keeps one usable slot on the ticket art and sends excess lettering to a strip', () => {
+    const [scene] = directScenes({
+      stages: [stage('museum')], states: ['upcoming'], dateVibe: null, seed: 7,
+      manifest: withArt({
+        museum: { insert: [art('museum/tickets.webp', [0, 0, 0.4, 0.3])] },
+        emotion: { close: [art('emotion/eyes.webp', [0, 0, 0, 0])] },
+      }),
+    });
+    const { caption, kakimoji } = scene.rows[0].panels[0].slots;
+    expect.soft(caption?.[3]).toBeCloseTo(0.27);
+    expect(kakimoji).toBeNull();
   });
 
   it('uses each real photo once and only in a past close or insert panel', () => {

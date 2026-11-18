@@ -121,7 +121,7 @@
         "cafe",
         "coffee",
         "tra sua",
-        "tra",
+        "uong tra",
         "highlands",
         "phuc long"
       ],
@@ -267,7 +267,6 @@
       "keywords": [
         "cong vien",
         "di dao",
-        "dao",
         "ho",
         "bo ke",
         "song"
@@ -304,7 +303,7 @@
       "label": "Biển",
       "keywords": [
         "bien",
-        "bai",
+        "bai bien",
         "vung tau",
         "nha trang",
         "da nang",
@@ -326,7 +325,7 @@
       "label": "Đi xe máy",
       "keywords": [
         "don",
-        "cho",
+        "cho em",
         "xe may",
         "di xe",
         "ve nha"
@@ -419,7 +418,7 @@
       "label": "Karaoke, concert",
       "keywords": [
         "karaoke",
-        "hat",
+        "hat karaoke",
         "concert",
         "nhac",
         "live",
@@ -478,7 +477,7 @@
       "keywords": [
         "the thao",
         "gym",
-        "boi",
+        "di boi",
         "cau long",
         "trekking",
         "leo nui",
@@ -519,8 +518,6 @@
         "spa",
         "massage",
         "goi dau",
-        "nghi",
-        "ngu",
         "thu gian"
       ],
       "stageVibes": [],

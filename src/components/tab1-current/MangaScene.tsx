@@ -4,7 +4,7 @@ import { Kakimoji } from '@/components/manga/Kakimoji';
 import { MangaInk } from '@/components/manga/MangaInk';
 import { MangaPhoto } from '@/components/manga/MangaPhoto';
 import { formatVnTime } from '@/lib/time';
-import { DIAGONAL_CUT, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
+import { DIAGONAL_CUT, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
 import { kakimojiForVibe } from '@/lib/timeline-panels';
 import type { Panel, Scene, Slot } from '@/lib/manga-storyboard';
 import { STAGE_VIBE_LABELS } from '@/types/domain';
@@ -21,9 +21,6 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
   const { image, photo, shot, slots } = panel;
   const container = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLDivElement>(null);
-  // A new director result can describe the same layout on every clock tick.
-  const slotGeometry = JSON.stringify(slots);
-
   useLayoutEffect(() => {
     const art = media.current;
     const boxes = container.current?.querySelectorAll<HTMLDivElement>('[data-slot]');
@@ -31,22 +28,25 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
 
     const fit = () => {
       const { width, height } = art.getBoundingClientRect();
+      const { offsetLeft, offsetTop } = art;
+      const overlays: { box: HTMLDivElement; height: number }[] = [];
       for (const box of boxes) {
         const slot = box.dataset.slot as Slot;
-        const rect = sceneLetteringRect(slots[slot] ?? null, { width, height }, image, cutEdge);
-        if (!rect || rect.width < (slot === 'kakimoji' ? 36 : 96)) {
+        const rect = sceneLetteringRect(slots[slot] ?? null, { width, height }, image, cutEdge, slot);
+        if (!rect) {
           box.removeAttribute('data-over-art');
           continue;
         }
         box.style.setProperty('--slot-width', `${rect.width}px`);
         box.style.setProperty('--slot-height', `${rect.height}px`);
-        box.style.setProperty('--slot-left', `${art.offsetLeft + rect.x}px`);
-        box.style.setProperty('--slot-top', `${art.offsetTop + rect.y}px`);
+        box.style.setProperty('--slot-left', `${offsetLeft + rect.x}px`);
+        box.style.setProperty('--slot-top', `${offsetTop + rect.y}px`);
         box.toggleAttribute('data-over-art', true);
-        if (box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth) {
-          box.removeAttribute('data-over-art');
-        }
+        overlays.push({ box, height: rect.height });
       }
+      const overflowing = overlays.filter(({ box, height }) =>
+        box.getBoundingClientRect().height > height || box.scrollWidth > box.clientWidth);
+      overflowing.forEach(({ box }) => box.removeAttribute('data-over-art'));
     };
 
     let pending = 0;
@@ -61,7 +61,7 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
       observer.disconnect();
       cancelAnimationFrame(pending);
     };
-  }, [image, cutEdge, slotGeometry]);
+  }, [image, cutEdge, slots]);
 
   return (
     <div className="manga-scene-panel" data-shot={shot} data-cut-edge={cutEdge} ref={container}>
@@ -85,10 +85,11 @@ function ScenePanel({ panel, lettering, seed, cutEdge }: {
 
 export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCardProps & { scene: Scene }) {
   const { state, rows } = scene;
-  const live = state === 'live';
-  const endMs = Date.parse(stage.endAt);
-  const remainingMs = live ? endMs - nowMs : 0;
-  const remainingPct = live ? Math.round(remainingMs / (endMs - Date.parse(stage.startAt)) * 100) : 0;
+  const times = mangaStageTimes(stage);
+  const live = state === 'live' && times !== null && Number.isFinite(nowMs);
+  const duration = times ? times.endMs - times.startMs : 0;
+  const remainingMs = live ? Math.min(duration, Math.max(0, times.endMs - nowMs)) : 0;
+  const remainingPct = live ? Math.round(remainingMs / duration * 100) : 0;
   const minutes = Math.ceil(remainingMs / 60_000);
   const hours = Math.floor(minutes / 60);
   const timeLeft = [hours && `${hours} giờ`, minutes % 60 && `${minutes % 60} phút`].filter(Boolean).join(' ');
@@ -97,8 +98,8 @@ export function MangaScene({ scene, stage, index, nowMs, ...todoProps }: StageCa
       <span className="visually-hidden">{STATUS[state]} · {(STAGE_VIBE_LABELS[stage.vibe] ?? STAGE_VIBE_LABELS.main).label}</span>
       <p className="manga-panel-time">
         <span aria-hidden="true" className="manga-scene-number">{index + 1}</span>
-        {formatVnTime(stage.startAt)} – {formatVnTime(stage.endAt)}
-        {live && <> · còn {timeLeft}</>}
+        {times ? `${formatVnTime(stage.startAt)} – ${formatVnTime(stage.endAt)}` : 'Chưa rõ giờ'}
+        {remainingMs > 0 && <> · còn {timeLeft}</>}
       </p>
       <h3>{stage.title}</h3>
       {stage.locationName && <p>@ {stage.locationName}</p>}

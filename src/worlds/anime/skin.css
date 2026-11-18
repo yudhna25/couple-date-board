@@ -491,6 +491,8 @@
 }
 
 :root[data-art-style='anime'] .manga-scene-lettering[data-slot='caption']:not([data-over-art]) { padding: 0; }
+:root[data-art-style='anime'] .manga-scene-lettering[data-slot='balloon'],
+:root[data-art-style='anime'] .manga-scene-lettering[data-slot='cloud'] { padding-top: 10px; }
 :root[data-art-style='anime'] .manga-scene-lettering[data-slot='balloon']:has(.manga-scene-narration) { padding: 0; }
 
 :root[data-art-style='anime'] .manga-scene-lettering[data-over-art] {
@@ -500,8 +502,6 @@
   top: var(--slot-top, 0px);
   left: var(--slot-left, 0px);
   width: var(--slot-width);
-  max-height: var(--slot-height);
-  overflow: clip;
   background: transparent;
 }
 
@@ -656,7 +656,6 @@
 
 :root[data-art-style='anime'] .manga-day-footer {
   grid-column: 1 / -1;
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 9px;
@@ -682,9 +681,7 @@
 }
 
 :root[data-art-style='anime'] .manga-hashira {
-  position: absolute;
-  inset: auto -17px 0 auto;
-  background: var(--bg);
+  margin-left: auto;
   font-size: 10px;
   letter-spacing: .12em;
   white-space: nowrap;

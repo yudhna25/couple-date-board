@@ -24,4 +24,12 @@ describe('lettering on a cropped panel', () => {
     expect(sceneLetteringRect([0.1, 0.2, 0.5, 0.25], { width: 200, height: 160 }))
       .toEqual({ x: 20, y: 32, width: 100, height: 40 });
   });
+
+  it('sends cropped or narrow kakimoji and flash slots to the strip', () => {
+    const frame = { width: 200, height: 160 };
+    expect.soft(sceneLetteringRect([0, 0, 0.4, 0.1], frame, undefined, undefined, 'kakimoji')).toBeNull();
+    expect.soft(sceneLetteringRect([0, 0, 0.25, 0.4], frame, undefined, undefined, 'kakimoji')).toBeNull();
+    expect(sceneLetteringRect([0, 0, 0.4, 0.4], frame, undefined, undefined, 'kakimoji'))
+      .toEqual({ x: 0, y: 0, width: 80, height: 64 });
+  });
 });

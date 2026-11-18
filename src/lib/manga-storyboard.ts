@@ -67,40 +67,55 @@ export function normalise(value: string): string {
 }
 
 function words(value: string): string {
-  return ` ${normalise(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  return ` ${value.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 }
 
 const broadKeywords = new Set(['an', 'quan', 'nha', 'ho', 'bai', 'song', 'nghi', 'ngu']);
+// These phrases lose a meaningful distinction when reduced to manifest spelling.
+const accentedPhrases = new Map([
+  [' cho em ', / chở em /],
+  [' cho dem ', / (?:chợ đêm|cho dem) /],
+  [' di boi ', / (?:đi bơi|di boi) /],
+  [' di dao ', / (?:đi dạo|di dao) /],
+]);
 
-function keywordMatch(value: string, sets: readonly PanelSet[], dateVibe: DateVibe): string | undefined {
-  const text = words(value);
-  let best: { id: string; position: number; length: number } | undefined;
+function keywordMatch(value: string, sets: readonly PanelSet[], dateVibe: DateVibe) {
+  const text = words(normalise(value));
+  const original = words(value.toLowerCase().normalize('NFC'));
+  let best: { id: string; broad: boolean; position: number; length: number } | undefined;
   for (const set of sets) {
     for (const keyword of set.keywords) {
-      const phrase = words(keyword);
+      const phrase = words(normalise(keyword));
       if (phrase === '  ') continue;
-      const at = text.indexOf(phrase);
+      const accented = accentedPhrases.get(phrase);
+      const at = accented ? original.search(accented) : text.indexOf(phrase);
       if (at < 0) continue;
-      if (dateVibe === 'cocktail' && set.id === 'rooftop-bar') return set.id;
+      if (dateVibe === 'cocktail' && set.id === 'rooftop-bar') return { id: set.id, broad: false };
       // A concrete activity outranks a generic cue such as “ăn” or “quán”.
-      const position = at + (broadKeywords.has(keyword) ? text.length : 0);
+      const broad = broadKeywords.has(phrase.trim());
+      const position = at + (broad ? text.length : 0);
       if (!best || position < best.position || (position === best.position && phrase.length > best.length)) {
-        best = { id: set.id, position, length: phrase.length };
+        best = { id: set.id, broad, position, length: phrase.length };
       }
     }
   }
-  return best?.id;
+  return best;
 }
 
 function allowed(set: PanelSet, dateVibe: DateVibe): boolean {
+  if (set.id === 'romance' && dateVibe !== 'spicy_30') return false;
   return set.dateVibes === null || (dateVibe !== null && set.dateVibes.includes(dateVibe));
 }
 
 export function classifyStage(stage: StageDetails, dateVibe: DateVibe, manifest: StoryboardManifest): string {
   const sets = manifest.sets.filter((set) => allowed(set, dateVibe));
   const dateDefault = dateVibe === 'spicy_30' ? 'romance' : dateVibe === 'cocktail' ? 'rooftop-bar' : null;
-  return keywordMatch(stage.title, sets, dateVibe)
-    ?? keywordMatch(stage.locationName ?? '', sets, dateVibe)
+  const title = keywordMatch(stage.title, sets, dateVibe);
+  if (title && !title.broad) return title.id;
+  const location = keywordMatch(stage.locationName ?? '', sets, dateVibe);
+  if (location && !location.broad) return location.id;
+  return title?.id
+    ?? location?.id
     ?? sets.find((set) => set.id === dateDefault)?.id
     ?? sets.find((set) => set.stageVibes.includes(stage.vibe))?.id
     ?? 'emotion';
@@ -150,13 +165,15 @@ function letteringArea({ image }: IllustratedPanel): SlotRect | null {
 
 function placeSlots(area: SlotRect | null, keys: readonly Slot[]): PanelLayout['slots'] {
   const slots: PanelLayout['slots'] = {};
+  // Reserve one fifth of the source height per shared slot. A lone slot gets the whole area.
+  const overArt = area ? Math.min(keys.length, Math.max(1, Math.floor(area[3] / 0.2))) : 0;
   keys.forEach((slot, index) => {
-    if (!area) {
+    if (!area || index >= overArt) {
       slots[slot] = null;
       return;
     }
     const [x, y, w, h] = area;
-    const slice = h / keys.length;
+    const slice = h / overArt;
     slots[slot] = [x, y + slice * (index + 0.05), w, slice * 0.9];
   });
   return slots;
@@ -172,10 +189,10 @@ function letterPair(stage: StoryboardStage, opening: IllustratedPanel, detail: I
   const speaks = (panel: IllustratedPanel) => panel.image && panel.shot !== 'insert' && letteringArea(panel);
   const speaker = speaks(detail) ? detailSlots : speaks(opening) ? openingSlots : null;
   if (hasNote) speaker?.push('balloon');
-  if (stage.todos?.length) (detailArea ? detailSlots : openingSlots).push('cloud');
   opening.slots = placeSlots(openingArea, openingSlots);
   detail.slots = placeSlots(detailArea, detailSlots);
   if (hasNote && !speaker) detail.slots.balloon = null;
+  if (stage.todos?.length) detail.slots.cloud = null;
 }
 
 export function directScenes({ stages, states, dateVibe, seed, manifest, photos }: DirectScenesInput): Scene[] {
