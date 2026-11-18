@@ -4,33 +4,138 @@
     {
       "id": "fine-dining",
       "label": "Fine dining",
-      "keywords": ["fine dining", "nha hang", "steak", "bit tet", "ruou vang", "wine", "omakase", "set menu"],
+      "keywords": [
+        "fine dining",
+        "nha hang",
+        "steak",
+        "bit tet",
+        "ruou vang",
+        "wine",
+        "omakase",
+        "set menu"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "fine-dining/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "fine-dining/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "fine-dining/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
     {
       "id": "meal",
       "label": "Ăn quán",
-      "keywords": ["an", "quan", "bun", "pho", "com", "mi", "banh"],
-      "stageVibes": ["food"],
+      "keywords": [
+        "an",
+        "quan",
+        "bun",
+        "pho",
+        "com",
+        "mi",
+        "banh"
+      ],
+      "stageVibes": [
+        "food"
+      ],
       "dateVibes": null,
       "shots": {
         "wide": [],
-        "insert": [],
-        "close": [{ "src": "meal/sc-food-munch.webp", "w": 1024, "h": 1024, "focus": [0.73, 0.38], "safe": [0, 0.05, 0.3, 0.46] }],
+        "insert": [
+          {
+            "src": "meal/insert-food.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "meal/sc-food-munch.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.73,
+              0.38
+            ],
+            "safe": [
+              0,
+              0.05,
+              0.3,
+              0.46
+            ]
+          }
+        ],
         "tall": []
       }
     },
     {
       "id": "hotpot-bbq",
       "label": "Lẩu, nướng, buffet",
-      "keywords": ["lau", "nuong", "bbq", "buffet", "hotpot"],
+      "keywords": [
+        "lau",
+        "nuong",
+        "bbq",
+        "buffet",
+        "hotpot"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -43,7 +148,15 @@
     {
       "id": "cafe",
       "label": "Cà phê, trà sữa",
-      "keywords": ["ca phe", "cafe", "coffee", "tra sua", "tra", "highlands", "phuc long"],
+      "keywords": [
+        "ca phe",
+        "cafe",
+        "coffee",
+        "tra sua",
+        "tra",
+        "highlands",
+        "phuc long"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -56,7 +169,12 @@
     {
       "id": "night-market",
       "label": "Ăn vặt, chợ đêm",
-      "keywords": ["an vat", "cho dem", "pho di bo", "xien"],
+      "keywords": [
+        "an vat",
+        "cho dem",
+        "pho di bo",
+        "xien"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -69,11 +187,35 @@
     {
       "id": "cinema",
       "label": "Xem phim",
-      "keywords": ["phim", "rap", "cgv", "lotte", "galaxy", "bhd", "cinema"],
+      "keywords": [
+        "phim",
+        "rap",
+        "cgv",
+        "lotte",
+        "galaxy",
+        "bhd",
+        "cinema"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [{ "src": "cinema/sc-cinema.webp", "w": 1536, "h": 1024, "focus": [0.54, 0.68], "safe": [0.43, 0.02, 0.4, 0.35] }],
+        "wide": [
+          {
+            "src": "cinema/sc-cinema.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.54,
+              0.68
+            ],
+            "safe": [
+              0.43,
+              0.02,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [],
         "close": [],
         "tall": []
@@ -82,20 +224,66 @@
     {
       "id": "museum",
       "label": "Bảo tàng, triển lãm",
-      "keywords": ["bao tang", "trien lam", "gallery", "exhibition"],
-      "stageVibes": ["main"],
+      "keywords": [
+        "bao tang",
+        "trien lam",
+        "gallery",
+        "exhibition"
+      ],
+      "stageVibes": [
+        "main"
+      ],
       "dateVibes": null,
       "shots": {
         "wide": [],
-        "insert": [],
+        "insert": [
+          {
+            "src": "museum/insert-tickets.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
         "close": [],
-        "tall": []
+        "tall": [
+          {
+            "src": "museum/tall-1.webp",
+            "w": 1024,
+            "h": 1536,
+            "focus": [
+              0.5,
+              0.35
+            ],
+            "safe": [
+              0,
+              0.66,
+              1,
+              0.34
+            ]
+          }
+        ]
       }
     },
     {
       "id": "shopping",
       "label": "Mua sắm",
-      "keywords": ["mua sam", "shopping", "vincom", "aeon", "mall", "trung tam thuong mai"],
+      "keywords": [
+        "mua sam",
+        "shopping",
+        "vincom",
+        "aeon",
+        "mall",
+        "trung tam thuong mai"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -108,12 +296,53 @@
     {
       "id": "park",
       "label": "Công viên, đi dạo",
-      "keywords": ["cong vien", "di dao", "dao", "ho", "bo ke", "song"],
-      "stageVibes": ["chill"],
+      "keywords": [
+        "cong vien",
+        "di dao",
+        "dao",
+        "ho",
+        "bo ke",
+        "song"
+      ],
+      "stageVibes": [
+        "chill"
+      ],
       "dateVibes": null,
       "shots": {
-        "wide": [{ "src": "park/sc-chill-back.webp", "w": 1536, "h": 1024, "focus": [0.58, 0.68], "safe": [0, 0, 0.4, 0.35] }],
-        "insert": [],
+        "wide": [
+          {
+            "src": "park/sc-chill-back.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.58,
+              0.68
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "park/insert-hands.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
         "close": [],
         "tall": []
       }
@@ -121,25 +350,122 @@
     {
       "id": "beach",
       "label": "Biển",
-      "keywords": ["bien", "bai", "vung tau", "nha trang", "da nang", "phu quoc", "quy nhon", "sea"],
+      "keywords": [
+        "bien",
+        "bai",
+        "vung tau",
+        "nha trang",
+        "da nang",
+        "phu quoc",
+        "quy nhon",
+        "sea"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "beach/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "beach/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "beach/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
     {
       "id": "ride",
       "label": "Đi xe máy",
-      "keywords": ["don", "cho", "xe may", "di xe", "ve nha"],
-      "stageVibes": ["move"],
+      "keywords": [
+        "don",
+        "cho",
+        "xe may",
+        "di xe",
+        "ve nha"
+      ],
+      "stageVibes": [
+        "move"
+      ],
       "dateVibes": null,
       "shots": {
-        "wide": [{ "src": "ride/sc-move-wide.webp", "w": 1536, "h": 1024, "focus": [0.68, 0.7], "safe": [0, 0, 0.4, 0.35] }],
-        "insert": [],
+        "wide": [
+          {
+            "src": "ride/sc-move-wide.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.68,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "ride/insert-scooter.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
         "close": [],
         "tall": []
       }
@@ -147,7 +473,16 @@
     {
       "id": "travel",
       "label": "Đi xa",
-      "keywords": ["du lich", "san bay", "may bay", "xe khach", "tau", "da lat", "sapa", "homestay"],
+      "keywords": [
+        "du lich",
+        "san bay",
+        "may bay",
+        "xe khach",
+        "tau",
+        "da lat",
+        "sapa",
+        "homestay"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -160,7 +495,12 @@
     {
       "id": "stay",
       "label": "Khách sạn, resort",
-      "keywords": ["khach san", "resort", "check-in", "villa"],
+      "keywords": [
+        "khach san",
+        "resort",
+        "check-in",
+        "villa"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -173,7 +513,14 @@
     {
       "id": "music",
       "label": "Karaoke, concert",
-      "keywords": ["karaoke", "hat", "concert", "nhac", "live", "show"],
+      "keywords": [
+        "karaoke",
+        "hat",
+        "concert",
+        "nhac",
+        "live",
+        "show"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -186,7 +533,14 @@
     {
       "id": "play",
       "label": "Game, khu vui chơi",
-      "keywords": ["game", "arcade", "khu vui choi", "gap thu", "du quay", "cong vien giai tri"],
+      "keywords": [
+        "game",
+        "arcade",
+        "khu vui choi",
+        "gap thu",
+        "du quay",
+        "cong vien giai tri"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -199,7 +553,12 @@
     {
       "id": "photo",
       "label": "Chụp ảnh",
-      "keywords": ["chup anh", "photobooth", "studio", "photo"],
+      "keywords": [
+        "chup anh",
+        "photobooth",
+        "studio",
+        "photo"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -212,7 +571,15 @@
     {
       "id": "active",
       "label": "Thể thao, trekking",
-      "keywords": ["the thao", "gym", "boi", "cau long", "trekking", "leo nui", "chay"],
+      "keywords": [
+        "the thao",
+        "gym",
+        "boi",
+        "cau long",
+        "trekking",
+        "leo nui",
+        "chay"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -225,7 +592,13 @@
     {
       "id": "home",
       "label": "Ở nhà, nấu ăn",
-      "keywords": ["o nha", "nau an", "nau", "netflix", "nha"],
+      "keywords": [
+        "o nha",
+        "nau an",
+        "nau",
+        "netflix",
+        "nha"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -238,7 +611,14 @@
     {
       "id": "spa",
       "label": "Spa, nghỉ ngơi",
-      "keywords": ["spa", "massage", "goi dau", "nghi", "ngu", "thu gian"],
+      "keywords": [
+        "spa",
+        "massage",
+        "goi dau",
+        "nghi",
+        "ngu",
+        "thu gian"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -251,7 +631,14 @@
     {
       "id": "rooftop-bar",
       "label": "Rooftop, bar, ngắm đêm",
-      "keywords": ["rooftop", "bar", "cocktail", "pub", "ngam dem", "sky"],
+      "keywords": [
+        "rooftop",
+        "bar",
+        "cocktail",
+        "pub",
+        "ngam dem",
+        "sky"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -264,7 +651,15 @@
     {
       "id": "festival",
       "label": "Lễ hội, pháo hoa",
-      "keywords": ["le hoi", "phao hoa", "countdown", "tet", "trung thu", "noel", "giang sinh"],
+      "keywords": [
+        "le hoi",
+        "phao hoa",
+        "countdown",
+        "tet",
+        "trung thu",
+        "noel",
+        "giang sinh"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
@@ -277,39 +672,182 @@
     {
       "id": "anniversary",
       "label": "Kỷ niệm, sinh nhật, quà",
-      "keywords": ["ky niem", "anniversary", "sinh nhat", "qua", "bat ngo", "cau hon", "valentine"],
-      "stageVibes": ["surprise"],
+      "keywords": [
+        "ky niem",
+        "anniversary",
+        "sinh nhat",
+        "qua",
+        "bat ngo",
+        "cau hon",
+        "valentine"
+      ],
+      "stageVibes": [
+        "surprise"
+      ],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "anniversary/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "anniversary/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "anniversary/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
     {
       "id": "romance",
       "label": "30 sắc thái",
-      "keywords": [],
+      "keywords": [
+        "30 sac thai"
+      ],
       "stageVibes": [],
-      "dateVibes": ["spicy_30"],
+      "dateVibes": [
+        "spicy_30"
+      ],
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "romance/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "romance/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "romance/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
     {
       "id": "emotion",
       "label": "Cảm xúc dùng chung",
-      "keywords": [],
+      "keywords": [
+        "cam xuc"
+      ],
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
         "wide": [],
         "insert": [],
-        "close": [{ "src": "emotion/close-band-eyes.webp", "w": 1536, "h": 768, "focus": [0.5, 0.54], "safe": [0, 0, 0, 0] }],
+        "close": [
+          {
+            "src": "emotion/close-band-eyes.webp",
+            "w": 1536,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.54
+            ],
+            "safe": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "src": "emotion/close-jue-blush.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     }
