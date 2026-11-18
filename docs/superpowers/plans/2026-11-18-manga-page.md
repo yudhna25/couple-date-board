@@ -23,6 +23,10 @@
 - **No candy chrome:** no chips, bars or skewed labels.
 - **Loaded symbols:** never red radial rays. Focus lines are always black ink.
 - **Decorative ink is hidden from assistive tech:** all ink, kakimoji and Japanese decoration is `aria-hidden`. Any meaning they carry (status, vibe) also exists as Vietnamese text or an accessible name.
+- **Legibility:** the mock is a visual target, not a type scale. Some of its labels are 8.5–10.5 px; in the app:
+  - Functional or content text is ≥ 11 px. That covers tab labels, captions, role labels, times and places.
+  - Only `aria-hidden` Japanese decoration may be smaller.
+  - All text meets WCAG AA contrast against the actual surface it sits on (paper, tone or ink).
 - **Reduced motion:** with `prefers-reduced-motion: reduce`, nothing animates. Swing lines are hidden.
 - **Ink rendering cost:** ink is generated once per (kind, seed, size) and memoised, never per animation frame. Cap path counts so that one generated SVG stays under 150 KB.
 - **Copy:** Vietnamese copy is exactly as in the spec and mock. Japanese strings are exactly as in the spec.
