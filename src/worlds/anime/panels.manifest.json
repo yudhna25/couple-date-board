@@ -106,7 +106,23 @@
             ]
           }
         ],
-        "close": [],
+        "close": [
+          {
+            "src": "meal/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -157,7 +173,23 @@
             ]
           }
         ],
-        "close": [],
+        "close": [
+          {
+            "src": "hotpot-bbq/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -176,7 +208,23 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
+        "wide": [
+          {
+            "src": "cafe/wide-1.webp",
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [
           {
             "src": "cafe/insert-1.webp",
@@ -247,7 +295,23 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
+        "wide": [
+          {
+            "src": "cinema/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [],
         "close": [],
         "tall": []
@@ -286,7 +350,23 @@
           }
         ],
         "close": [],
-        "tall": []
+        "tall": [
+          {
+            "src": "museum/tall-1.webp",
+            "w": 640,
+            "h": 960,
+            "focus": [
+              0.5,
+              0.35
+            ],
+            "safe": [
+              0,
+              0.66,
+              1,
+              0.34
+            ]
+          }
+        ]
       }
     },
     {
@@ -341,7 +421,23 @@
             ]
           }
         ],
-        "insert": [],
+        "insert": [
+          {
+            "src": "park/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
         "close": [],
         "tall": []
       }
@@ -811,7 +907,53 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
+        "wide": [
+          {
+            "src": "emotion/wide-backhug.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          },
+          {
+            "src": "emotion/wide-sunset.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          },
+          {
+            "src": "emotion/wide-umbrella.webp",
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [],
         "close": [
           {
@@ -830,7 +972,52 @@
             ]
           },
           {
+            "src": "emotion/close-forehead.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          },
+          {
             "src": "emotion/close-jue-blush.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          },
+          {
+            "src": "emotion/close-laugh.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          },
+          {
+            "src": "emotion/close-sulk.webp",
             "w": 1024,
             "h": 1024,
             "focus": [
