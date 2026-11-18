@@ -64,10 +64,11 @@ describe('page timeline styles', () => {
   });
 
   it('lays the anime day out as a two-column manga page with no horizontal overflow', () => {
-    expect(anime).toMatch(/:root\[data-art-style='anime'\] \.tl\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    expect(anime).toMatch(/\.tl-panel\[data-panel='wide'\]\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
-    expect(anime).toMatch(/\.st\.now::after\s*\{[^}]*content:\s*'いま！'\s*\/\s*''/);
-    expect(anime).toMatch(/\.st\s*\{[^}]*overflow-wrap:\s*anywhere/);
-    expect(anime).toMatch(/@media \(min-width: 600px\)\s*\{[^}]*\.tl-pose\s*\{[^}]*display:\s*block/);
+    expect(anime).toMatch(/\.manga-day[^{}]*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    expect(anime).toMatch(/\.manga-panel\[data-panel='wide'\][^{}]*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+    expect(anime).toMatch(/\.manga-panel-rule[^{}]*\{[^}]*clip-path:\s*polygon\(evenodd,/);
+    expect(anime).toMatch(/\.manga-day[^{}]*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(anime).toMatch(/\.manga-day a:focus-visible,[^{}]*\.manga-day input:focus-visible\s*\{[^}]*outline:/);
+    expect(anime).toMatch(/@media \(min-width: 900px\)[\s\S]*?\.manga-panel\[data-spread-panel='wide'\]/);
   });
 });

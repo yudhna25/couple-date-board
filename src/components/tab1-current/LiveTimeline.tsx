@@ -1,6 +1,8 @@
 'use client';
 
 import { CoupleArt } from '@/components/CoupleArt';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { MangaDay } from './MangaDay';
 import { StageCard } from './StageCard';
 import { poseForVibe, timelinePanels } from '@/lib/timeline-panels';
 
@@ -17,6 +19,7 @@ import {
 
 interface LiveTimelineProps {
   date: DatePlan;
+  coupleDates?: DatePlan[];
   viewerId: PartnerId;
   nowMs: number;
   onToggleTodo: (dateId: string, stageId: string, todoId: string) => void;
@@ -24,11 +27,13 @@ interface LiveTimelineProps {
 
 export function LiveTimeline({
   date,
+  coupleDates,
   viewerId,
   nowMs,
   onToggleTodo,
 }: LiveTimelineProps) {
   const [expandedStageIds, setExpandedStageIds] = useState<Record<string, boolean>>({});
+  const anime = useArtStyle() === 'anime';
   const state = resolveDateState(date, viewerId, nowMs);
 
   function toggleExpand(stageId: string) {
@@ -53,7 +58,13 @@ export function LiveTimeline({
   }
 
   const stages = getSortedStages(date.stages || []);
-  // Panel sizes only show in worlds that lay the day out as a page (Anime); elsewhere it stays a list.
+  if (anime) {
+    return (
+      <MangaDay date={date} coupleDates={coupleDates} stages={stages} nowMs={nowMs} viewerId={viewerId}
+        expandedStageIds={expandedStageIds} onToggleExpand={toggleExpand} onToggleTodo={onToggleTodo} />
+    );
+  }
+
   const panels = timelinePanels(stages, state.activeStage?.id ?? null);
 
   return (

@@ -159,32 +159,366 @@
   :root[data-art-style='anime'] .tool-btn:active:not(:disabled) { transform: none; }
 }
 
-/* Timeline A: the day as a manga page. Stages are panels in a two-column page, main and live span the row
-   (timelinePanels), gutters are paper, and the stage number / pin sit on the panel edge like a tag. */
-:root[data-art-style='anime'] .tl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding-left: 0; }
-:root[data-art-style='anime'] .tl::before { display: none; }
-:root[data-art-style='anime'] .tl-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; min-width: 0; }
-:root[data-art-style='anime'] .tl-panel[data-panel='wide'] { grid-column: 1 / -1; }
-:root[data-art-style='anime'] .st { min-width: 0; height: 100%; padding-top: 22px; overflow-wrap: anywhere; transform: none; }
-:root[data-art-style='anime'] .st-node { left: 10px; top: -12px; }
-:root[data-art-style='anime'] .pin { left: 10px; top: -16px; }
-:root[data-art-style='anime'] .st.now::after {
-  content: 'いま！' / '';
-  position: absolute;
-  top: -16px;
-  right: 12px;
-  padding: 0 6px;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  color: var(--hot);
+/* The itinerary is one continuous sheet on mobile and two leaves at desktop widths. */
+:root[data-art-style='anime'] .tab1-grid:has(.manga-day) { grid-template-columns: minmax(0, 1fr); }
+
+:root[data-art-style='anime'] .manga-day {
+  --day-serif: var(--ff-noto-serif, var(--font-display));
+  --day-sans: var(--ff-be-vietnam-pro, var(--font-sans));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 7px;
+  position: relative;
+  padding: 12px 22px 8px 12px;
+  margin-inline: -16px;
+  color: var(--ink);
   background: var(--bg);
-  transform: rotate(-6deg);
+  border-block: 1px solid var(--ink);
+  font: 600 12px/1.45 var(--day-sans);
+  overflow-wrap: anywhere;
+}
+
+:root[data-art-style='anime'] .manga-day-leaf,
+:root[data-art-style='anime'] .manga-day-panels { display: contents; }
+
+:root[data-art-style='anime'] .manga-day-heading {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  margin: 0;
+  border: 1.5px solid var(--ink);
+  padding: 5px 8px;
+  font: 800 13px/1.4 var(--day-serif);
+}
+
+:root[data-art-style='anime'] .manga-day-heading span {
+  font: 900 10px/1.4 var(--font-jp);
+  letter-spacing: .15em;
+}
+
+:root[data-art-style='anime'] .manga-panel {
+  --panel-rise: 7px;
+  --panel-cut: 6px;
+  --panel-stroke: 2px;
+  --panel-edge: calc(100% - var(--panel-cut));
+  --panel-base: calc(100% - var(--panel-rise));
+  --panel-corners: var(--panel-cut) var(--panel-rise), 100% 0, var(--panel-edge) var(--panel-base), 0 100%;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  align-content: start;
+  align-items: center;
+  display: grid;
+  grid-template-columns: var(--panel-columns, minmax(0, 1fr));
+  gap: 6px;
+  padding: 16px 13px;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-panel='wide'] {
+  grid-column: 1 / -1;
+  --panel-cut: 0px;
+  --panel-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  --scene-area: 1 / 2;
+  --pose-size: 194px;
+  --past-padding: 16px;
+}
+
+:root[data-art-style='anime'] .manga-panel-paper,
+:root[data-art-style='anime'] .manga-panel-rule {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
-/* Narrow panels are half a phone wide: the stage title (inline 1.45rem) steps down so it wraps less. */
-:root[data-art-style='anime'] .tl-panel[data-panel='narrow'] .st .display-title { font-size: 1.12rem !important; line-height: 1.15; }
-@media (min-width: 600px) {
-  :root[data-art-style='anime'] .tl-pose { display: block; width: 72px; height: auto; margin-left: -22px; position: relative; z-index: 1; pointer-events: none; }
+
+:root[data-art-style='anime'] .manga-panel-paper {
+  background: var(--bg);
+  clip-path: polygon(var(--panel-corners));
+}
+
+/* Both layers follow the same corners. The hollow ink rule lies over the screentone. */
+:root[data-art-style='anime'] .manga-panel-rule {
+  z-index: 1;
+  background: var(--ink);
+  clip-path: polygon(evenodd,
+    var(--panel-corners), var(--panel-cut) var(--panel-rise),
+    calc(var(--panel-cut) + var(--panel-stroke)) calc(var(--panel-rise) + var(--panel-stroke)),
+    calc(100% - var(--panel-stroke)) var(--panel-stroke),
+    calc(var(--panel-edge) - var(--panel-stroke)) calc(var(--panel-base) - var(--panel-stroke)),
+    var(--panel-stroke) calc(100% - var(--panel-stroke)),
+    calc(var(--panel-cut) + var(--panel-stroke)) calc(var(--panel-rise) + var(--panel-stroke)));
+}
+
+:root[data-art-style='anime'] .manga-panel-scene {
+  grid-area: var(--scene-area, 2 / 1);
+  position: relative;
+  min-width: 0;
+  pointer-events: none;
+}
+
+:root[data-art-style='anime'] .manga-panel-pose {
+  display: block;
+  width: 100%;
+  max-width: var(--pose-size, 138px);
+  height: auto;
+  margin-inline: auto;
+}
+
+:root[data-art-style='anime'] .manga-panel-vibe {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto 0 0;
+  width: clamp(39px, 55%, 84px);
+}
+
+:root[data-art-style='anime'] .manga-panel-hanko {
+  position: absolute;
+  z-index: 3;
+  inset: -5px 10px auto auto;
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  color: var(--hot);
+  background: var(--bg);
+  border: 2px solid currentColor;
+  border-radius: 49% 46% 50% 48%;
+  outline: 1px dotted var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font: 900 23px/1 var(--font-jp);
+  -webkit-text-stroke: .55px var(--ink);
+  transform: rotate(-11deg);
+  pointer-events: none;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='past'] { padding-top: var(--past-padding, 39px); }
+
+:root[data-art-style='anime'] .manga-panel-copy {
+  grid-area: 1 / 1;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-items: start;
+  gap: 8px;
+}
+
+:root[data-art-style='anime'] .manga-panel-caption {
+  padding: 7px 8px;
+  background: var(--bg);
+  border: 1.5px solid var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-panel-caption h3,
+:root[data-art-style='anime'] .manga-next-chapter h3 {
+  margin: 2px 0 4px;
+  font: 900 17px/1.2 var(--day-serif);
+}
+
+:root[data-art-style='anime'] .manga-panel-time { font-size: 11px; font-weight: 800; }
+
+:root[data-art-style='anime'] .manga-panel-map,
+:root[data-art-style='anime'] .manga-todo-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 800 11px/1.4 var(--day-sans);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+:root[data-art-style='anime'] .manga-day a:focus-visible,
+:root[data-art-style='anime'] .manga-day button:focus-visible,
+:root[data-art-style='anime'] .manga-day input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-panel-note {
+  padding: 16px 17%;
+  color: var(--ink);
+  font: 400 15px/1.15 var(--ff-patrick, 'Patrick Hand'), cursive;
+  text-align: center;
+}
+
+:root[data-art-style='anime'] .manga-panel-cloud {
+  padding: 16px 16%;
+  text-align: center;
+}
+
+:root[data-art-style='anime'] .manga-todo-items {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+:root[data-art-style='anime'] .manga-todo-items input {
+  flex: none;
+  accent-color: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] {
+  --panel-stroke: 3px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 11px;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-scene {
+  grid-area: 1 / 1;
+  z-index: 2;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-pose {
+  width: 67%;
+  max-width: 290px;
+  margin: -48px 0 0 auto;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-vibe {
+  inset: auto 0 0 auto;
+}
+
+:root[data-art-style='anime'] .manga-panel-flash {
+  position: absolute;
+  inset: 1% auto auto -1%;
+  display: grid;
+  place-items: center;
+  width: 52%;
+  aspect-ratio: 1.22;
+}
+
+:root[data-art-style='anime'] .manga-panel-flash > span {
+  width: 65%;
+  filter: drop-shadow(1px 0 var(--ink)) drop-shadow(-1px 0 var(--ink))
+    drop-shadow(0 1px var(--ink)) drop-shadow(0 -1px var(--ink)) drop-shadow(0 0 1.5px var(--bg));
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-copy {
+  grid-area: 2 / 1;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-note {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: start;
+  width: min(72%, 260px);
+  padding-inline: 8%;
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-caption {
+  color: var(--bg);
+  background: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-panel[data-state='live'] .manga-panel-copy:not(:has(.manga-panel-cloud)) .manga-panel-caption {
+  grid-column: 1 / -1;
+}
+
+:root[data-art-style='anime'] .manga-panel-caption .manga-ruler {
+  --ink: var(--bg);
+  margin-top: 7px;
+}
+
+:root[data-art-style='anime'] .manga-panel-caption .manga-ruler > div {
+  height: 4px;
+  box-shadow: inset 0 0 0 1px var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-day-footer {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+:root[data-art-style='anime'] .manga-next-chapter {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  color: var(--bg);
+  background: var(--ink);
+}
+
+:root[data-art-style='anime'] .manga-next-chapter [lang='ja'] {
+  font-family: var(--font-num), var(--font-jp);
+}
+
+:root[data-art-style='anime'] .manga-continue,
+:root[data-art-style='anime'] .manga-hashira {
+  flex: none;
+  writing-mode: vertical-rl;
+  font: 900 16px/1 var(--font-jp);
+}
+
+:root[data-art-style='anime'] .manga-hashira {
+  position: absolute;
+  inset: auto -17px 0 auto;
+  font-size: 10px;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+
+:root[data-art-style='anime'] .manga-nombre {
+  grid-column: 1 / -1;
+  font: 400 11px/1.25 var(--font-num);
+}
+
+:root[data-art-style='anime'] .manga-nombre-spread { display: none; }
+
+@media (min-width: 900px) {
+  :root[data-art-style='anime'] .manga-day {
+    width: min(100%, 1000px);
+    margin-inline: auto;
+    gap: 9px;
+    padding: 0;
+    background: var(--tone-light);
+  }
+  :root[data-art-style='anime'] .manga-day-leaf {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 14px 22px 10px 14px;
+    background: var(--bg);
+  }
+  :root[data-art-style='anime'] .manga-day-panels {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 13px 7px;
+  }
+  :root[data-art-style='anime'] .manga-panel[data-panel='wide'] {
+    grid-column: auto;
+    --panel-cut: 6px;
+    --panel-columns: minmax(0, 1fr);
+    --scene-area: 2 / 1;
+    --pose-size: 138px;
+    --past-padding: 39px;
+  }
+  :root[data-art-style='anime'] .manga-panel[data-spread-panel='wide'] {
+    grid-column: 1 / -1;
+    --panel-cut: 0px;
+    --panel-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    --scene-area: 1 / 2;
+    --pose-size: 194px;
+    --past-padding: 16px;
+  }
+  :root[data-art-style='anime'] .manga-day-footer { width: 100%; }
+  :root[data-art-style='anime'] .manga-nombre-spread { display: block; margin-top: auto; }
+  :root[data-art-style='anime'] .manga-day-leaf:last-child > .manga-nombre-spread { align-self: flex-end; }
+  :root[data-art-style='anime'] .manga-nombre-single { display: none; }
 }
 
 /* Manga title page */
@@ -192,6 +526,14 @@
   margin: -20px -16px 16px;
   color: var(--ink);
   background: var(--bg);
+}
+
+:root[data-art-style='anime'] .manga-cover::after {
+  content: '1' / '';
+  display: block;
+  padding: 0 14px 5px;
+  text-align: right;
+  font: 400 11px/1.25 var(--font-num);
 }
 
 :root[data-art-style='anime'] .manga-splash {

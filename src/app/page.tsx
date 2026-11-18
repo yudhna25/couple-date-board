@@ -481,6 +481,7 @@ export default function CoupleDateBoardApp() {
               {currentHeroDate && (
                 <LiveTimeline
                   date={currentHeroDate}
+                  coupleDates={dates}
                   viewerId={viewerId}
                   nowMs={nowMs}
                   onToggleTodo={handleToggleTodo}

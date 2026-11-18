@@ -1,0 +1,137 @@
+﻿import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { ArtWorldProvider } from '@/components/ArtWorldProvider';
+import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
+import { MangaStageCard } from '@/components/tab1-current/MangaStageCard';
+import type { DatePlan, DateStage } from '@/types/domain';
+
+const at = (hour: number, day = 18) => `2026-11-${day}T${String(hour).padStart(2, '0')}:00:00+07:00`;
+const date: DatePlan = {
+  id: 'day', creatorId: 'partner_a', title: 'Chủ Nhật tui iu #1', visibility: 'public',
+  revealAt: null, vibe: 'relax', status: 'active', createdAt: at(6), stages: [],
+};
+
+function stage(id: string, vibe: DateStage['vibe'], hour: number): DateStage {
+  return {
+    id, dateId: date.id, title: id, sortOrder: hour, vibe, startAt: at(hour),
+    endAt: at(hour + 1), locationName: '', todos: [],
+  };
+}
+
+function timeline(props: Partial<React.ComponentProps<typeof LiveTimeline>> = {}, artStyle = 'anime') {
+  return renderToStaticMarkup(React.createElement(ArtWorldProvider, {
+    artStyle,
+    children: React.createElement(LiveTimeline, {
+      date, viewerId: 'partner_a', nowMs: Date.parse(at(9)), onToggleTodo: vi.fn(), ...props,
+    }),
+  }));
+}
+
+describe('Anime day', () => {
+  it('inks every stage and pairs its decorative lettering with Vietnamese status and vibe', () => {
+    const stages = [
+      stage('past', 'move', 8), stage('live', 'main', 9), stage('food', 'food', 10),
+      stage('chill', 'chill', 11), stage('surprise', 'surprise', 12),
+    ];
+    const html = timeline({ date: { ...date, stages } });
+    const panels = [...html.matchAll(/<article[^>]* data-state="(past|live|upcoming)"[^>]*>([\s\S]*?)<\/article>/g)];
+    expect(html).toContain('Lịch trình hôm nay — 5 chặng');
+    expect(html).toContain('lang="ja">本日の予定');
+    expect(panels.map(([, state]) => state)).toEqual(['past', 'live', 'upcoming', 'upcoming', 'upcoming']);
+    for (const [i, panel] of panels.entries()) {
+      const [, , body] = panel;
+      const name = ['tatata', 'don', 'mogumogu', 'howa', 'exq'][i];
+      expect(body).toContain(['Di chuyển', 'Hoạt động chính', 'Ăn uống', 'Chill / Tâm sự', 'Bất ngờ'][i]);
+      expect(body).toMatch(new RegExp(`aria-hidden="true"[^>]*>[\\s\\S]*?mask-image:[^>]*sfx/${name}\\.webp`));
+      expect(body).toContain(['adventure', 'selfie', 'cheers', 'hug', 'love'][i] + '.webp');
+      expect(body).toContain('manga-panel-rule');
+    }
+    expect(panels[0][2]).toContain('aria-hidden="true">済');
+    expect(panels[0][2]).toContain('manga-panel-tone');
+    expect(panels[0][2]).toContain('Đã xong');
+    expect(panels[1][2]).toContain('sfx/ima.webp');
+    expect(panels[1][2]).toContain('Đang diễn ra');
+    expect(panels[1][2]).toContain('manga-panel-focus');
+    expect(panels[1][2]).toContain('manga-ruler');
+    const [, , secondLeaf] = html.split('class="manga-day-leaf"');
+    expect([...secondLeaf.matchAll(/data-spread-panel="(narrow|wide)"/g)].map(([, size]) => size))
+      .toEqual(['narrow', 'narrow', 'wide']);
+    for (const [, , body] of panels.slice(2)) {
+      expect(body).toContain('Sắp tới');
+      expect(body).not.toMatch(/済|manga-panel-tone|sfx\/ima\.webp|pencil/);
+    }
+  });
+
+  it('keeps simultaneous live stages wide on both layouts', () => {
+    const stages = [
+      { ...stage('Đi bộ', 'move', 8), endAt: at(11) },
+      stage('Cà phê', 'food', 9), stage('Nghỉ', 'chill', 10),
+    ];
+    const html = timeline({ date: { ...date, stages } });
+    expect(html.match(/data-panel="wide" data-spread-panel="wide" data-state="live"/g)).toHaveLength(2);
+  });
+
+  it('keeps the map and todo disclosure in the panel and shows time remaining on a live ruler', () => {
+    const onToggleTodo = vi.fn();
+    const onToggleExpand = vi.fn();
+    const props = {
+      dateId: date.id, index: 0, nowMs: Date.parse(at(9)) + 35 * 60_000, viewerId: 'partner_b' as const,
+      panel: 'wide' as const, state: 'live' as const, onToggleTodo, onToggleExpand,
+      stage: {
+        ...stage('Bảo tàng', 'main', 9), mapUrl: 'https://maps.example/1', description: 'Nhớ mang nước nha~',
+        todos: [{ id: 'ticket', text: 'Mua vé', doneByA: false, doneByB: true }],
+      },
+    };
+    const html = (expanded: boolean) => renderToStaticMarkup(React.createElement(MangaStageCard, { ...props, expanded }));
+    expect(html(false)).toContain('href="https://maps.example/1" target="_blank" rel="noreferrer"');
+    expect(html(false)).toContain('aria-expanded="false"');
+    expect(html(false)).not.toContain('Mua vé');
+    const open = html(true);
+    expect(open).toContain('aria-expanded="true"');
+    expect(open).toContain('manga-panel-cloud');
+    expect(open).toContain('Nhớ mang nước nha~');
+    expect(open).toContain('checked=""');
+    expect(open).toContain('còn 25 phút');
+    expect(open).toContain('width:42%');
+  });
+
+  it('teases the next upcoming chapter from the full date list using Vietnamese calendar days', () => {
+    const nowMs = Date.parse(at(23));
+    const archive = { ...date, id: 'old', createdAt: at(6, 16), status: 'archived' as const };
+    const next = { ...date, id: 'next', title: 'Đà Lạt mộng mơ', createdAt: at(8, 20) };
+    const later = { ...date, id: 'later', title: 'Chương muộn hơn', createdAt: at(9, 22) };
+    const html = timeline({ nowMs, coupleDates: [later, next, date, archive] });
+    expect(html).toContain('KỲ SAU ▶');
+    expect(html).toContain('第3話');
+    expect(html).toContain('Đà Lạt mộng mơ');
+    expect(html).toContain('20.11 · còn 2 ngày');
+    expect(html).toContain('◆二人の物語、まだまだ続く…!!◆');
+    expect(html).toContain('つづく');
+    expect(html).not.toContain('Chương muộn hơn');
+    expect(timeline({ nowMs, date: later, coupleDates: [later, next, date, archive] })).not.toContain('KỲ SAU');
+  });
+
+  it('uses the secret title in the teaser and keeps the locked day from showing its stages', () => {
+    const secret: DatePlan = {
+      ...date, id: 'secret', title: 'Riêng tư', visibility: 'secret', creatorId: 'partner_b',
+      revealAt: at(7, 20), stages: [stage('Chi tiết bí mật', 'chill', 9)], createdAt: at(6, 20),
+    };
+    secret.stages[0].startAt = at(9, 20);
+    secret.stages[0].endAt = at(10, 20);
+    const teaser = timeline({ coupleDates: [date, secret] });
+    expect(teaser).toContain('Lịch hẹn bí mật');
+    expect(teaser).not.toContain('Riêng tư');
+    const locked = timeline({ date: secret, coupleDates: [date, secret] });
+    expect(locked).toContain('Kế hoạch đang được giữ kín');
+    expect(locked).not.toMatch(/Chi tiết bí mật|Lịch trình hôm nay|KỲ SAU/);
+  });
+
+  it.each([0, 1, 12])('preserves the chronology and stage count with %s stages', (count) => {
+    const stages = Array.from({ length: count }, (_, index) => stage(`Chặng ${index}.`, 'food', index + 6));
+    const html = timeline({ date: { ...date, stages: [...stages].reverse() } });
+    expect(html).toContain(`Lịch trình hôm nay — ${count} chặng`);
+    expect([...html.matchAll(/<h3>(Chặng [^<]+)<\/h3>/g)].map(([, title]) => title)).toEqual(stages.map((item) => item.title));
+    expect(html.match(/class="manga-day-leaf"/g)).toHaveLength(2);
+  });
+});

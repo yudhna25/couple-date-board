@@ -153,7 +153,7 @@ export function burstPath(w: number, h: number, options: BurstOptions = {}): str
   return d + 'Z';
 }
 
-export type BalloonOptions = Seeded & { tail?: Point };
+export type BalloonOptions = Seeded & { tail?: Point; curveHeight?: number };
 
 function tailPoint(w: number, h: number, tail?: Point): Point {
   return [
@@ -162,18 +162,24 @@ function tailPoint(w: number, h: number, tail?: Point): Point {
   ];
 }
 
+/** Stretch in the middle so paragraph and checklist corners stay on paper. */
+function balloonY(offset: number, h: number, curveHeight: number) {
+  return curveHeight / 2 + offset + (offset > 0 ? h - curveHeight : 0);
+}
+
 /** Inked ellipse with a curved tail to a point in its local coordinates. */
 export function roundBalloonPath(w: number, h: number, options: BalloonOptions = {}): string {
   if (!drawable(w, h)) return '';
-  const r = rng(options.seed), cx = w / 2, cy = h / 2;
-  const rx = Math.max(cx - 2, cx / 2), ry = Math.max(cy - 2, cy / 2);
+  const r = rng(options.seed), cx = w / 2;
+  const curveHeight = bounded(options.curveHeight, h, Math.min(h, 12), h);
+  const rx = Math.max(cx - 2, cx / 2), ry = Math.max(curveHeight / 2 - 2, curveHeight / 4);
   const [tx, ty] = tailPoint(w, h, options.tail);
-  const angle = Math.atan2((ty - cy) / ry, (tx - cx) / rx), gap = 0.2;
+  const angle = Math.atan2((ty - h / 2) / Math.max(h / 2 - 2, h / 4), (tx - cx) / rx), gap = 0.2;
   const points: Point[] = [];
   for (let i = 0; i <= 72; i++) {
     const a = angle + gap + (i / 72) * (TAU - 2 * gap);
     const wobble = 1 + Math.sin(i * 0.9 + r()) * 0.008;
-    points.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+    points.push([cx + Math.cos(a) * rx * wobble, balloonY(Math.sin(a) * ry * wobble, h, curveHeight)]);
   }
   const [ax, ay] = points[72], [bx, by] = points[0];
   const mx = (ax + bx) / 2, my = (ay + by) / 2;
@@ -183,15 +189,17 @@ export function roundBalloonPath(w: number, h: number, options: BalloonOptions =
 
 export function cloudBalloon(w: number, h: number, options: BalloonOptions = {}) {
   if (!drawable(w, h)) return { d: '', bubbles: [] };
-  const r = rng(options.seed), cx = w / 2, cy = h / 2;
-  const rx = Math.max(cx - 6, cx / 2), ry = Math.max(cy - 6, cy / 2);
-  let d = `M${xy(cx + rx, cy)}`;
+  const r = rng(options.seed), cx = w / 2;
+  const curveHeight = bounded(options.curveHeight, h, Math.min(h, 12), h);
+  const rx = Math.max(cx - 6, cx / 2), ry = Math.max(curveHeight / 2 - 6, curveHeight / 4);
+  let d = `M${xy(cx + rx, curveHeight / 2)}`;
   for (let i = 1; i <= 11; i++) {
     const a = (i / 11) * TAU, mid = ((i - 0.5) / 11) * TAU;
     const bulge = 1.2 + r() * 0.12;
-    d += `Q${xy(cx + Math.cos(mid) * rx * bulge, cy + Math.sin(mid) * ry * bulge)} ${xy(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry)}`;
+    d += `Q${xy(cx + Math.cos(mid) * rx * bulge, balloonY(Math.sin(mid) * ry * bulge, h, curveHeight))} ${xy(cx + Math.cos(a) * rx, balloonY(Math.sin(a) * ry, h, curveHeight))}`;
   }
   const [tx, ty] = tailPoint(w, h, options.tail);
+  const cy = ty < h / 2 ? curveHeight / 2 : h - curveHeight / 2;
   const bubbles = [[0.66, 4.6], [0.95, 2.8]].map(([t, radius]) => ({
     cx: cx + (tx - cx) * t, cy: cy + (ty - cy) * t, r: radius,
   }));

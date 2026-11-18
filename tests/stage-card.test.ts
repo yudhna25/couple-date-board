@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as React from 'react';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LiveTimeline } from '@/components/tab1-current/LiveTimeline';
+import { ArtWorldProvider } from '@/components/ArtWorldProvider';
+import { ART_STYLES } from '@/lib/art-worlds';
 import type { DatePlan } from '@/types/domain';
 
 const iso = (h: number) => new Date(2026, 10, 13, h, 0).toISOString();
@@ -15,13 +17,15 @@ const date: DatePlan = {
   ],
 } as unknown as DatePlan;
 const FIXTURE = 'tests/fixtures/live-timeline.html';
-const html = () => renderToStaticMarkup(React.createElement(LiveTimeline, { date, viewerId: 'partner_a', nowMs: Date.parse(iso(10)), onToggleTodo: () => {} }));
+const html = (artStyle: string) => renderToStaticMarkup(React.createElement(ArtWorldProvider, {
+  artStyle,
+  children: React.createElement(LiveTimeline, { date, viewerId: 'partner_a', nowMs: Date.parse(iso(10)), onToggleTodo: () => {} }),
+}));
 
 describe('StageCard extraction', () => {
-  it('LiveTimeline renders each stage through StageCard with unchanged markup', async () => {
-    if (!existsSync(FIXTURE)) writeFileSync(FIXTURE, html()); // captured once, before the extraction
+  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s stage cards byte-identical to the existing fixture', async (style) => {
     // The page-timeline panel wrapper and pose thumbnail sit around each card; the cards themselves stay byte-identical.
-    const cards = html().replace(/<div class="tl-panel" data-panel="(?:wide|narrow)">/g, '').replace(/<img[^>]*tl-pose[^>]*\/><\/div>/g, '');
+    const cards = html(style).replace(/<div class="tl-panel" data-panel="(?:wide|narrow)">/g, '').replace(/<img[^>]*tl-pose[^>]*\/><\/div>/g, '');
     expect(cards).toBe(readFileSync(FIXTURE, 'utf8'));
     const mod = await import('@/components/tab1-current/StageCard');
     expect(mod.StageCard).toBeTypeOf('function');

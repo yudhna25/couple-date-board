@@ -1,5 +1,6 @@
 'use client';
 
+import { InkBalloon } from '@/components/manga/InkBalloon';
 import { Icon } from '@/components/Icon';
 import React from 'react';
 import { formatStageDuration } from '@/lib/time';
@@ -127,69 +128,84 @@ export function StageCard({ stage: st, index, nowMs, viewerId, dateId, expanded,
         </p>
       )}
 
-      {st.todos && st.todos.length > 0 && (
-        <div>
-          <button
-            type="button"
-            onClick={() => onToggleExpand(st.id)}
-            className="tactile-btn ghost more"
-            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-          >
-            {expanded
-              ? `▲ Thu gọn việc cần làm (${st.todos.length})`
-              : `▼ Xem việc cần làm (${st.todos.length})`}
-          </button>
-
-          {expanded && (
-            <div
-              className="det"
-              style={{
-                marginTop: 10,
-                padding: 12,
-                borderRadius: 'var(--world-radius-16px)',
-                background: 'var(--bg)',
-                border: '2px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              {st.todos.map((todo) => {
-                const checked =
-                  viewerId === 'partner_a' ? todo.doneByA : todo.doneByB;
-                return (
-                  <label
-                    key={todo.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      cursor: 'pointer',
-                      fontWeight: 700,
-                      fontSize: '0.88rem',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => onToggleTodo(dateId, st.id, todo.id)}
-                      style={{ width: 18, height: 18 }}
-                    />
-                    <span
-                      style={{
-                        textDecoration: checked ? 'line-through' : 'none',
-                        opacity: checked ? 0.65 : 1,
-                      }}
-                    >
-                      {todo.text}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+      <StageTodos stage={st} viewerId={viewerId} dateId={dateId} expanded={expanded}
+        onToggleExpand={onToggleExpand} onToggleTodo={onToggleTodo} />
     </div>
   );
+}
+
+export function StageTodos({
+  stage: st, viewerId, dateId, expanded, onToggleExpand, onToggleTodo, inkSeed,
+}: Omit<StageCardProps, 'nowMs' | 'index'> & { inkSeed?: number }) {
+  if (!st.todos?.length) return null;
+
+  const inked = inkSeed !== undefined;
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => onToggleExpand(st.id)}
+      className={inked ? 'manga-todo-toggle' : 'tactile-btn ghost more'}
+      style={inked ? undefined : { padding: '6px 12px', fontSize: '0.8rem' }}
+      aria-expanded={inked ? expanded : undefined}
+    >
+      {expanded
+        ? `▲ Thu gọn việc cần làm (${st.todos.length})`
+        : `▼ Xem việc cần làm (${st.todos.length})`}
+    </button>
+  );
+
+  const items = expanded && (
+    <div
+      className={inked ? 'manga-todo-items' : 'det'}
+      style={inked ? undefined : {
+        marginTop: 10,
+        padding: 12,
+        borderRadius: 'var(--world-radius-16px)',
+        background: 'var(--bg)',
+        border: '2px solid var(--border)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      {st.todos.map((todo) => {
+        const checked =
+          viewerId === 'partner_a' ? todo.doneByA : todo.doneByB;
+        return (
+          <label
+            key={todo.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '0.88rem',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => onToggleTodo(dateId, st.id, todo.id)}
+              style={{ width: 18, height: 18 }}
+            />
+            <span
+              style={{
+                textDecoration: checked ? 'line-through' : 'none',
+                opacity: checked && !inked ? 0.65 : 1,
+              }}
+            >
+              {todo.text}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  return inked ? (
+    <InkBalloon kind="cloud" seed={inkSeed} className="manga-panel-cloud" options={{ tail: [22, -7], curveHeight: 48 }}>
+      {toggle}{items}
+    </InkBalloon>
+  ) : <div>{toggle}{items}</div>;
 }

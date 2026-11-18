@@ -80,6 +80,17 @@ describe('manga balloons and board details', () => {
     expect(cloudBalloon(122, 62, { tail: [46, -30], seed: 13 }).d).not.toBe(d);
   });
 
+  it('keeps long balloon sides open for wrapped copy, and the thought bubbles beside the upper cap', () => {
+    const options = { curveHeight: 52, tail: [48, -16] as const, seed: 12 };
+    const vertices = (d: string) => [...d.matchAll(/([\d.-]+) ([\d.-]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+    for (const d of [roundBalloonPath(140, 320, options), cloudBalloon(140, 320, options).d]) {
+      const points = vertices(d);
+      expect(points.some(([x, y]) => x >= 123 && y > 7 && y < 35)).toBe(true);
+      expect(points.some(([x, y]) => x >= 123 && y > 285 && y < 313)).toBe(true);
+    }
+    expect(cloudBalloon(140, 320, options).bubbles.every(({ cy }) => cy < 5)).toBe(true);
+  });
+
   it('draws sparkles at authored positions and varies automatically placed stars by seed', () => {
     expect(sparkles(390, 690, { points: [[24, 372, 15]] })).toBe(
       'M24.0 357.0Q24.0 372.0 33.3 372.0Q24.0 372.0 24.0 387.0Q24.0 372.0 14.7 372.0Q24.0 372.0 24.0 357.0Z',
