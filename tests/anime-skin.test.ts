@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
@@ -148,8 +148,26 @@ it('assigns the five manga typography roles and registers the Vietnamese faces',
   expect(fonts).toMatch(/Be_Vietnam_Pro\(\{[^\n]*'vietnamese'/);
 });
 
+// The subset script is the one list of Japanese glyphs the self-hosted serif carries.
+const SUBSET_GLYPHS = readFileSync('scripts/subset-manga-jp.py', 'utf8').match(/^GLYPHS = "([^"]+)"$/m)![1];
+
+it('subsets every Japanese character the manga UI prints', () => {
+  const used = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(file);
+      else if (/\.(tsx|css)$/.test(entry.name)) {
+        for (const ch of readFileSync(file, 'utf8').match(/[　-ヿ一-鿿＀-￯]/gu) ?? []) used.add(ch);
+      }
+    }
+  };
+  walk('src');
+  expect([...used].filter((ch) => !SUBSET_GLYPHS.includes(ch)).join('')).toBe('');
+});
+
 it('serves the supplied Japanese glyphs at weights 700 and 900', () => {
-  const glyphs = '第話作・連載中予告完秘済本日の予定ヒロインーはやく行こ！つづく次回二人物語、まだ下書続…!?◆「」デトボド×今';
+  const glyphs = SUBSET_GLYPHS;
   const codePoints = [...new Set([...glyphs].map((glyph) => glyph.codePointAt(0)!))].sort((a, b) => a - b);
   const fonts = readFileSync('src/styles/fonts.css', 'utf8');
   const faces = [...fonts.matchAll(/@font-face\s*\{([^}]*font-family: 'Noto Serif JP';[^}]*)\}/g)]

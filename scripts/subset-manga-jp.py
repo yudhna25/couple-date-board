@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-GLYPHS = "第話作・連載中予告完秘済本日の予定ヒロインーはやく行こ！つづく次回二人物語、まだ下書続…!?◆「」デトボド×今"
+GLYPHS = "第話作・連載中予告完秘済本日の予定ヒロインーはやく行こ！つづく次回二人物語、まだ下書続…!?◆「」デトボド×今＋目もじ単全収録登場タあとがき設選ワル特色体"
 OUTPUT = Path(__file__).resolve().parents[1] / "public" / "fonts"
 
 
