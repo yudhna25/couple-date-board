@@ -910,8 +910,8 @@
         "wide": [
           {
             "src": "emotion/wide-backhug.webp",
-            "w": 1152,
-            "h": 768,
+            "w": 768,
+            "h": 512,
             "focus": [
               0.6,
               0.7
