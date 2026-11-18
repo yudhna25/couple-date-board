@@ -20,8 +20,8 @@
         "wide": [
           {
             "src": "fine-dining/wide-1.webp",
-            "w": 1344,
-            "h": 896,
+            "w": 1152,
+            "h": 768,
             "focus": [
               0.6,
               0.7
@@ -37,8 +37,8 @@
         "insert": [
           {
             "src": "fine-dining/insert-1.webp",
-            "w": 640,
-            "h": 640,
+            "w": 896,
+            "h": 896,
             "focus": [
               0.5,
               0.5
@@ -365,8 +365,8 @@
         "wide": [
           {
             "src": "beach/wide-1.webp",
-            "w": 1152,
-            "h": 768,
+            "w": 1344,
+            "h": 896,
             "focus": [
               0.6,
               0.7
@@ -768,8 +768,8 @@
         "insert": [
           {
             "src": "romance/insert-1.webp",
-            "w": 1024,
-            "h": 1024,
+            "w": 768,
+            "h": 768,
             "focus": [
               0.5,
               0.5
