@@ -6,6 +6,7 @@ import { MangaPhoto } from '@/components/manga/MangaPhoto';
 import { formatVnTime } from '@/lib/time';
 import { CAPTION_OPENER_POSITION, DIAGONAL_CUT, PHONE_DIAGONAL_CUT, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
 import { kakimojiForVibe } from '@/lib/timeline-panels';
+import { scheduleLayout, type LayoutJob } from '@/lib/layout-batch';
 import type { Panel, Scene, Slot } from '@/lib/manga-storyboard';
 import { STAGE_VIBE_LABELS } from '@/types/domain';
 import { StageTodos, type StageCardProps } from './StageCard';
@@ -30,40 +31,48 @@ function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, let
     const boxes = container.current?.querySelectorAll<HTMLDivElement>('[data-slot]');
     if (!art || !boxes?.length || typeof ResizeObserver === 'undefined') return;
 
-    const fit = () => {
-      const { width, height } = art.getBoundingClientRect();
-      const { offsetLeft, offsetTop } = art;
-      const overlays: { box: HTMLDivElement; height: number }[] = [];
-      for (const box of boxes) {
-        const slot = box.dataset.slot as Slot;
-        const rect = sceneLetteringRect(slots[slot] ?? null, { width, height }, image, cutEdge, slot, captionOpener);
-        if (!rect) {
-          box.removeAttribute('data-over-art');
-          continue;
+    // Phased so every panel on the page measures, then writes, in one shared pass (no per-panel forced layouts).
+    let artBox = { width: 0, height: 0, offsetLeft: 0, offsetTop: 0 };
+    let overlays: { box: HTMLDivElement; height: number }[] = [];
+    let overflowing: HTMLDivElement[] = [];
+    const job: LayoutJob = {
+      read() {
+        const { width, height } = art.getBoundingClientRect();
+        artBox = { width, height, offsetLeft: art.offsetLeft, offsetTop: art.offsetTop };
+      },
+      write() {
+        overlays = [];
+        for (const box of boxes) {
+          const slot = box.dataset.slot as Slot;
+          const rect = sceneLetteringRect(slots[slot] ?? null, artBox, image, cutEdge, slot, captionOpener);
+          if (!rect) {
+            box.removeAttribute('data-over-art');
+            continue;
+          }
+          box.style.setProperty('--slot-width', `${rect.width}px`);
+          box.style.setProperty('--slot-height', `${rect.height}px`);
+          box.style.setProperty('--slot-left', `${artBox.offsetLeft + rect.x}px`);
+          box.style.setProperty('--slot-top', `${artBox.offsetTop + rect.y}px`);
+          box.toggleAttribute('data-over-art', true);
+          overlays.push({ box, height: rect.height });
         }
-        box.style.setProperty('--slot-width', `${rect.width}px`);
-        box.style.setProperty('--slot-height', `${rect.height}px`);
-        box.style.setProperty('--slot-left', `${offsetLeft + rect.x}px`);
-        box.style.setProperty('--slot-top', `${offsetTop + rect.y}px`);
-        box.toggleAttribute('data-over-art', true);
-        overlays.push({ box, height: rect.height });
-      }
-      const overflowing = overlays.filter(({ box, height }) =>
-        box.getBoundingClientRect().height > height || box.scrollWidth > box.clientWidth);
-      overflowing.forEach(({ box }) => box.removeAttribute('data-over-art'));
+      },
+      verify() {
+        overflowing = overlays.filter(({ box, height }) =>
+          box.getBoundingClientRect().height > height || box.scrollWidth > box.clientWidth).map(({ box }) => box);
+      },
+      settle() {
+        overflowing.forEach((box) => box.removeAttribute('data-over-art'));
+      },
     };
 
-    let pending = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(fit);
-    });
+    const cancel = scheduleLayout(job, 'now');
+    const observer = new ResizeObserver(() => { scheduleLayout(job); });
     observer.observe(art);
     boxes.forEach((box) => observer.observe(box));
-    fit();
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(pending);
+      cancel();
     };
   }, [image, cutEdge, slots, captionOpener, letteringBeside]);
 
