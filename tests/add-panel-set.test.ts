@@ -1,0 +1,351 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  EMPTY_MANIFEST,
+  mergePanelSetIntoManifest,
+  normalizeKeyword,
+  normalizeKeywords,
+  parseCliArgs,
+  parseShotFilename,
+  resolveShotMeta,
+  SHOT_SPECS,
+  validateOpaqueAndFullBleed,
+  validateSetId,
+} from '../scripts/panel-set-lib.mjs';
+import { addPanelSet } from '../scripts/add-panel-set.mjs';
+
+const tempDirs: string[] = [];
+function makeTmpDir(prefix = 'add-panel-set-'): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** Creates an opaque full-bleed raster (diagonal black/white ink pattern reaching all 4 edges). */
+async function makeFullBleedPng(path: string, width: number, height: number) {
+  const raw = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const ink = ((x + y) >> 5) % 2 === 0;
+      const v = ink ? 24 : 248;
+      const i = (y * width + x) * 3;
+      raw[i] = v;
+      raw[i + 1] = v;
+      raw[i + 2] = v;
+    }
+  }
+  await sharp(raw, { raw: { width, height, channels: 3 } }).png().toFile(path);
+}
+
+/** Creates an opaque image with a solid border around an inner drawing (not full-bleed). */
+async function makeBorderedPng(path: string, width: number, height: number, borderColor = 255) {
+  const raw = Buffer.alloc(width * height * 3, borderColor);
+  for (let y = 20; y < height - 20; y++) {
+    for (let x = 20; x < width - 20; x++) {
+      const i = (y * width + x) * 3;
+      const v = ((x + y) >> 4) % 2 === 0 ? 20 : 240;
+      raw[i] = v;
+      raw[i + 1] = v;
+      raw[i + 2] = v;
+    }
+  }
+  await sharp(raw, { raw: { width, height, channels: 3 } }).png().toFile(path);
+}
+
+describe('panel-set-lib pure helpers', () => {
+  it('normalizes Vietnamese keywords with lowercase, diacritic stripping and đ -> d', () => {
+    expect(normalizeKeyword('  Biển Vũng Tàu  ')).toBe('bien vung tau');
+    expect(normalizeKeyword('Đà Lạt · Đêm Đông')).toBe('da lat · dem dong');
+    expect(normalizeKeywords('biển, Vũng Tàu, BIỂN,  Đà Nẵng , ')).toEqual([
+      'bien',
+      'vung tau',
+      'da nang',
+    ]);
+  });
+
+  it('validates kebab-case set ids', () => {
+    expect(validateSetId('beach')).toBeNull();
+    expect(validateSetId('fine-dining')).toBeNull();
+    expect(validateSetId('Beach')).not.toBeNull();
+    expect(validateSetId('bad--id')).not.toBeNull();
+    expect(validateSetId('bad-')).not.toBeNull();
+    expect(validateSetId('')).not.toBeNull();
+  });
+
+  it('parses shot filenames and rejects bad shot extensions', () => {
+    expect(parseShotFilename('wide-1.png')).toEqual({
+      shot: 'wide',
+      stem: '1',
+      outFile: 'wide-1.webp',
+    });
+    expect(parseShotFilename('close-smile_2.JPG')).toEqual({
+      shot: 'close',
+      stem: 'smile_2',
+      outFile: 'close-smile_2.webp',
+    });
+    expect(parseShotFilename('meta.json')).toBeNull();
+    expect(() => parseShotFilename('wide-1.gif')).toThrow(/webp|png|jpg/i);
+  });
+
+  it('parses CLI arguments cleanly', () => {
+    const parsed = parseCliArgs([
+      'art/beach',
+      '--id', 'beach',
+      '--label', 'Biển',
+      '--keywords', 'biển, vũng tàu',
+      '--stage-vibes', 'move,chill',
+      '--date-vibes=spicy_30',
+    ]);
+    expect(parsed).toMatchObject({
+      folder: 'art/beach',
+      id: 'beach',
+      label: 'Biển',
+      keywords: ['bien', 'vung tau'],
+      stageVibes: ['move', 'chill'],
+      dateVibes: ['spicy_30'],
+    });
+    expect(() => parseCliArgs(['art/beach', '--unknown', '1'])).toThrow(/unknown/i);
+  });
+
+  it('resolves default shot meta and overrides from meta.json with bounds validation', () => {
+    expect(resolveShotMeta('wide', 'wide-1.png', 'wide-1.webp', null)).toEqual({
+      focus: SHOT_SPECS.wide.focus,
+      safe: SHOT_SPECS.wide.safe,
+    });
+    expect(
+      resolveShotMeta('close', 'close-1.png', 'close-1.webp', {
+        'close-1': { focus: [0.3, 0.4], safe: [0.7, 0, 0.3, 1] },
+      })
+    ).toEqual({
+      focus: [0.3, 0.4],
+      safe: [0.7, 0, 0.3, 1],
+    });
+    expect(
+      resolveShotMeta('close', 'close-eyes.png', 'close-eyes.webp', {
+        'close-eyes': { safe: [0, 0, 0, 0] },
+      })
+    ).toEqual({
+      focus: SHOT_SPECS.close.focus,
+      safe: [0, 0, 0, 0],
+    });
+    expect(() =>
+      resolveShotMeta('wide', 'wide-1.png', 'wide-1.webp', {
+        'wide-1.png': { safe: [0.8, 0, 0.5, 0.3] },
+      })
+    ).toThrow(/safe/i);
+    expect(() =>
+      resolveShotMeta('wide', 'wide-1.png', 'wide-1.webp', {
+        'wide-1.png': { focus: [1.5, 0.5] },
+      })
+    ).toThrow(/focus/i);
+  });
+
+  it('detects transparency and non-full-bleed borders in pixel buffers', () => {
+    const w = 12;
+    const h = 12;
+    const fullBleed = Buffer.alloc(w * h * 4, 255);
+    for (let x = 0; x < w; x++) {
+      const idx = x * 4;
+      fullBleed[idx] = x % 2 === 0 ? 18 : 250;
+      fullBleed[idx + 1] = fullBleed[idx];
+      fullBleed[idx + 2] = fullBleed[idx];
+    }
+    expect(validateOpaqueAndFullBleed({ data: fullBleed, width: w, height: h })).toEqual({ ok: true });
+
+    const transparent = Buffer.from(fullBleed);
+    transparent[3] = 0;
+    expect(validateOpaqueAndFullBleed({ data: transparent, width: w, height: h }).ok).toBe(false);
+
+    const blankWhite = Buffer.alloc(w * h * 4, 255);
+    expect(validateOpaqueAndFullBleed({ data: blankWhite, width: w, height: h }).ok).toBe(false);
+  });
+
+  it('merges sets into manifest idempotently without duplicating sets, keywords or shots', () => {
+    const setV1 = {
+      id: 'beach',
+      label: 'Biển',
+      keywords: ['bien', 'vung tau'],
+      stageVibes: ['move', 'chill'],
+      dateVibes: null,
+      shots: {
+        wide: [{ src: 'beach/wide-1.webp', w: 1536, h: 1024, focus: [0.6, 0.7], safe: [0, 0, 0.4, 0.35] }],
+        insert: [],
+        close: [],
+        tall: [],
+      },
+    };
+    const once = mergePanelSetIntoManifest(EMPTY_MANIFEST, setV1);
+    const twice = mergePanelSetIntoManifest(once, setV1);
+    expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
+    expect(twice.sets).toHaveLength(1);
+
+    const updated = mergePanelSetIntoManifest(once, {
+      id: 'beach',
+      label: 'Biển đẹp',
+      keywords: ['bien', 'nha trang'],
+      shots: {
+        wide: [{ src: 'beach/wide-1.webp', w: 1536, h: 1024, focus: [0.5, 0.5], safe: [0, 0, 0.4, 0.35] }],
+        insert: [{ src: 'beach/insert-1.webp', w: 1024, h: 1024, focus: [0.5, 0.5], safe: [0, 0, 0.4, 0.3] }],
+        close: [],
+        tall: [],
+      },
+    });
+    expect(updated.sets[0].label).toBe('Biển đẹp');
+    expect(updated.sets[0].keywords).toEqual(['bien', 'vung tau', 'nha trang']);
+    expect(updated.sets[0].shots.wide[0].focus).toEqual([0.5, 0.5]);
+    expect(updated.sets[0].shots.insert).toHaveLength(1);
+  });
+});
+
+describe('addPanelSet pipeline', () => {
+  it('creates missing manifest, converts valid full-bleed shots to <=200KB WebP, and stays idempotent', async () => {
+    const work = makeTmpDir();
+    const srcDir = join(work, 'raw-beach');
+    const panelsDir = join(work, 'panels');
+    const manifestPath = join(work, 'nested', 'panels.manifest.json');
+    mkdirSync(srcDir, { recursive: true });
+
+    await makeFullBleedPng(join(srcDir, 'wide-1.png'), 1536, 1024);
+    await makeFullBleedPng(join(srcDir, 'insert-1.png'), 1024, 1024);
+    await makeFullBleedPng(join(srcDir, 'close-1.png'), 1024, 1024);
+    await makeFullBleedPng(join(srcDir, 'tall-1.png'), 1024, 1536);
+    writeFileSync(
+      join(srcDir, 'meta.json'),
+      JSON.stringify({
+        'wide-1': { focus: [0.6, 0.7], safe: [0, 0, 0.4, 0.35] },
+        'close-1.png': { focus: [0.4, 0.5], safe: [0.7, 0, 0.3, 1] },
+      })
+    );
+
+    await addPanelSet({
+      folder: srcDir,
+      id: 'beach',
+      label: 'Biển',
+      keywords: 'biển, Vũng Tàu, Đà Nẵng',
+      stageVibes: ['move', 'chill'],
+      dateVibes: ['spicy_30'],
+      manifestPath,
+      panelsDir,
+    });
+
+    expect(existsSync(manifestPath)).toBe(true);
+    const firstJson = readFileSync(manifestPath, 'utf8');
+    const manifest = JSON.parse(firstJson);
+    expect(manifest.version).toBe(1);
+    expect(manifest.sets).toHaveLength(1);
+    expect(manifest.sets[0]).toMatchObject({
+      id: 'beach',
+      label: 'Biển',
+      keywords: ['bien', 'vung tau', 'da nang'],
+      stageVibes: ['move', 'chill'],
+      dateVibes: ['spicy_30'],
+    });
+    expect(manifest.sets[0].shots.wide[0]).toEqual({
+      src: 'beach/wide-1.webp',
+      w: 1536,
+      h: 1024,
+      focus: [0.6, 0.7],
+      safe: [0, 0, 0.4, 0.35],
+    });
+    expect(manifest.sets[0].shots.close[0].safe).toEqual([0.7, 0, 0.3, 1]);
+    expect(manifest.sets[0].shots.tall[0].safe).toEqual(SHOT_SPECS.tall.safe);
+
+    for (const name of ['wide-1.webp', 'insert-1.webp', 'close-1.webp', 'tall-1.webp']) {
+      const outPath = join(panelsDir, 'beach', name);
+      expect(existsSync(outPath), name).toBe(true);
+      const bytes = readFileSync(outPath);
+      expect(bytes.length, name).toBeLessThanOrEqual(200_000);
+      const meta = await sharp(bytes).metadata();
+      expect(meta.format).toBe('webp');
+      expect(meta.hasAlpha).toBe(false);
+    }
+
+    // Re-running is idempotent.
+    await addPanelSet({
+      folder: srcDir,
+      id: 'beach',
+      label: 'Biển',
+      keywords: 'biển, Vũng Tàu, Đà Nẵng',
+      stageVibes: ['move', 'chill'],
+      dateVibes: ['spicy_30'],
+      manifestPath,
+      panelsDir,
+    });
+    expect(readFileSync(manifestPath, 'utf8')).toBe(firstJson);
+  });
+
+  it('rejects wrong dimensions, transparency, and bordered images without touching manifest', async () => {
+    const work = makeTmpDir();
+    const manifestPath = join(work, 'panels.manifest.json');
+    const panelsDir = join(work, 'panels');
+
+    const badSizeDir = join(work, 'bad-size');
+    mkdirSync(badSizeDir, { recursive: true });
+    await makeFullBleedPng(join(badSizeDir, 'wide-1.png'), 1024, 1024);
+    await expect(
+      addPanelSet({ folder: badSizeDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/1536×1024/);
+    expect(existsSync(manifestPath)).toBe(false);
+
+    const alphaDir = join(work, 'bad-alpha');
+    mkdirSync(alphaDir, { recursive: true });
+    await sharp({
+      create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toFile(join(alphaDir, 'insert-1.png'));
+    await expect(
+      addPanelSet({ folder: alphaDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/trong suốt|opaque/i);
+    expect(existsSync(manifestPath)).toBe(false);
+
+    const borderedDir = join(work, 'bad-border');
+    mkdirSync(borderedDir, { recursive: true });
+    await makeBorderedPng(join(borderedDir, 'close-1.png'), 1024, 1024, 255);
+    await expect(
+      addPanelSet({ folder: borderedDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/tràn mép|full-bleed/i);
+    expect(existsSync(manifestPath)).toBe(false);
+  });
+
+  it('runs cleanly as a CLI script against custom --manifest and --panels-dir paths', async () => {
+    const work = makeTmpDir();
+    const srcDir = join(work, 'cli-cafe');
+    const panelsDir = join(work, 'panels');
+    const manifestPath = join(work, 'panels.manifest.json');
+    mkdirSync(srcDir, { recursive: true });
+    await makeFullBleedPng(join(srcDir, 'insert-1.png'), 1024, 1024);
+
+    const stdout = execFileSync(
+      'node',
+      [
+        'scripts/add-panel-set.mjs',
+        srcDir,
+        '--id', 'cafe',
+        '--label', 'Cà phê',
+        '--keywords', 'cà phê, trà sữa',
+        '--stage-vibes', 'chill,food',
+        '--manifest', manifestPath,
+        '--panels-dir', panelsDir,
+      ],
+      { encoding: 'utf8' }
+    );
+    const summary = JSON.parse(stdout);
+    expect(summary.id).toBe('cafe');
+    expect(summary.counts.insert).toBe(1);
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    expect(manifest.sets[0].keywords).toEqual(['ca phe', 'tra sua']);
+    expect(existsSync(join(panelsDir, 'cafe', 'insert-1.webp'))).toBe(true);
+  });
+});
