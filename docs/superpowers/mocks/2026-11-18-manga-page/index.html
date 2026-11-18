@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Page Mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Dela+Gothic+One&family=Noto+Serif:wght@600;800;900&family=Noto+Serif+JP:wght@700;900&family=Patrick+Hand&family=Reggae+One&family=Yusei+Magic&display=block" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FCFBF8;
+    --ink: #121012;
+    --spot: #B3243A;          /* two-colour print: the user's palette only moves this */
+    --blue: #5A93D6;          /* non-photo blue pencil: the parts of the day not inked yet */
+    --blue-ink: #2B5A97;
+    --gap: #E4E0D8;
+    --serif: 'Noto Serif', 'Noto Serif JP', serif;
+    --jp: 'Noto Serif JP', serif;
+    --sans: 'Be Vietnam Pro', sans-serif;
+    --hand: 'Patrick Hand', 'Yusei Magic', cursive;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--gap); }
+  body { width: 390px; margin: 0; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .book { position: relative; width: 390px; height: 1786px; overflow: hidden; }
+  .sheet { position: absolute; left: 0; width: 390px; background: var(--paper); }
+  .abs { position: absolute; }
+  .panel { position: absolute; overflow: hidden; background: var(--paper); }
+  .fx { position: absolute; inset: 0; pointer-events: none; }
+  .fx svg, .lines { display: block; overflow: visible; }
+  .lines { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; }
+  .top { z-index: 8; }
+
+  /* masthead: the magazine's top margin, not an app bar */
+  .mast { position: absolute; left: 0; top: 0; width: 390px; height: 50px; display: flex; align-items: center; padding: 0 14px; z-index: 8; }
+  .logo { font-family: 'Dela Gothic One', sans-serif; font-size: 21px; letter-spacing: -.02em; transform: skewX(-9deg); line-height: 1; display: flex; flex-direction: column; }
+  .logo b { color: var(--spot); font-weight: 400; margin: 0 1px; }
+  .logo small { font-family: var(--jp); font-weight: 700; font-size: 7.5px; letter-spacing: .5em; margin-top: 2px; transform: skewX(9deg); }
+  .mast-r { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .bell { width: 20px; height: 20px; }
+  .ava { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ink); overflow: hidden; background: var(--paper); }
+  .ava img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* title page */
+  .burst-stamp { width: 150px; height: 54px; transform: rotate(-5deg); }
+  .burst-stamp .t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--paper); line-height: 1; }
+  .burst-stamp .t b { font: 800 11.5px var(--sans); letter-spacing: .06em; }
+  .burst-stamp .t i { font: 900 9px var(--jp); font-style: normal; letter-spacing: .3em; margin-top: 3px; }
+  .ch-no { background: var(--ink); color: var(--paper); font: 900 15px/1 var(--jp); padding: 6px 9px 5px; letter-spacing: .08em; }
+  .ch-no span { font: 600 10px var(--serif); letter-spacing: .04em; margin-left: 6px; opacity: .85; }
+  .title { font: 900 39px/1.02 var(--serif); letter-spacing: -.015em; -webkit-text-stroke: 8px var(--paper); paint-order: stroke fill; }
+  .aori { writing-mode: vertical-rl; font: 700 13px/1.5 var(--jp); letter-spacing: .12em; background: var(--paper); padding: 8px 4px; border: 1.4px solid var(--ink); }
+  .aori em { font-style: normal; color: var(--spot); }
+  .narr { background: var(--ink); color: var(--paper); padding: 9px 12px 10px; font: 800 13.5px/1.4 var(--serif); }
+  .narr small { display: block; font: 600 11px/1.4 var(--sans); letter-spacing: .03em; opacity: .9; margin-top: 4px; }
+  .count { text-align: center; line-height: 1; }
+  .count .a { font: 800 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+  .count .n { font: 400 34px/1 'Dela Gothic One', sans-serif; letter-spacing: -.02em; margin: 2px 0; }
+  .count .n small { font-size: 15px; margin: 0 2px; }
+  .count .b { font: 700 11.5px var(--sans); }
+  .credit { font: 800 12px var(--serif); letter-spacing: .04em; -webkit-text-stroke: 5px var(--paper); paint-order: stroke fill; }
+  .nombre { font: 600 11px var(--serif); letter-spacing: .1em; }
+
+  /* captions: the time/place boxes that open a manga scene */
+  .cap { background: var(--paper); border: 1.5px solid var(--ink); padding: 6px 9px 7px; }
+  .cap .t { font: 600 10.5px/1.2 var(--sans); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; }
+  .cap h4 { font: 900 18px/1.12 var(--serif); margin-top: 3px; }
+  .cap .p { font: 600 11px/1.35 var(--sans); margin-top: 3px; }
+  .num { font: 900 12px/1 var(--jp); }
+  .cap.black { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .cap.black h4 { font-size: 20px; }
+  .ruler { margin-top: 8px; height: 9px; position: relative; }
+  .ruler svg { display: block; }
+
+  .balloon-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font: 700 13px/1.25 var(--sans); padding: 0 14px; }
+  .cloud-text { font: 600 11.5px/1.3 var(--sans); }
+
+  /* drafts: future stages are still the mangaka's blue-pencil rough */
+  .pencil { color: var(--blue-ink); font-family: var(--hand); }
+  .pencil .t { font-size: 14px; line-height: 1; }
+  .pencil h4 { font-size: 21px; line-height: 1.02; font-weight: 400; margin-top: 4px; }
+  .pencil .p { font-size: 14px; margin-top: 3px; }
+  .rough { filter: grayscale(1) contrast(1.15) brightness(1.08) sepia(1) hue-rotate(170deg) saturate(2.2); opacity: .42; mix-blend-mode: multiply; }
+  .note { font-family: var(--hand); color: var(--blue-ink); font-size: 13px; line-height: 1.15; }
+
+  .hashira { writing-mode: vertical-rl; font: 700 10px/1 var(--jp); letter-spacing: .28em; }
+  .hashira b { color: var(--spot); }
+  .tsuzuku { writing-mode: vertical-rl; font: 900 21px/1 var(--jp); letter-spacing: .1em; }
+
+  /* tab bar: a row of small panels; the current one is solid black */
+  .tabs { position: fixed; left: 0; bottom: 0; width: 390px; display: flex; gap: 5px; padding: 7px 10px 12px; background: var(--paper); z-index: 20; border-top: 1px solid var(--ink); }
+  .tabs::before { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2.5px solid var(--ink); }
+  .tabs a { position: relative; flex: 1; height: 50px; border: 1.8px solid var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink); text-decoration: none; font: 700 9.5px var(--sans); margin-top: 6px; }
+  .tabs a svg { width: 21px; height: 21px; }
+  .tabs a.on { background: var(--ink); color: var(--paper); }
+  .tabs a.on::after { content: ''; position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; background: var(--spot); border-radius: 50%; }
+  .fab { position: fixed; z-index: 21; left: 312px; bottom: 82px; width: 66px; height: 66px; }
+  .fab .plus { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 30px 'Dela Gothic One', sans-serif; padding-bottom: 3px; }
+  .mboard { transform: rotate(var(--rot)); transform-origin: 50% 0; }
+  .mboard .fx svg { overflow: visible; }
+  .board-face { position: absolute; inset: 0; padding: 40px 24px 16px; }
+  .board-face .ch-no { display: inline-block; }
+  .btitle { text-wrap: balance; font: 900 32px/1.04 var(--serif); letter-spacing: -.015em; margin-top: 9px; }
+  .board-face .credit { margin-top: 6px; -webkit-text-stroke: 0; }
+  .live-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font: 700 11px var(--sans); letter-spacing: .04em; }
+  .live-row b { font: 900 14px var(--serif); letter-spacing: 0; }
+  .live-row span:last-child { font: 400 18px 'Dela Gothic One', sans-serif; }
+  .vtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; font: 700 14px/1.1 var(--jp); letter-spacing: .06em; }
+  .who { white-space: nowrap; background: var(--paper); border: 1.4px solid var(--ink); padding: 4px 8px 5px; line-height: 1.1; }
+  .who b { display: block; font: 900 14px var(--serif); }
+  .who small { font: 700 8.5px var(--sans); letter-spacing: .06em; }
+  .note-ink { font-family: var(--hand); font-size: 13.5px; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="book" id="book">
+
+  <!-- ═════════ PAGE 1 · chapter title page with the hanging board ═════════ -->
+  <section class="sheet" style="top:0; height:690px"></section>
+  <header class="mast">
+    <div class="logo"><div>Date<b>♥</b>Board</div><small>デート・ボード</small></div>
+    <div class="mast-r">
+      <svg class="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 16.6q.3-3.2.1-6.1c-.1-3.3 2.4-5.8 5.5-5.8s5.6 2.6 5.5 5.9q-.1 3 .2 6.1 1.1.8 2 1.6-8 .5-15.6-.1.9-.9 2.3-1.6zM10.1 20.5q2 1 3.9-.1"/></svg>
+      <div class="ava"><img src="../../../../public/chars/worlds/anime/boyFace.webp" alt=""></div>
+    </div>
+  </header>
+
+  <div class="panel" id="p0">
+    <div class="fx" data-fx="focus" data-o='{"cx":0.5,"cy":0.31,"rx":0.47,"ry":0.25,"n":470,"wmin":1.4,"wmax":6.5,"jit":0.5,"seed":11}'></div>
+    <div class="fx" data-fx="tone" data-o='{"seed":3,"pitch":4.4,"grad":"bottom","from":0.72,"max":0.5}'></div>
+    <img class="abs" src="../../../../public/chars/worlds/anime/love.webp" alt="" style="left:0; top:312px; width:390px; height:390px">
+  </div>
+
+  <!-- the hanging board, drawn as an object: ink outline, black thickness, toned shadow, grommets -->
+  <div class="abs top mboard" id="board" style="left:37px; top:120px; width:316px; height:236px; --rot:-3deg" data-board="main">
+    <div class="fx" data-fx="board" data-o='{"seed":1}'></div>
+    <div class="board-face">
+      <div class="ch-no">第1話<span>Relax day</span></div>
+      <h2 class="btitle">Chủ Nhật tui iu #1</h2>
+      <div class="credit">作・Minthư × Jue</div>
+      <div class="live-row"><span>ĐANG Ở ▸ <b>Tham quan bảo tàng</b></span><span>62%</span></div>
+      <div class="ruler" data-fx-abs="ruler" data-o='{"p":0.62,"c":"var(--ink)"}'></div>
+    </div>
+    <div class="abs burst-stamp" style="left:88px; top:-30px"><div class="fx" data-fx="burst" data-o='{"seed":5,"n":22,"fill":"var(--spot)","inner":0.82}'></div><div class="t"><b>ĐANG DIỄN RA</b><i>連載中!!</i></div></div>
+  </div>
+  <div class="abs top" data-sfx='{"t":"ゆらっ","size":21,"font":"Reggae One","style":"outline","rot":10,"jit":14,"seed":8}' style="left:300px; top:58px"></div>
+
+  <!-- the couple under their board: character intro labels, a vertical Japanese line, sparkles -->
+  <div class="abs top" style="left:14px; top:394px; width:48px; height:104px">
+    <div class="fx" data-fx="balloon" data-o='{"type":"round","seed":44,"tail":[92,118]}'></div>
+    <div class="vtext">はやく行こ！</div>
+  </div>
+  <div class="abs top who" style="left:14px; top:584px"><b>Minthư</b><small>nữ chính · ヒロイン</small></div>
+  <div class="abs top who" style="left:282px; top:578px"><b>Jue</b><small>nam chính · ヒーロー</small></div>
+  <div class="abs top" data-fx-abs="sparkle" data-o='{"pts":[[24,372,15],[352,402,19],[372,452,10],[70,370,8]]}' style="left:0; top:0; width:390px; height:690px; pointer-events:none"></div>
+  <div class="abs note-ink" style="left:14px; top:654px">↑ kéo thử đi, bảng đung đưa đó~ · vuốt ngang xem 第2話 →</div>
+  <div class="abs nombre" style="left:368px; top:668px">1</div>
+
+  <!-- ═════════ PAGE 2 · today's schedule as one manga page ═════════ -->
+  <section class="sheet" id="sheet2" style="top:702px; height:1084px"></section>
+
+  <div class="abs top cap" style="left:12px; top:710px"><div class="t" style="font:800 12.5px var(--serif); letter-spacing:.02em">Lịch trình hôm nay — 5 chặng<span class="num" style="margin-left:8px; font-size:10px; letter-spacing:.2em">本日の予定</span></div></div>
+
+  <!-- ① past: finished, toned, stamped 済 -->
+  <div class="panel" id="p1">
+    <div class="fx" data-fx="tone" data-o='{"seed":7,"pitch":4.2,"grad":"left","from":0,"max":0.42}'></div>
+    <div class="fx" data-fx="flow" data-o='{"seed":8,"n":64}'></div>
+    <img class="abs" src="../../../../public/chars/worlds/anime/adventure.webp" alt="" style="left:182px; top:-4px; width:190px; height:190px">
+    <div class="abs cap" style="left:12px; top:12px; max-width:182px"><div class="t"><span class="num">①</span>07:00 – 08:00</div><h4>Đón em và đi thôiii</h4><div class="p">@ Bcons Greenview<br>Dresscode trắng / đen</div></div>
+  </div>
+  <div class="abs top" data-sfx='{"t":"タタタッ","size":22,"font":"Reggae One","scale":[1.05,0.95,0.85,0.7],"rot":-6,"seed":2}' style="left:132px; top:868px"></div>
+  <div class="abs top" data-fx-abs="hanko" style="left:322px; top:704px; width:62px; height:62px"></div>
+
+  <!-- ② live: inked right now, focus lines, いま!! -->
+  <div class="panel" id="p2">
+    <div class="fx" data-fx="focus" data-o='{"cx":0.62,"cy":0.33,"rx":0.34,"ry":0.3,"n":340,"wmin":1.2,"wmax":5,"jit":0.5,"seed":21}'></div>
+    <div class="fx" data-fx="tone" data-o='{"seed":4,"pitch":4.2,"grad":"bottom","from":0.55,"max":0.38}'></div>
+    <div class="fx" data-fx="uni" data-o='{"cx":80,"cy":72,"R":50,"n":280,"seed":6}'></div>
+  </div>
+  <img class="abs top" src="../../../../public/chars/worlds/anime/selfie.webp" alt="" style="left:146px; top:852px; width:254px; height:254px; z-index:7">
+  <div class="abs top" data-sfx='{"t":"いま!!","size":40,"font":"Dela Gothic One","fill":"var(--spot)","rot":-7,"jit":6,"seed":1,"adv":0.82}' style="left:18px; top:932px"></div>
+  <div class="abs top" style="left:18px; top:1018px; width:158px; height:62px">
+    <div class="fx" data-fx="balloon" data-o='{"type":"round","seed":31,"tail":[214,-12]}'></div>
+    <div class="balloon-text"><span>Nhớ mang nước<br>nha~</span></div>
+  </div>
+  <div class="abs top" style="left:262px; top:1114px; width:122px; height:62px">
+    <div class="fx" data-fx="balloon" data-o='{"type":"cloud","seed":12,"tail":[46,-30]}'></div>
+    <div class="balloon-text cloud-text" style="padding:0 10px"><span>☐ Mua vé<br><b>1/2 việc</b></span></div>
+  </div>
+  <div class="abs top cap black" style="left:22px; top:1106px; width:248px">
+    <div class="t"><span class="num">②</span>08:15 – 11:45 · còn 1 giờ 20 phút</div>
+    <h4>Tham quan bảo tàng</h4>
+    <div class="p">@ Bảo tàng Chứng tích Chiến tranh</div>
+    <div class="ruler" data-fx-abs="ruler" data-o='{"p":0.62}'></div>
+  </div>
+
+  <!-- ③④⑤ upcoming: blue-pencil rough, not inked yet -->
+  <div class="panel pencil" id="p3">
+    <img class="abs rough" src="../../../../public/chars/worlds/anime/cheers.webp" alt="" style="left:58px; top:44px; width:132px; height:132px">
+    <div class="abs" style="left:12px; top:12px"><div class="t">③ 12:00 – 13:30</div><h4>Ăn trưaaaa</h4><div class="p">@ Beefsteak</div></div>
+    <div class="abs" data-sfx='{"t":"もぐもぐ","size":17,"font":"Yusei Magic","style":"pencil","rot":-10,"seed":15}' style="left:10px; top:118px"></div>
+  </div>
+  <div class="panel pencil" id="p4">
+    <img class="abs rough" src="../../../../public/chars/worlds/anime/hug.webp" alt="" style="left:40px; top:44px; width:134px; height:134px">
+    <div class="abs" style="left:12px; top:12px"><div class="t">④ 13:45 – 15:15</div><h4>Nghỉ trưa<br>một chút</h4><div class="p">@ Chidori</div></div>
+    <div class="abs" data-sfx='{"t":"ほわ〜","size":17,"font":"Yusei Magic","style":"pencil","rot":-4,"seed":16}' style="left:96px; top:16px"></div>
+  </div>
+  <div class="panel pencil" id="p5">
+    <img class="abs rough" src="../../../../public/chars/worlds/anime/greet.webp" alt="" style="left:206px; top:-6px; width:180px; height:180px">
+    <div class="abs" style="left:14px; top:14px; width:200px"><div class="t">⑤ 15:30 – 19:00 · 3 giờ 30</div><h4>Xem phim &amp; đi dạo Vincom Đồng Khởi</h4><div class="p">@ CGV Vincom Đồng Khởi</div></div>
+    <div class="abs" data-sfx='{"t":"ドン!","size":22,"font":"Yusei Magic","style":"pencil","rot":-8,"seed":17}' style="left:166px; top:102px"></div>
+    <div class="abs note" style="left:14px; top:134px">↑ cảnh chính! (còn là bản phác —<br>tới giờ mới tô mực)</div>
+  </div>
+  <div class="abs hashira" style="left:369px; top:1246px">◆二人の物語、<b>まだ下書き中</b>…!?◆</div>
+
+  <!-- end of chapter -->
+  <div class="abs top cap black" style="left:12px; top:1606px; width:262px; padding:8px 12px 10px">
+    <div class="t" style="opacity:.85">KỲ SAU ▶ <span class="num" style="font-size:11px">次回</span></div>
+    <h4 style="font-size:17px">第2話「Đà Lạt mộng mơ」</h4>
+    <div class="p">Thứ Bảy · 14.12 · còn 26 ngày</div>
+  </div>
+  <div class="abs tsuzuku" style="left:290px; top:1592px">つづく</div>
+  <div class="abs nombre" style="left:14px; top:1698px">2</div>
+</div>
+
+<div class="fab"><div class="fx" data-fx="balloon" data-o='{"type":"spiky","seed":41,"n":16,"inner":0.8}'></div><div class="plus">＋</div></div>
+
+<nav class="tabs">
+  <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.2c4.9-.2 8.9 3.8 8.8 8.7-.1 4.9-4 8.8-8.9 8.9C7 20.9 3.1 16.9 3.2 12 3.3 7.1 7.2 3.4 12 3.2z"/><path d="M12 7.3q.2 2.6-.1 4.9 1.8 1.1 3.6 2.2"/></svg>Hiện tại</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4.2 6q7.9-.6 15.7.1.4 6.8-.1 13.7-7.8.5-15.6-.1-.4-6.9 0-13.7zM4.3 10.1q7.8-.4 15.5.2"/></svg>Lịch hẹn</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5.1 3.4q6-.5 11.9.2q1.3 1.1 2.4 2.6q.4 7.3-.2 14.5-7 .5-14.1-.2-.4-8.6 0-17.1zM8.6 3.6q.3 8.6-.1 17.2"/></svg>Scrapbook</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 19.8C9 17.6 4.1 13.9 3.6 9.6 3.2 6.3 5.4 4.2 7.9 4.3c1.8.1 3.2 1.2 4.1 2.8.9-1.7 2.4-2.8 4.3-2.8 2.5.1 4.4 2.3 4 5.4-.6 4.3-5.4 7.9-8.3 10.1z"/></svg>Đôi mình</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.4c5-.1 8.8 3.4 8.6 7.6-.1 2.5-2 3.6-4 3.5-1.6-.1-2.6.8-2.1 2.4.6 1.9-.6 3.4-2.6 3.3C7.1 20.1 3.4 16.4 3.4 12 3.4 7.3 7.1 3.5 12 3.4z"/></svg>Giao diện</a>
+</nav>
+
+<script>
+/* ── seeded ink ─────────────────────────────────────────────── */
+const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const f1 = (n) => n.toFixed(1);
+const svg = (w, h, body, extra = '') => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${extra}>${body}</svg>`;
+
+/* 集中線 focus lines: tapered wedges from the frame edge toward a clear centre */
+function focus(w, h, o) {
+  const r = rng(o.seed), cx = o.cx * w, cy = o.cy * h, rx = o.rx * w, ry = o.ry * h, far = Math.hypot(w, h);
+  let d = '';
+  for (let i = 0; i < o.n; i++) {
+    const a = r() * Math.PI * 2, k = 1 + Math.pow(r(), 1.6) * o.jit;
+    const x0 = cx + Math.cos(a) * rx * k, y0 = cy + Math.sin(a) * ry * k;
+    const x1 = cx + Math.cos(a) * far, y1 = cy + Math.sin(a) * far;
+    const wd = o.wmin + Math.pow(r(), 2.2) * (o.wmax - o.wmin), px = -Math.sin(a) * wd, py = Math.cos(a) * wd;
+    d += `M${f1(x0)} ${f1(y0)}L${f1(x1 + px)} ${f1(y1 + py)}L${f1(x1 - px)} ${f1(y1 - py)}Z`;
+  }
+  return `<path d="${d}" fill="var(--ink)"/>`;
+}
+
+/* 流線 speed lines: horizontal spindles */
+function flow(w, h, o) {
+  const r = rng(o.seed); let d = '';
+  for (let i = 0; i < o.n; i++) {
+    const y = r() * h, len = w * (0.25 + r() * 0.55), x0 = r() * w * 0.75, x1 = x0 + len, t = 0.35 + Math.pow(r(), 2) * 1.8;
+    d += `M${f1(x0)} ${f1(y)}Q${f1((x0 + x1) / 2)} ${f1(y - t)} ${f1(x1)} ${f1(y)}Q${f1((x0 + x1) / 2)} ${f1(y + t)} ${f1(x0)} ${f1(y)}Z`;
+  }
+  return `<path d="${d}" fill="var(--ink)" opacity=".85"/>`;
+}
+
+/* ウニフラ uni-flash: pen strokes pushed outward from a white core */
+function uni(w, h, o) {
+  const r = rng(o.seed); let d = '';
+  for (let i = 0; i < o.n; i++) {
+    const a = r() * Math.PI * 2, r0 = o.R * (0.9 + r() * 0.22), len = o.R * (0.3 + Math.pow(r(), 1.8) * 1.15), wd = 0.7 + r() * 1.7;
+    const c = Math.cos(a), s = Math.sin(a), px = -s * wd, py = c * wd;
+    const x0 = o.cx + c * r0, y0 = o.cy + s * r0, x1 = o.cx + c * (r0 + len), y1 = o.cy + s * (r0 + len);
+    d += `M${f1(x0 + px)} ${f1(y0 + py)}L${f1(x1)} ${f1(y1)}L${f1(x0 - px)} ${f1(y0 - py)}Z`;
+  }
+  return `<ellipse cx="${o.cx}" cy="${o.cy}" rx="${o.R * 0.96}" ry="${o.R * 0.96}" fill="var(--paper)"/><path d="${d}" fill="var(--ink)"/>`;
+}
+
+/* screentone: a real 45° dot screen whose dots grow with the value, never a flat grey */
+function tone(w, h, o) {
+  const p = o.pitch, R = Math.hypot(w, h), c = Math.SQRT1_2; let d = '';
+  const val = (x, y) => {
+    const t = o.grad === 'bottom' ? (y - o.from) / (1 - o.from) : o.grad === 'left' ? 1 - x : 1;
+    return Math.max(0, Math.min(1, t)) * o.max;
+  };
+  for (let u = -R; u < R; u += p) for (let v = -R; v < R; v += p) {
+    const x = (u - v) * c + w / 2, y = (u + v) * c + h / 2;
+    if (x < -p || y < -p || x > w + p || y > h + p) continue;
+    const k = val(x / w, y / h); if (k < 0.03) continue;
+    const rad = p * 0.56 * Math.sqrt(k);
+    d += `M${f1(x - rad)} ${f1(y)}a${rad.toFixed(2)} ${rad.toFixed(2)} 0 1 0 ${(2 * rad).toFixed(2)} 0a${rad.toFixed(2)} ${rad.toFixed(2)} 0 1 0 ${(-2 * rad).toFixed(2)} 0`;
+  }
+  return `<path d="${d}" fill="${o.color || 'var(--ink)'}"/>`;
+}
+
+/* ギザギザ burst: the shouting balloon / the 新連載 stamp */
+function burstPath(w, h, o, pad = 2) {
+  const r = rng(o.seed), n = o.n * 2, cx = w / 2, cy = h / 2, rx = w / 2 - pad, ry = h / 2 - pad, inner = o.inner || 0.78; let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.12, k = i % 2 ? inner + r() * 0.05 : 1 - r() * 0.08;
+    d += (i ? 'L' : 'M') + f1(cx + Math.cos(a) * rx * k) + ' ' + f1(cy + Math.sin(a) * ry * k);
+  }
+  return d + 'Z';
+}
+
+/* hand-inked round balloon with a curved tail; tail = target point relative to the box */
+function roundPath(w, h, o) {
+  const r = rng(o.seed), cx = w / 2, cy = h / 2, rx = w / 2 - 2, ry = h / 2 - 2, N = 72;
+  const [tx, ty] = o.tail || [cx, h + 20], ta = Math.atan2((ty - cy) / ry, (tx - cx) / rx), half = 0.2;
+  const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const a = ta + half + (i / N) * (Math.PI * 2 - 2 * half), k = 1 + Math.sin(i * 0.9 + r()) * 0.008;
+    pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+  }
+  const [ax, ay] = pts[pts.length - 1], [bx, by] = pts[0], mx = (ax + bx) / 2, my = (ay + by) / 2;
+  let d = 'M' + pts.map((p) => f1(p[0]) + ' ' + f1(p[1])).join('L');
+  d += `Q${f1(mx + (tx - mx) * 0.35)} ${f1(my + (ty - my) * 0.35 + 6)} ${f1(tx)} ${f1(ty)}Q${f1(mx + (tx - mx) * 0.45 - 4)} ${f1(my + (ty - my) * 0.4)} ${f1(bx)} ${f1(by)}Z`;
+  return d;
+}
+
+/* thought cloud with trailing bubbles */
+function cloud(w, h, o) {
+  const r = rng(o.seed), cx = w / 2, cy = h / 2, rx = w / 2 - 6, ry = h / 2 - 6, K = 11; let d = '';
+  for (let i = 0; i <= K; i++) {
+    const a = (i / K) * Math.PI * 2, x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    if (!i) { d += `M${f1(x)} ${f1(y)}`; continue; }
+    const am = ((i - 0.5) / K) * Math.PI * 2, bulge = 1.2 + r() * 0.12;
+    d += `Q${f1(cx + Math.cos(am) * rx * bulge)} ${f1(cy + Math.sin(am) * ry * bulge)} ${f1(x)} ${f1(y)}`;
+  }
+  const [tx, ty] = o.tail; let bubbles = '';
+  [[0.66, 4.6], [0.95, 2.8]].forEach(([t, rr]) => { const bx = cx + (tx - cx) * t, by = cy + (ty - cy) * t; bubbles += `<circle cx="${f1(bx)}" cy="${f1(by)}" r="${rr}" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4"/>`; });
+  return `<path d="${d}Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>${bubbles}`;
+}
+
+/* blue-pencil frame: each edge drawn twice, overshooting the corners */
+function pencilEdge(a, b, r) {
+  let d = '';
+  for (let k = 0; k < 2; k++) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    const o0 = 3 + r() * 9, o1 = 3 + r() * 9, j0 = (r() - 0.5) * 2.4, j1 = (r() - 0.5) * 2.4;
+    d += `M${f1(a[0] - ux * o0 + nx * j0)} ${f1(a[1] - uy * o0 + ny * j0)}L${f1(b[0] + ux * o1 + nx * j1)} ${f1(b[1] + uy * o1 + ny * j1)}`;
+  }
+  return d;
+}
+
+/* the hanging board as a drawn object: toned cast shadow, black thickness, inked face, grommets */
+function boardFx(w, h, o) {
+  const T = 7, a = 'bs' + o.seed, b = 'bf' + o.seed;
+  return `<defs><clipPath id="${a}"><rect x="14" y="18" width="${w}" height="${h}"/></clipPath><clipPath id="${b}"><rect x="7" y="7" width="${w - 14}" height="${h - 14}"/></clipPath></defs>
+    <g clip-path="url(#${a})">${tone(w + 30, h + 40, { pitch: 3.6, grad: 'flat', max: 0.6 })}</g>
+    <path d="M${w} 0L${w + T} ${T}L${w + T} ${h + T}L${T} ${h + T}L0 ${h}Z" fill="var(--ink)"/>
+    <rect width="${w}" height="${h}" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.6"/>
+    <rect x="7" y="7" width="${w - 14}" height="${h - 14}" fill="none" stroke="var(--ink)" stroke-width="0.9"/>
+    ${[34, w - 34].map((x) => `<circle cx="${x}" cy="22" r="8.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.4"/><circle cx="${x}" cy="22" r="3.6" fill="var(--ink)"/>`).join('')}`;
+}
+
+/* strings nailed to the panel's top rule, and 揺れ線 swing lines arcing round the hinge */
+function hangBoards() {
+  let strings = '', nails = '', swing = '';
+  for (const el of document.querySelectorAll('[data-board]')) {
+    const L = el.offsetLeft, T0 = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+    const rot = (parseFloat(el.style.getPropertyValue('--rot')) * Math.PI) / 180, hx = L + w / 2, hy = T0;
+    const P = (x, y) => { const rx = x - w / 2; return [hx + rx * Math.cos(rot) - y * Math.sin(rot), hy + rx * Math.sin(rot) + y * Math.cos(rot)]; };
+    [[34, 22], [w - 34, 22]].forEach(([gx, gy], i) => {
+      const [x, y] = P(gx, gy), ax = x + (i ? -5 : 5), ay = 50;
+      strings += `M${f1(ax)} ${ay}Q${f1((ax + x) / 2 + (i ? 2 : -2))} ${f1((ay + y) / 2)} ${f1(x)} ${f1(y)}`;
+      nails += `<circle cx="${f1(ax)}" cy="${ay}" r="3.6" fill="var(--ink)"/><circle cx="${f1(ax - 1)}" cy="${ay - 1}" r="1" fill="var(--paper)"/>`;
+    });
+    if (el.dataset.board !== 'main') continue;
+    [P(0, h + 4), P(w + 6, h + 4)].forEach(([cx, cy], i) => {
+      const a0 = Math.atan2(cy - hy, cx - hx), R0 = Math.hypot(cx - hx, cy - hy), s = i ? -1 : 1;
+      [-22, -6, 10].forEach((dr, k) => {
+        const R = R0 + dr, a1 = a0 + s * (0.03 + k * 0.006), a2 = a1 + s * (0.13 - k * 0.028);
+        swing += `M${f1(hx + R * Math.cos(a1))} ${f1(hy + R * Math.sin(a1))}A${f1(R)} ${f1(R)} 0 0 ${i ? 0 : 1} ${f1(hx + R * Math.cos(a2))} ${f1(hy + R * Math.sin(a2))}`;
+      });
+    });
+  }
+  const ov = document.createElement('div');
+  ov.innerHTML = svg(390, 1786, `<path d="${strings}" stroke="var(--ink)" stroke-width="1.9" fill="none" stroke-linecap="round"/>${nails}<path d="${swing}" stroke="var(--ink)" stroke-width="2.3" fill="none" stroke-linecap="round"/>`, 'class="lines" style="z-index:7"');
+  book.appendChild(ov.firstChild);
+
+  /* キラッ sparkles: concave four-point stars */
+  for (const sp of document.querySelectorAll('[data-fx-abs="sparkle"]')) {
+    const o = JSON.parse(sp.dataset.o);
+    const stars = o.pts.map(([x, y, r]) => `<path d="M${x} ${y - r}Q${x} ${y} ${x + r * 0.62} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r * 0.62} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" stroke-linejoin="round"/>`).join('');
+    sp.innerHTML = svg(sp.offsetWidth, sp.offsetHeight, stars);
+  }
+}
+
+/* ── layout: panels are polygons on the page; borders live in one overlay ── */
+const P2 = 702;
+const PANELS = [
+  { id: 'p0', poly: [[0, 50], [390, 50], [390, 662], [0, 630]], skip: [1, 3] },
+  { id: 'p1', poly: [[12, P2 + 50], [364, P2 + 50], [364, P2 + 184], [12, P2 + 200]] },
+  { id: 'p2', poly: [[12, P2 + 212], [390, P2 + 196], [390, P2 + 520], [12, P2 + 520]], skip: [1] },
+  { id: 'p3', poly: [[12, P2 + 534], [188, P2 + 534], [178, P2 + 708], [12, P2 + 708]], pencil: true },
+  { id: 'p4', poly: [[196, P2 + 534], [364, P2 + 534], [364, P2 + 708], [186, P2 + 708]], pencil: true },
+  { id: 'p5', poly: [[12, P2 + 720], [364, P2 + 720], [364, P2 + 890], [12, P2 + 890]], pencil: true },
+];
+const book = document.getElementById('book');
+let lines = '', pencil = '';
+const pr = rng(77);
+for (const p of PANELS) {
+  const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]);
+  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const el = document.getElementById(p.id);
+  Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', clipPath: `polygon(${p.poly.map((q) => `${q[0] - x}px ${q[1] - y}px`).join(',')})` });
+  p.poly.forEach((a, i) => {
+    if (p.skip?.includes(i)) return;
+    const b = p.poly[(i + 1) % p.poly.length];
+    if (p.pencil) pencil += pencilEdge(a, b, pr);
+    else lines += `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+  });
+}
+const ov = document.createElement('div');
+ov.innerHTML = svg(390, 1786, `<path d="${lines}" stroke="var(--ink)" stroke-width="2.4" fill="none" stroke-linecap="square"/><path d="${pencil}" stroke="var(--blue)" stroke-width="1.15" fill="none" stroke-linecap="round" opacity=".85"/>`, 'class="lines"');
+book.appendChild(ov.firstChild);
+
+/* effects sized to their boxes */
+for (const el of document.querySelectorAll('[data-fx]')) {
+  const o = JSON.parse(el.dataset.o || '{}'), w = el.offsetWidth, h = el.offsetHeight, k = el.dataset.fx;
+  let body = '';
+  if (k === 'focus') body = focus(w, h, o);
+  else if (k === 'flow') body = flow(w, h, o);
+  else if (k === 'uni') body = uni(w, h, o);
+  else if (k === 'tone') body = tone(w, h, o);
+  else if (k === 'board') body = boardFx(w, h, o);
+  else if (k === 'burst') body = `<path d="${burstPath(w, h, o)}" fill="${o.fill}"/>`;
+  else if (k === 'balloon') {
+    if (o.type === 'cloud') body = cloud(w, h, o);
+    else {
+      const d = o.type === 'spiky' ? burstPath(w, h, o, 3) : roundPath(w, h, o);
+      let tail = '';
+      if (o.type === 'spiky' && o.tail) { const cx = w / 2, cy = h / 2, [tx, ty] = o.tail; tail = `<path d="M${cx - 16} ${cy - 20}L${cx + tx} ${cy + ty}L${cx + 6} ${cy - 24}Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`; }
+      body = tail + `<path d="${d}" fill="var(--paper)" stroke="var(--ink)" stroke-width="${o.type === 'spiky' ? 2.2 : 1.6}" stroke-linejoin="round"/>`;
+    }
+  }
+  el.innerHTML = svg(w, h, body);
+}
+
+hangBoards();
+
+/* 済 hanko: double ring, rough ink */
+for (const el of document.querySelectorAll('[data-fx-abs="hanko"]')) {
+  const w = el.offsetWidth, c = w / 2;
+  el.innerHTML = svg(w, w, `<defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.7"/><feComposite in="SourceGraphic" operator="in"/></filter></defs>
+    <g filter="url(#rough)" transform="rotate(-14 ${c} ${c})" fill="none" stroke="var(--spot)"><circle cx="${c}" cy="${c}" r="${c - 3}" stroke-width="3"/><circle cx="${c}" cy="${c}" r="${c - 8}" stroke-width="1.2"/>
+    <text x="${c}" y="${c + 1}" text-anchor="middle" dominant-baseline="central" font-family="Noto Serif JP" font-weight="900" font-size="25" fill="var(--spot)" stroke="none">済</text>
+    <text x="${c}" y="${c + 19}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="800" font-size="6.5" letter-spacing="1" fill="var(--spot)" stroke="none">XONG</text></g>`);
+}
+
+/* time ruler inside the live caption */
+for (const el of document.querySelectorAll('[data-fx-abs="ruler"]')) {
+  const o = JSON.parse(el.dataset.o), w = el.offsetWidth; let ticks = '';
+  for (let i = 0; i <= 20; i++) { const x = 1 + (i / 20) * (w - 2); ticks += `M${f1(x)} ${i % 5 ? 5 : 2}V9`; }
+  el.innerHTML = svg(w, 9, `<path d="${ticks}" stroke="${o.c || 'var(--paper)'}" stroke-width="1"/><path d="M1 8.5H${f1(w - 1)}" stroke="${o.c || 'var(--paper)'}" stroke-width="1"/><rect x="1" y="5" width="${f1((w - 2) * o.p)}" height="3.5" fill="var(--spot)"/><path d="M${f1(1 + (w - 2) * o.p)} 0V9" stroke="${o.c || 'var(--paper)'}" stroke-width="1.6"/>`);
+}
+
+/* 描き文字 kakimoji: per-character, tilted, inked with a paper halo */
+for (const el of document.querySelectorAll('[data-sfx]')) {
+  const o = JSON.parse(el.dataset.sfx), r = rng(o.seed), chars = [...o.t], vert = o.dir === 'v';
+  let pos = 0, g = '';
+  chars.forEach((ch, i) => {
+    const s = o.size * (o.scale ? o.scale[i] : 1);
+    const rot = (o.rot || 0) + (r() - 0.5) * (o.jit ?? 12), j = (r() - 0.5) * s * 0.16;
+    const cx = vert ? o.size * 0.75 + j : pos + s * 0.55, cy = vert ? pos + s * 0.6 : o.size * 0.78 + j;
+    const t = (attrs) => `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="${o.font}" font-size="${s}" stroke-linejoin="round" ${attrs}>${ch}</text>`;
+    let layers;
+    if (o.style === 'outline') layers = t(`fill="var(--paper)" stroke="var(--paper)" stroke-width="${s * 0.34}"`) + t(`fill="var(--paper)" stroke="var(--ink)" stroke-width="${s * 0.1}"`) + t('fill="var(--paper)"');
+    else if (o.style === 'pencil') layers = t('fill="none" stroke="var(--blue)" stroke-width="1"') + t('fill="var(--blue)" opacity=".28"');
+    else layers = t(`fill="var(--ink)" stroke="var(--ink)" stroke-width="${s * 0.3}"`) + t(`fill="${o.fill || 'var(--ink)'}" stroke="var(--paper)" stroke-width="${s * 0.17}"`) + t(`fill="${o.fill || 'var(--ink)'}"`);
+    g += `<g transform="translate(${f1(cx)} ${f1(cy)}) rotate(${f1(rot)})">${layers}</g>`;
+    pos += s * (o.adv || (vert ? 0.98 : 0.88));
+  });
+  const w = vert ? o.size * 1.5 : pos + o.size * 0.5, h = vert ? pos + o.size * 0.4 : o.size * 1.6;
+  el.innerHTML = svg(Math.ceil(w), Math.ceil(h), g, 'style="overflow:visible"');
+}
+</script>
+</body>
+</html>
