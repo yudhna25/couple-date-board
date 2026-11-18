@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Anime day > preserves the complete cyberpunk timeline markup 1`] = `"d1e26b8562d5141ee867c809fac891f59363c06831ec87df2d2d7c49d0d3cd68"`;
+
+exports[`Anime day > preserves the complete illustration timeline markup 1`] = `"f853a3ceafa9fb8bf7c939aeb38a54da93037f11ea9b576668ae6a99a841a2b6"`;
+
+exports[`Anime day > preserves the complete lollipop timeline markup 1`] = `"aba33b47a97442aaf1968e468847fcdfcaf947aa6ecc1b0ce30d70c7320ae382"`;
+
+exports[`Anime day > preserves the complete pixel timeline markup 1`] = `"f7adbd8ebd8bbdd261af7debacaec9d1a6ad6a6e70f6d06af886297fee3da8d7"`;
+
+exports[`Anime day > preserves the complete retro timeline markup 1`] = `"fa4c17b9a6bdf2b8db9a60805ad14eeec3df5251980ff4b719ad37f6c7f40a35"`;

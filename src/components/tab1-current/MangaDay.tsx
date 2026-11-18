@@ -1,14 +1,18 @@
 import React from 'react';
-import { MangaStageCard } from './MangaStageCard';
+import { MangaScene } from './MangaScene';
 import { mangaChapters, MangaChapter } from './MangaTitlePage';
 import type { StageCardProps } from './StageCard';
 import { getFirstStageStartMs, resolveDateState, VN_TIMEZONE } from '@/lib/time';
-import { timelinePanels, timelinePanelState } from '@/lib/timeline-panels';
-import type { DatePlan, DateStage } from '@/types/domain';
+import { timelinePanelState } from '@/lib/timeline-panels';
+import { matchStagePhotos } from '@/lib/manga-photo';
+import { directScenes } from '@/lib/manga-storyboard';
+import manifest from '@/worlds/anime/panels.manifest.json';
+import type { DateEventLog, DatePlan, DateStage } from '@/types/domain';
 
 type MangaDayProps = Pick<StageCardProps, 'nowMs' | 'viewerId' | 'onToggleExpand' | 'onToggleTodo'> & {
   date: DatePlan;
   coupleDates?: DatePlan[];
+  eventLogs?: readonly DateEventLog[];
   stages: DateStage[];
   expandedStageIds: Record<string, boolean>;
 };
@@ -52,17 +56,17 @@ function NextChapter({ dateId, coupleDates, nowMs, viewerId }: {
   return null;
 }
 
-export function MangaDay({ date, coupleDates = [], stages, expandedStageIds, ...interaction }: MangaDayProps) {
+export function MangaDay({ date, coupleDates = [], eventLogs = [], stages, expandedStageIds, ...interaction }: MangaDayProps) {
   const states = stages.map((stage) => timelinePanelState(stage, interaction.nowMs));
-  const liveIds = new Set(stages.filter((_, index) => states[index] === 'live').map((stage) => stage.id));
-  const sizes = timelinePanels(stages, liveIds);
+  const { viewerId, nowMs } = interaction;
+  const photos = matchStagePhotos(date, stages, eventLogs, { viewerId, nowMs });
+  const scenes = directScenes({ stages, states, seed: date.id, dateVibe: date.vibe, manifest, photos });
   // Keep each stage on the same leaf as the clock changes, so focus stays on its controls.
   const midpoint = Math.max(1, Math.floor(stages.length / 2));
-  const leaves = [stages.slice(0, midpoint), stages.slice(midpoint)];
+  const leaves = [scenes.slice(0, midpoint), scenes.slice(midpoint)];
   return (
     <section className="manga-day" aria-label="Lịch trình hôm nay">
       {leaves.map((leaf, page) => {
-        const spreadSizes = timelinePanels(leaf, liveIds);
         return (
           <div key={page} className="manga-day-leaf">
             {page === 0 && (
@@ -72,11 +76,12 @@ export function MangaDay({ date, coupleDates = [], stages, expandedStageIds, ...
               </h2>
             )}
             <div className="manga-day-panels">
-              {leaf.map((stage, offset) => {
+              {leaf.map((scene, offset) => {
                 const index = (page === 0 ? 0 : midpoint) + offset;
+                const stage = stages[index];
                 return (
-                  <MangaStageCard key={stage.id} stage={stage} index={index} panel={sizes[index]} spreadPanel={spreadSizes[offset]}
-                    state={states[index]} dateId={date.id} expanded={Boolean(expandedStageIds[stage.id])} {...interaction} />
+                  <MangaScene key={stage.id} scene={scene} stage={stage} index={index}
+                    dateId={date.id} expanded={Boolean(expandedStageIds[stage.id])} {...interaction} />
                 );
               })}
             </div>

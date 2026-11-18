@@ -13,6 +13,7 @@ import {
   resolveDateState,
 } from '@/lib/time';
 import {
+  DateEventLog,
   DatePlan,
   PartnerId,
 } from '@/types/domain';
@@ -20,6 +21,7 @@ import {
 interface LiveTimelineProps {
   date: DatePlan;
   coupleDates?: DatePlan[];
+  eventLogs?: readonly DateEventLog[];
   viewerId: PartnerId;
   nowMs: number;
   onToggleTodo: (dateId: string, stageId: string, todoId: string) => void;
@@ -28,6 +30,7 @@ interface LiveTimelineProps {
 export function LiveTimeline({
   date,
   coupleDates,
+  eventLogs,
   viewerId,
   nowMs,
   onToggleTodo,
@@ -60,7 +63,7 @@ export function LiveTimeline({
   const stages = getSortedStages(date.stages || []);
   if (anime) {
     return (
-      <MangaDay date={date} coupleDates={coupleDates} stages={stages} nowMs={nowMs} viewerId={viewerId}
+      <MangaDay date={date} coupleDates={coupleDates} eventLogs={eventLogs} stages={stages} nowMs={nowMs} viewerId={viewerId}
         expandedStageIds={expandedStageIds} onToggleExpand={toggleExpand} onToggleTodo={onToggleTodo} />
     );
   }
