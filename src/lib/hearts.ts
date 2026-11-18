@@ -34,10 +34,12 @@ function makeHeart(size: number, color: string): SVGSVGElement {
 }
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The manga page promises that nothing moves under reduced motion; other worlds keep a shortened burst.
+const still = () => reduced() && document.documentElement.dataset.artStyle === 'anime';
 
 /** A little fountain of hearts from a screen point (double-tap a sign, save a 10/10, …). */
 export function burstHearts(x: number, y: number, count = 12) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || still()) return;
   const root = layer();
   const n = reduced() ? 3 : count;
   for (let i = 0; i < n; i++) {
@@ -68,7 +70,7 @@ export function burstHearts(x: number, y: number, count = 12) {
 /** Hearts drift from one element to another along a soft arc: "send a hug". */
 export function flyHearts(from: Element, to: Element, count = 9): Promise<void> {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined') return resolve();
+    if (typeof window === 'undefined' || still()) return resolve();
     const a = from.getBoundingClientRect();
     const b = to.getBoundingClientRect();
     const root = layer();
