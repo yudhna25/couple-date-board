@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Đôi mình in Anime / Manga > preserves exact markup in the other worlds 1`] = `
+{
+  "cyberpunk": [
+    "8601af554cf0d7beaa7c88b9b10ff246336b2c961860afae5bda90068381118a",
+    "e982103a623d0cf1db2c13e6833418e7a810ef92fb3db6ca6c5a6ef0da2a30a5",
+  ],
+  "illustration": [
+    "b95e0fc05d2c306de68bd2dbf0a5362ceab879824f799723877fd96311add4e4",
+    "cfcb80e8910667f61acc98707c762498a4668d7ebb43bea64c232a40a2d869f1",
+  ],
+  "lollipop": [
+    "a82d30fd088ca6791e7f5985356edbb6106e287d5c48ebcd830eb4e7408577ee",
+    "0a8b2bf298198ada4fe17baee8f985b61ea0bfa065bc626f880c257a5c0ad650",
+  ],
+  "pixel": [
+    "d9e2b39b13d08aad3d1dc759507385bbe11002d19c9ad21aa225fe506de5f1fc",
+    "59d8f3c96e445e32ace429843600755341444978c780cb38f91e89b43bbc393a",
+  ],
+  "retro": [
+    "3738a9aa8450cfcfe857473bc0c3d4dac9250cb1fb8abdcfe165c9ac24c98af6",
+    "7b2e428dbf240abf14ea9672c51a90c84373a494a2ede97efd0c1b9cd0b6cbf2",
+  ],
+}
+`;

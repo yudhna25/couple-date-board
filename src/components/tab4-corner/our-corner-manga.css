@@ -1,0 +1,398 @@
+:root[data-art-style="anime"] .corner-cast {
+  max-inline-size: 640px;
+  margin-inline: auto;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+:root[data-art-style="anime"] .corner-cast .page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-content: start;
+  margin-bottom: 2px;
+}
+
+:root[data-art-style="anime"] .corner-cast .page-title {
+  max-inline-size: 9ch;
+  font-size: clamp(30px, 6vw, 42px);
+}
+
+:root[data-art-style="anime"] .corner-cast .page-lead {
+  grid-column: 1;
+  max-inline-size: 40ch;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+:root[data-art-style="anime"] .corner-cast-title {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font: 900 clamp(27px, 8vw, 36px)/1 var(--font-jp);
+  letter-spacing: .08em;
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-bottom: 0;
+}
+
+:root[data-art-style="anime"] .corner-cast .bcard.buddy {
+  display: grid;
+  grid-template-columns: minmax(0, min(37.5%, 170px)) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px 0;
+  overflow: visible;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-face {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-face .avatar {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-face .avatar img {
+  object-fit: cover !important;
+  object-position: center;
+  transform: none;
+}
+
+:root[data-art-style="anime"] .corner-cast .bcard.boing {
+  animation: none;
+}
+
+:root[data-art-style="anime"] .corner-cast .bcard.boing .buddy-face .avatar {
+  animation: bdBoing .6s var(--motion-curve-1);
+}
+
+:root[data-art-style="anime"] .corner-cast-kyun {
+  position: absolute;
+  width: 45%;
+  inset: auto -7% 8% auto;
+}
+
+:root[data-art-style="anime"]:has(.corner-cast) #heart-layer path {
+  fill: var(--hot);
+  stroke: var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-name {
+  display: block;
+  margin: 0;
+  font-size: clamp(23px, 5vw, 31px);
+  line-height: 1.14;
+}
+
+:root[data-art-style="anime"] .corner-cast-role {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:root[data-art-style="anime"] .corner-cast :lang(ja) {
+  font-family: var(--font-jp);
+}
+
+:root[data-art-style="anime"] .corner-cast .nick-list {
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+
+:root[data-art-style="anime"] .corner-cast .nick-list .nick-chip {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+}
+
+:root[data-art-style="anime"] .corner-cast .corner-cast-quote {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  max-inline-size: 340px;
+  margin-top: 8px;
+  padding: 13px 12%;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-actions {
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 0;
+}
+
+:root[data-art-style="anime"] .corner-cast :is(.tactile-btn, input, select) {
+  font-size: 12px;
+  min-height: 36px;
+}
+
+:root[data-art-style="anime"] .corner-cast .tactile-btn {
+  max-inline-size: 100%;
+  padding: 4px 10px;
+  background: var(--bg);
+  border: 1.5px solid var(--ink);
+  border-image: none;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink);
+  white-space: normal;
+}
+
+:root[data-art-style="anime"] .corner-cast-hug {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 172px);
+  min-height: 46px;
+  padding: 11px 20px;
+  border: 0;
+  /* Fallback fill for the label until the burst draws; small enough to stay inside the burst's inner valleys. */
+  background: linear-gradient(var(--hot), var(--hot)) center / 62% 40% no-repeat;
+  color: var(--hot-ink, var(--bg));
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+:root[data-art-style="anime"] .corner-cast-hug > [aria-hidden="true"] {
+  z-index: -1;
+}
+
+:root[data-art-style="anime"] .corner-cast-hug:disabled {
+  cursor: wait;
+}
+
+:root[data-art-style="anime"] .corner-cast-hug:hover:not(:disabled) > [aria-hidden="true"] {
+  filter: drop-shadow(1px 2px 0 var(--ink));
+}
+
+:root[data-art-style="anime"] .corner-cast .nick-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+:root[data-art-style="anime"] .corner-cast .buddy-actions .nick-add .text-input {
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-image: none;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-cast .text-input::placeholder {
+  opacity: 1;
+  color: var(--muted);
+}
+
+:root[data-art-style="anime"] .corner-cast .corner-feedback:has(:not(:empty)) {
+  margin: 8px 0;
+}
+
+:root[data-art-style="anime"] .corner-cast-days {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  padding: 18px 14px 14px;
+  border-bottom: 1.5px solid var(--ink);
+  background: var(--bg);
+  text-align: center;
+}
+
+:root[data-art-style="anime"] .corner-cast-days-copy {
+  position: relative;
+  max-inline-size: 100%;
+  padding-inline: 7px;
+  background: var(--bg);
+}
+
+:root[data-art-style="anime"] .corner-cast-day-count {
+  font: 400 min(18cqi, clamp(42px, 16vw, 72px))/1.1 var(--ff-dela);
+  letter-spacing: -.02em;
+}
+
+:root[data-art-style="anime"] .corner-cast-day-label {
+  font-size: 15px;
+}
+
+:root[data-art-style="anime"] .corner-cast-days .relationship-edit {
+  margin-top: 6px;
+}
+
+:root[data-art-style="anime"] .corner-cast-days .relationship-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-cast-days .manga-panel-hanko {
+  flex: none;
+}
+
+:root[data-art-style="anime"] .corner-cast-data {
+  width: 100%;
+  margin-top: 14px;
+  border: 2px solid var(--ink);
+  border-spacing: 0;
+  background: var(--bg);
+}
+
+:root[data-art-style="anime"] .corner-cast-data caption {
+  position: relative;
+  padding: 6px 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 900 12px/1.2 var(--font-jp);
+  letter-spacing: .25em;
+  text-align: start;
+}
+
+:root[data-art-style="anime"] .corner-cast-data :is(th, td) {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+:root[data-art-style="anime"] .corner-cast-data tr + tr > * {
+  border-top: 1px solid var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-cast-data th {
+  text-align: start;
+}
+
+:root[data-art-style="anime"] .corner-cast-data td {
+  text-align: end;
+  font: 900 16px/1.25 var(--font-display);
+}
+
+:root[data-art-style="anime"] .corner-afterword {
+  margin-top: 16px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  background: repeating-linear-gradient(to bottom, transparent 0 25px,
+    color-mix(in srgb, var(--ink) 19%, transparent) 25px 26px), var(--bg);
+}
+
+:root[data-art-style="anime"] .corner-afterword > h3 {
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+
+:root[data-art-style="anime"] .corner-afterword-title {
+  margin-inline-start: 8px;
+  white-space: nowrap;
+  font-size: 11px;
+  letter-spacing: .16em;
+}
+
+:root[data-art-style="anime"] .corner-afterword .threshold-rule {
+  gap: 4px 10px;
+}
+
+:root[data-art-style="anime"] .corner-afterword .threshold-select {
+  color: var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-afterword-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(28%, 112px));
+  align-items: end;
+  gap: 10px;
+}
+
+:root[data-art-style="anime"] .corner-afterword-letters {
+  display: grid;
+  gap: 10px;
+  align-self: center;
+}
+
+:root[data-art-style="anime"] .corner-afterword-letters .letter {
+  display: grid;
+  justify-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-art-style="anime"] .corner-afterword-notes .letter-from {
+  margin-top: 4px;
+  font: 700 11px/1.4 var(--font-sans);
+}
+
+:root[data-art-style="anime"] .corner-afterword-notes .letter-body {
+  grid-row: 1;
+  margin: 0;
+  font: 400 17px/26px var(--ff-patrick, 'Patrick Hand'), cursive;
+}
+
+:root[data-art-style="anime"] .corner-afterword-notes .letter + .letter {
+  padding-top: 8px;
+  border-top: 1px solid var(--ink);
+}
+
+:root[data-art-style="anime"] .corner-afterword-vignette {
+  grid-column: 2;
+  justify-self: end;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--ink);
+}
+
+:root[data-art-style="anime"] .relationship-sheet .relationship-preview strong {
+  color: var(--ink);
+}
+
+:root[data-art-style="anime"] :is(.relationship-sheet, .sheet-modal:has(.profile-photo)) .tactile-btn.hot {
+  color: var(--hot-ink, var(--bg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style="anime"] .corner-cast .bcard.boing .buddy-face .avatar {
+    animation: none;
+  }
+
+  :root[data-art-style="anime"] .corner-cast-kyun {
+    display: none;
+  }
+
+  :root[data-art-style="anime"]:has(.corner-cast) #heart-layer {
+    display: none;
+  }
+
+  :root[data-art-style="anime"] .corner-cast .buddy-face:active {
+    transform: none;
+  }
+}

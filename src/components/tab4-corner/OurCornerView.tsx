@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useArtStyle } from '@/components/ArtWorldProvider';
 import { CoupleArt } from '@/components/CoupleArt';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { Sheet } from '@/components/Sheet';
+import { InkBalloon } from '@/components/manga/InkBalloon';
+import { Kakimoji } from '@/components/manga/Kakimoji';
+import { MangaInk } from '@/components/manga/MangaInk';
 import { ProfileSheet } from '@/components/tab4-corner/ProfileSheet';
 import { burstHearts, flyHearts } from '@/lib/hearts';
 import { computeCoupleStats } from '@/lib/ratings';
@@ -15,6 +19,8 @@ import {
   PartnerId,
   PartnerProfile,
 } from '@/types/domain';
+import panels from '@/worlds/anime/panels.manifest.json';
+import './our-corner-manga.css';
 
 interface OurCornerViewProps {
   partners: Record<PartnerId, PartnerProfile>;
@@ -33,6 +39,12 @@ interface OurCornerViewProps {
 
 const GMT7_MS = 7 * 60 * 60 * 1000;
 const INTERACTION_COOLDOWN_MS = 5_000;
+const CAST_ROLES = {
+  partner_a: ['nam chính', ' · ヒーロー'],
+  partner_b: ['nữ chính', ' · ヒロイン'],
+} as const;
+const afterwordPanel = panels.sets.find(({ id }) => id === 'emotion')
+  ?.shots.close.find(({ src }) => src === 'emotion/close-sulk.webp');
 
 function calendarInput(value: string, nowMs: number): string {
   if (validateRelationshipDate(value, nowMs).ok) return value;
@@ -131,6 +143,7 @@ export function OurCornerView({
   onSaveRelationship,
   onInteraction,
 }: OurCornerViewProps) {
+  const manga = useArtStyle() === 'anime';
   const [boingPartner, setBoingPartner] = useState<PartnerId | null>(null);
   const [editingOwn, setEditingOwn] = useState(false);
   const [nickDraft, setNickDraft] = useState<Record<PartnerId, string>>({ partner_a: '', partner_b: '' });
@@ -181,6 +194,9 @@ export function OurCornerView({
   const other: PartnerId = viewerId === 'partner_a' ? 'partner_b' : 'partner_a';
   const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - interactionClock) / 1000));
   const interactionDisabled = interactionPending !== null || cooldownSeconds > 0;
+  const completedDates = `${stats.completedDatesCount} buổi`;
+  const happiness = stats.overallHappinessAvg !== null ? `${stats.overallHappinessAvg}/10` : '—';
+  const favoriteVibe = stats.favoriteVibe ? INTIMACY_LABELS[stats.favoriteVibe] : 'Đa dạng';
 
   function triggerBuddyBoing(pid: PartnerId) {
     if (boingTimer.current) clearTimeout(boingTimer.current);
@@ -217,6 +233,7 @@ export function OurCornerView({
     if (!mounted.current) return;
     // Celebrate only after the shared server command has succeeded.
     setInteractionMessage(kind === 'hug' ? `Đã gửi một cái ôm cho ${partners[other].displayName}.` : `Đã chọc yêu ${partners[other].displayName}.`);
+    if (manga && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     triggerBuddyBoing(other);
     try {
       const from = avatarRefs.current[viewerId];
@@ -254,13 +271,53 @@ export function OurCornerView({
     }
   }
 
+  const editStartDate = (
+    <button type="button" className="tactile-btn ghost relationship-edit" onClick={() => {
+      setRelationshipSaved(false);
+      setEditingRelationship(true);
+    }}>
+      Sửa ngày bắt đầu
+    </button>
+  );
+  const savedStartDate = relationshipSaved && (
+    <p className="field-hint relationship-saved" role="status">
+      {manga && <span className="manga-panel-hanko" lang="ja" aria-hidden="true">済</span>}
+      Đã lưu ngày bắt đầu của hai đứa.
+    </p>
+  );
+  const notes = stats.recentLowScoreNotes.map((note) => (
+    <div key={note.ratingId} className="letter">
+      <div className="letter-from">
+        {note.partnerId === viewerId ? 'Bạn viết' : `${partners[note.partnerId].displayName} viết`} ·{' '}
+        {note.dateTitle}
+      </div>
+      <p className="letter-body">“{note.reason}”</p>
+      <button
+        type="button"
+        className="tactile-btn ghost letter-done"
+        disabled={savingAction !== null}
+        onClick={() => void saveCornerChange(note.ratingId, () => onResolveNote(note.dateId, note.ratingId))}
+      >
+        {savingAction === note.ratingId ? 'Đang cất…' : 'Đã nói chuyện rồi'}
+      </button>
+    </div>
+  ));
+  const emptyNotes = (
+    <p style={{ color: 'var(--muted)', fontWeight: 600 }}>
+      Không còn lời nhắn nào đang chờ. Hai bạn đang làm rất tốt.
+    </p>
+  );
+
   return (
-    <section aria-labelledby="corner-heading" className="couple-details corner-details">
+    <section aria-labelledby="corner-heading" className={manga ? 'couple-details corner-details corner-cast' : 'couple-details corner-details'}>
       <div className="page-head">
         <h2 id="corner-heading" className="display-title page-title">
-          Góc đôi mình
+          {manga ? 'Nhân vật chính' : 'Góc đôi mình'}
         </h2>
-        <p className="page-lead">Chạm vào người kia để họ nhún nhảy. Thêm biệt danh cho nhau, hoặc gửi một cái ôm.</p>
+        <p className="page-lead">{manga
+          ? 'Chạm vào người kia để họ nhún nhảy. Đặt biệt danh, hoặc gửi một cái ôm.'
+          : 'Chạm vào người kia để họ nhún nhảy. Thêm biệt danh cho nhau, hoặc gửi một cái ôm.'}</p>
+        {manga && <span className="corner-cast-title" aria-hidden="true" lang="ja">登場人物</span>}
       </div>
 
       <div className="buddy-grid">
@@ -268,35 +325,18 @@ export function OurCornerView({
           const p = partners[pid];
           const isMe = pid === viewerId;
           const fullArt = p.gender === 'female' ? 'girl' : p.gender === 'male' ? 'boy' : null;
-          return (
-            <article key={pid} className={`bcard buddy ${boingPartner === pid ? 'boing' : ''}`}>
-              {fullArt && !p.avatarUrl && (
-                <CoupleArt art={fullArt} decorative className="buddy-mascot" />
-              )}
-              <button
-                type="button"
-                className="buddy-face"
-                disabled={!isMe && interactionDisabled}
-                aria-busy={!isMe && interactionPending === 'poke'}
-                onClick={(e) => {
-                  if (isMe) {
-                    setEditingOwn(true);
-                    return;
-                  }
-                  const bounds = e.currentTarget.getBoundingClientRect();
-                  void sendInteraction('poke', {
-                    x: e.clientX || bounds.left + bounds.width / 2,
-                    y: e.clientY || bounds.top + bounds.height / 2,
-                  });
-                }}
-                aria-label={isMe ? 'Sửa hồ sơ của bạn' : `Chọc yêu ${p.displayName}${cooldownSeconds ? `, đợi ${cooldownSeconds} giây` : ''}`}
-              >
-                <PartnerAvatar partner={p} size={96} ref={(el) => { avatarRefs.current[pid] = el; }} />
-              </button>
+          const details = (
+            <>
               <h3 className="display-title buddy-name">
                 {p.displayName}
-                {isMe && <span className="buddy-me">bạn</span>}
+                {isMe && !manga && <span className="buddy-me">bạn</span>}
               </h3>
+              {manga && (
+                <p className="corner-cast-role">
+                  {CAST_ROLES[pid][0]}<span aria-hidden="true" lang="ja">{CAST_ROLES[pid][1]}</span>
+                  {isMe && ' · bạn'}
+                </p>
+              )}
 
               {(p.nicknames || []).length > 0 && (
                 <ul className="nick-list centered" aria-label={`Biệt danh của ${p.displayName}`}>
@@ -308,7 +348,11 @@ export function OurCornerView({
                 </ul>
               )}
 
-              {p.catchphrase && <div className="bbub">“{p.catchphrase}”</div>}
+              {p.catchphrase && (manga ? (
+                <InkBalloon kind="round" className="corner-cast-quote" seed={isMe ? 11 : 13} options={{ tail: [-11, 39], curveHeight: 64 }}>
+                  “{p.catchphrase}”
+                </InkBalloon>
+              ) : <div className="bbub">“{p.catchphrase}”</div>)}
 
               <div className="buddy-actions">
                 {isMe ? (
@@ -317,7 +361,8 @@ export function OurCornerView({
                   </button>
                 ) : (
                   <>
-                    <button type="button" className="tactile-btn hot" onClick={() => void sendInteraction('hug')} disabled={interactionDisabled} aria-busy={interactionPending === 'hug'}>
+                    <button type="button" className={manga ? 'corner-cast-hug' : 'tactile-btn hot'} onClick={() => void sendInteraction('hug')} disabled={interactionDisabled} aria-busy={interactionPending === 'hug'}>
+                      {manga && <MangaInk kind="burst" seed={7} options={{ n: 18, inner: 0.84, fill: 'var(--hot)' }} />}
                       {interactionPending ? 'Đang gửi…' : cooldownSeconds ? `Đợi ${cooldownSeconds}s` : 'Gửi một cái ôm'}
                     </button>
                     <form
@@ -346,6 +391,35 @@ export function OurCornerView({
                   </>
                 )}
               </div>
+            </>
+          );
+          return (
+            <article key={pid} className={`bcard buddy ${boingPartner === pid ? 'boing' : ''}`}>
+              {!manga && fullArt && !p.avatarUrl && (
+                <CoupleArt art={fullArt} decorative className="buddy-mascot" />
+              )}
+              <button
+                type="button"
+                className="buddy-face"
+                disabled={!isMe && interactionDisabled}
+                aria-busy={!isMe && interactionPending === 'poke'}
+                onClick={(e) => {
+                  if (isMe) {
+                    setEditingOwn(true);
+                    return;
+                  }
+                  const bounds = e.currentTarget.getBoundingClientRect();
+                  void sendInteraction('poke', {
+                    x: e.clientX || bounds.left + bounds.width / 2,
+                    y: e.clientY || bounds.top + bounds.height / 2,
+                  });
+                }}
+                aria-label={isMe ? 'Sửa hồ sơ của bạn' : `Chọc yêu ${p.displayName}${cooldownSeconds ? `, đợi ${cooldownSeconds} giây` : ''}`}
+              >
+                <PartnerAvatar partner={p} size={96} ref={(el) => { avatarRefs.current[pid] = el; }} />
+                {manga && boingPartner === pid && <Kakimoji name="kyun" color="var(--hot)" rotate={-10} className="corner-cast-kyun" />}
+              </button>
+              {manga ? <div className="corner-cast-bio">{details}</div> : details}
             </article>
           );
         })}
@@ -378,8 +452,30 @@ export function OurCornerView({
         />
       )}
 
-      {/* Love Statistics Dashboard */}
-      <div className="couple-stats-grid">
+      {manga ? (
+        <>
+          <div className="corner-cast-days">
+            <MangaInk kind="focus" seed={9} options={{ cx: 0.5, cy: 0.44, rx: 0.45, ry: 0.4, n: 180, wmin: 0.25, wmax: 2.1 }} />
+            <div className="corner-cast-days-copy">
+              <div className="corner-cast-day-count">{stats.daysTogether || '—'}</div>
+              <div className="display-title corner-cast-day-label">ngày bên nhau</div>
+              {editStartDate}
+              {savedStartDate}
+            </div>
+          </div>
+          <table className="corner-cast-data">
+            <caption>
+              <span className="visually-hidden">Thống kê của hai đứa</span>
+              <span aria-hidden="true" lang="ja">データ</span>
+            </caption>
+            <tbody>
+              <tr><th scope="row">Buổi hẹn hoàn thành</th><td>{completedDates}</td></tr>
+              <tr><th scope="row">Điểm hạnh phúc trung bình</th><td>{happiness}</td></tr>
+              <tr><th scope="row">Vibe yêu thích nhất</th><td>{favoriteVibe}</td></tr>
+            </tbody>
+          </table>
+        </>
+      ) : <div className="couple-stats-grid">
         <div className="tactile-card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--muted)' }}>
             SỐ NGÀY BÊN NHAU
@@ -387,13 +483,8 @@ export function OurCornerView({
           <div className="display-title tabular-nums" style={{ fontSize: '2.4rem', color: 'var(--hot)' }}>
             {stats.daysTogether > 0 ? `${stats.daysTogether} ngày` : '—'}
           </div>
-          <button type="button" className="tactile-btn ghost relationship-edit" onClick={() => {
-            setRelationshipSaved(false);
-            setEditingRelationship(true);
-          }}>
-            Sửa ngày bắt đầu
-          </button>
-          {relationshipSaved && <p className="field-hint relationship-saved" role="status">Đã lưu ngày bắt đầu của hai đứa.</p>}
+          {editStartDate}
+          {savedStartDate}
         </div>
 
         <div className="tactile-card" style={{ textAlign: 'center' }}>
@@ -401,7 +492,7 @@ export function OurCornerView({
             BUỔI HẸN HOÀN THÀNH
           </div>
           <div className="display-title tabular-nums" style={{ fontSize: '2.4rem' }}>
-            {stats.completedDatesCount} buổi
+            {completedDates}
           </div>
         </div>
 
@@ -410,7 +501,7 @@ export function OurCornerView({
             ĐIỂM HẠNH PHÚC TRUNG BÌNH
           </div>
           <div className="display-title tabular-nums" style={{ fontSize: '2.4rem', color: 'var(--earth)' }}>
-            {stats.overallHappinessAvg !== null ? `${stats.overallHappinessAvg}/10` : '—'}
+            {happiness}
           </div>
         </div>
 
@@ -419,15 +510,16 @@ export function OurCornerView({
             VIBE YÊU THÍCH NHẤT
           </div>
           <div className="display-title" style={{ fontSize: '1.65rem', marginTop: 6 }}>
-            {stats.favoriteVibe ? INTIMACY_LABELS[stats.favoriteVibe] : 'Đa dạng'}
+            {favoriteVibe}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Recent Low-Score Notes Reminder */}
-      <div className="tactile-card">
-        <h3 className="display-title" style={{ fontSize: '1.5rem', marginBottom: 4 }}>
+      <div className={manga ? 'corner-afterword' : 'tactile-card'}>
+        <h3 className="display-title" style={manga ? undefined : { fontSize: '1.5rem', marginBottom: 4 }}>
           Lời nhắn cho lần sau
+          {manga && <span className="corner-afterword-title" aria-hidden="true" lang="ja">あとがき</span>}
         </h3>
         <p className="field-hint" style={{ marginBottom: 12 }}>
           Những điều hai bạn muốn làm tốt hơn. Nói chuyện xong thì cất đi nhé.
@@ -453,31 +545,15 @@ export function OurCornerView({
             ))}
           </select>
         </div>
-        {stats.recentLowScoreNotes.length === 0 ? (
-          <p style={{ color: 'var(--muted)', fontWeight: 600 }}>
-            Không còn lời nhắn nào đang chờ. Hai bạn đang làm rất tốt.
-          </p>
-        ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
-            {stats.recentLowScoreNotes.map((note) => (
-              <div key={note.ratingId} className="letter">
-                <div className="letter-from">
-                  {note.partnerId === viewerId ? 'Bạn viết' : `${partners[note.partnerId].displayName} viết`} ·{' '}
-                  {note.dateTitle}
-                </div>
-                <p className="letter-body">“{note.reason}”</p>
-                <button
-                  type="button"
-                  className="tactile-btn ghost letter-done"
-                  disabled={savingAction !== null}
-                  onClick={() => void saveCornerChange(note.ratingId, () => onResolveNote(note.dateId, note.ratingId))}
-                >
-                  {savingAction === note.ratingId ? 'Đang cất…' : 'Đã nói chuyện rồi'}
-                </button>
-              </div>
-            ))}
+        {manga ? (
+          <div className="corner-afterword-notes">
+            <div className="corner-afterword-letters">{notes.length ? notes : emptyNotes}</div>
+            {afterwordPanel && (
+              <img className="corner-afterword-vignette" src={`/worlds/anime/panels/${afterwordPanel.src}`}
+                width={afterwordPanel.w} height={afterwordPanel.h} loading="lazy" decoding="async" alt="" aria-hidden="true" />
+            )}
           </div>
-        )}
+        ) : notes.length ? <div style={{ display: 'grid', gap: 12 }}>{notes}</div> : emptyNotes}
       </div>
     </section>
   );
