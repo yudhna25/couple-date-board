@@ -274,9 +274,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "night-market/wide-1.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "night-market/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "night-market/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -383,9 +431,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "shopping/wide-1.webp",
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "shopping/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "shopping/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -581,9 +677,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "travel/wide-1.webp",
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "travel/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "travel/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -735,9 +879,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "rooftop-bar/wide-1.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "rooftop-bar/insert-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "rooftop-bar/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
