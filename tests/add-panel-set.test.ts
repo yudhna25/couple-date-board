@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
+import * as panelSetLib from '../scripts/panel-set-lib.mjs';
+import { addPanelSet, encodeWebpWithinBudget } from '../scripts/add-panel-set.mjs';
+
+const {
   EMPTY_MANIFEST,
   mergePanelSetIntoManifest,
   normalizeKeyword,
@@ -15,8 +18,7 @@ import {
   SHOT_SPECS,
   validateOpaqueAndFullBleed,
   validateSetId,
-} from '../scripts/panel-set-lib.mjs';
-import { addPanelSet, encodeWebpWithinBudget } from '../scripts/add-panel-set.mjs';
+} = panelSetLib;
 
 const tempDirs: string[] = [];
 function makeTmpDir(prefix = 'add-panel-set-'): string {
@@ -32,13 +34,29 @@ afterEach(() => {
   }
 });
 
-/** Creates an opaque full-bleed raster (diagonal black/white ink pattern reaching all 4 edges). */
+/** Creates an opaque full-bleed manga-hatched raster reaching all 4 edges (passes style gate). */
 async function makeFullBleedPng(path: string, width: number, height: number) {
   const raw = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const ink = ((x + y) >> 5) % 2 === 0;
+      const ink = ((x + y) >> 4) % 2 === 0;
       const v = ink ? 24 : 248;
+      const i = (y * width + x) * 3;
+      raw[i] = v;
+      raw[i + 1] = v;
+      raw[i + 2] = v;
+    }
+  }
+  await sharp(raw, { raw: { width, height, channels: 3 } }).png().toFile(path);
+}
+
+/** Creates an opaque full-bleed smooth greyscale gradient PNG (photo-like, fails style gate). */
+async function makeSmoothGradientPng(path: string, width: number, height: number) {
+  const raw = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const t = (x + y) / (width + height - 2);
+      const v = Math.round(70 + t * 120);
       const i = (y * width + x) * 3;
       raw[i] = v;
       raw[i + 1] = v;
@@ -63,6 +81,30 @@ async function makeBorderedPng(path: string, width: number, height: number, bord
   await sharp(raw, { raw: { width, height, channels: 3 } }).png().toFile(path);
 }
 
+/** Creates a 1-channel greyscale buffer simulating halftone dot screen + ink hatching. */
+function makeDotScreenGrayBuffer(width: number, height: number): Uint8Array {
+  const data = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const isDot = x % 4 === 0 && y % 4 === 0;
+      const isHatch = (x + y) % 7 === 0;
+      data[y * width + x] = isDot || isHatch ? 18 : 248;
+    }
+  }
+  return data;
+}
+
+/** Creates a 1-channel greyscale buffer simulating a smooth photo-like gradient. */
+function makeSmoothGradientGrayBuffer(width: number, height: number): Uint8Array {
+  const data = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      data[y * width + x] = Math.round(70 + ((x + y) / (width + height - 2)) * 120);
+    }
+  }
+  return data;
+}
+
 describe('panel-set-lib pure helpers', () => {
   it('normalizes Vietnamese keywords with lowercase, diacritic stripping and đ -> d', () => {
     expect(normalizeKeyword('  Biển Vũng Tàu  ')).toBe('bien vung tau');
@@ -83,7 +125,7 @@ describe('panel-set-lib pure helpers', () => {
     expect(validateSetId('')).not.toBeNull();
   });
 
-  it('parses shot filenames and rejects bad shot extensions', () => {
+  it('parses ASCII shot filenames and rejects non-ASCII or bad shot extensions with clear examples', () => {
     expect(parseShotFilename('wide-1.png')).toEqual({
       shot: 'wide',
       stem: '1',
@@ -96,6 +138,7 @@ describe('panel-set-lib pure helpers', () => {
     });
     expect(parseShotFilename('meta.json')).toBeNull();
     expect(() => parseShotFilename('wide-1.gif')).toThrow(/webp|png|jpg/i);
+    expect(() => parseShotFilename('wide-bãi-biển.png')).toThrow(/ASCII|wide-bai-bien\.png/i);
   });
 
   it('parses CLI arguments cleanly', () => {
@@ -171,7 +214,62 @@ describe('panel-set-lib pure helpers', () => {
     expect(validateOpaqueAndFullBleed({ data: blankWhite, width: w, height: h }).ok).toBe(false);
   });
 
-  it('merges sets into manifest idempotently without duplicating sets, keywords or shots', () => {
+  it('detects output-name collisions across extensions, case variants, and existing entries', () => {
+    const detectShotCollisions = (panelSetLib as { detectShotCollisions?: Function }).detectShotCollisions;
+    expect(detectShotCollisions).toBeTypeOf('function');
+
+    expect(() =>
+      detectShotCollisions!(
+        [
+          { filename: 'wide-1.png', shot: 'wide', outFile: 'wide-1.webp' },
+          { filename: 'wide-1.jpg', shot: 'wide', outFile: 'wide-1.webp' },
+        ],
+        null
+      )
+    ).toThrow(/trùng|wide-1\.webp/i);
+
+    expect(() =>
+      detectShotCollisions!(
+        [
+          { filename: 'wide-Hero.png', shot: 'wide', outFile: 'wide-Hero.webp' },
+          { filename: 'wide-hero.png', shot: 'wide', outFile: 'wide-hero.webp' },
+        ],
+        null
+      )
+    ).toThrow(/trùng|khác hoa\/thường|wide-hero/i);
+
+    expect(() =>
+      detectShotCollisions!(
+        [{ filename: 'wide-hero.png', shot: 'wide', outFile: 'wide-hero.webp' }],
+        {
+          id: 'beach',
+          shots: { wide: [{ src: 'beach/wide-Hero.webp' }], insert: [], close: [], tall: [] },
+        }
+      )
+    ).toThrow(/khác hoa\/thường|wide-Hero\.webp/i);
+
+    expect(() =>
+      detectShotCollisions!(
+        [{ filename: 'wide-hero.png', shot: 'wide', outFile: 'wide-hero.webp' }],
+        null,
+        ['wide-Hero.webp']
+      )
+    ).toThrow(/khác hoa\/thường|wide-Hero\.webp/i);
+
+    // Exact same case is idempotent and allowed.
+    expect(() =>
+      detectShotCollisions!(
+        [{ filename: 'wide-hero.png', shot: 'wide', outFile: 'wide-hero.webp' }],
+        {
+          id: 'beach',
+          shots: { wide: [{ src: 'beach/wide-hero.webp' }], insert: [], close: [], tall: [] },
+        },
+        ['wide-hero.webp']
+      )
+    ).not.toThrow();
+  });
+
+  it('merges sets into manifest idempotently without duplicating sets, keywords or shots, and never drops romance spicy_30 gate', () => {
     const setV1 = {
       id: 'beach',
       label: 'Biển',
@@ -205,6 +303,58 @@ describe('panel-set-lib pure helpers', () => {
     expect(updated.sets[0].keywords).toEqual(['bien', 'vung tau', 'nha trang']);
     expect(updated.sets[0].shots.wide[0].focus).toEqual([0.5, 0.5]);
     expect(updated.sets[0].shots.insert).toHaveLength(1);
+
+    // Romance safety gate: merge must NEVER remove ["spicy_30"].
+    const romanceManifest = mergePanelSetIntoManifest(EMPTY_MANIFEST, {
+      id: 'romance',
+      label: '30 sắc thái',
+      keywords: ['30 sac thai'],
+      dateVibes: ['spicy_30'],
+      shots: { wide: [], insert: [], close: [], tall: [] },
+    });
+    expect(romanceManifest.sets[0].dateVibes).toEqual(['spicy_30']);
+
+    const afterNullMerge = mergePanelSetIntoManifest(romanceManifest, {
+      id: 'romance',
+      label: '30 sắc thái',
+      dateVibes: null,
+      shots: { wide: [], insert: [], close: [], tall: [] },
+    });
+    expect(afterNullMerge.sets[0].dateVibes).toEqual(['spicy_30']);
+
+    const afterOtherVibeMerge = mergePanelSetIntoManifest(romanceManifest, {
+      id: 'romance',
+      label: '30 sắc thái',
+      dateVibes: ['chill'],
+      shots: { wide: [], insert: [], close: [], tall: [] },
+    });
+    expect(afterOtherVibeMerge.sets[0].dateVibes).toEqual(['spicy_30']);
+
+    const freshRomance = mergePanelSetIntoManifest(EMPTY_MANIFEST, {
+      id: 'romance',
+      label: '30 sắc thái',
+      dateVibes: null,
+      shots: { wide: [], insert: [], close: [], tall: [] },
+    });
+    expect(freshRomance.sets[0].dateVibes).toEqual(['spicy_30']);
+  });
+
+  it('evaluates stylemetric on greyscale buffers: dot-screen/hatched passes and smooth gradient fails', () => {
+    const validateMangaStyle = (panelSetLib as { validateMangaStyle?: Function }).validateMangaStyle;
+    expect(validateMangaStyle).toBeTypeOf('function');
+
+    const hatched = makeDotScreenGrayBuffer(64, 64);
+    const pass = validateMangaStyle!({ data: hatched, width: 64, height: 64 });
+    expect(pass.ok).toBe(true);
+    expect(pass.edgePct).toBeGreaterThanOrEqual(10);
+    expect(pass.smoothMidPct).toBeLessThanOrEqual(8);
+
+    const smooth = makeSmoothGradientGrayBuffer(64, 64);
+    const fail = validateMangaStyle!({ data: smooth, width: 64, height: 64 });
+    expect(fail.ok).toBe(false);
+    expect(fail.smoothMidPct).toBeGreaterThan(8);
+    expect(fail.edgePct).toBeLessThan(10);
+    expect(fail.reason).toMatch(/edge%|smoothMid%/i);
   });
 });
 
@@ -283,6 +433,190 @@ describe('addPanelSet pipeline', () => {
       panelsDir,
     });
     expect(readFileSync(manifestPath, 'utf8')).toBe(firstJson);
+  }, 30_000);
+
+  it('rejects output-name collisions before encoding or writing anything', async () => {
+    const work = makeTmpDir();
+    const manifestPath = join(work, 'panels.manifest.json');
+    const panelsDir = join(work, 'panels');
+
+    // 1) Same stem with different extensions (corrupt bytes prove it fails BEFORE reading/encoding).
+    const extCollisionDir = join(work, 'ext-collision');
+    mkdirSync(extCollisionDir, { recursive: true });
+    writeFileSync(join(extCollisionDir, 'wide-1.png'), 'not-an-image');
+    writeFileSync(join(extCollisionDir, 'wide-1.jpg'), 'not-an-image');
+    await expect(
+      addPanelSet({ folder: extCollisionDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/trùng|wide-1\.webp/i);
+    expect(existsSync(manifestPath)).toBe(false);
+
+    // 2) Case-only variant in same folder.
+    const caseCollisionDir = join(work, 'case-collision');
+    mkdirSync(caseCollisionDir, { recursive: true });
+    writeFileSync(join(caseCollisionDir, 'wide-Hero.png'), 'not-an-image');
+    writeFileSync(join(caseCollisionDir, 'wide-hero.jpg'), 'not-an-image');
+    await expect(
+      addPanelSet({ folder: caseCollisionDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/trùng|khác hoa\/thường/i);
+    expect(existsSync(manifestPath)).toBe(false);
+
+    // 3) Differently-cased entry already in manifest.
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        version: 1,
+        sets: [
+          {
+            id: 'beach',
+            label: 'Biển',
+            keywords: [],
+            stageVibes: [],
+            dateVibes: null,
+            shots: {
+              wide: [{ src: 'beach/wide-Hero.webp', w: 1536, h: 1024, focus: [0.6, 0.7], safe: [0, 0, 0.4, 0.35] }],
+              insert: [],
+              close: [],
+              tall: [],
+            },
+          },
+        ],
+      })
+    );
+    const manifestCollisionDir = join(work, 'manifest-collision');
+    mkdirSync(manifestCollisionDir, { recursive: true });
+    writeFileSync(join(manifestCollisionDir, 'wide-hero.png'), 'not-an-image');
+    await expect(
+      addPanelSet({ folder: manifestCollisionDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/khác hoa\/thường|wide-Hero\.webp/i);
+  });
+
+  it('records encoded WebP width/height in manifest when downscaled and auto-orients EXIF JPEGs', async () => {
+    const work = makeTmpDir();
+    const manifestPath = join(work, 'panels.manifest.json');
+    const panelsDir = join(work, 'panels');
+
+    // 1) Screentone noise that requires downscaling under budget -> manifest w/h must match encoded WebP.
+    const downscaleDir = join(work, 'downscale');
+    mkdirSync(downscaleDir, { recursive: true });
+    const size = 1024;
+    const raw = Buffer.alloc(size * size * 3);
+    let seed = 7;
+    for (let i = 0; i < size * size; i++) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      raw.fill(seed >>> 24 > 128 ? 24 : 248, i * 3, i * 3 + 3);
+    }
+    const noisePng = join(downscaleDir, 'insert-noise.png');
+    await sharp(raw, { raw: { width: size, height: size, channels: 3 } }).png().toFile(noisePng);
+    const fullAtFloor = (await sharp(noisePng).webp({ quality: 46, effort: 6 }).toBuffer()).length;
+    const tightBudget = Math.round(fullAtFloor * 0.55);
+
+    await addPanelSet({
+      folder: downscaleDir,
+      id: 'beach',
+      label: 'Biển',
+      manifestPath,
+      panelsDir,
+      maxBytes: tightBudget,
+    });
+
+    const manifestAfterNoise = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const entry = manifestAfterNoise.sets[0].shots.insert[0];
+    const encodedMeta = await sharp(readFileSync(join(panelsDir, 'beach', 'insert-noise.webp'))).metadata();
+    expect(entry.w).toBeLessThan(1024);
+    expect(entry.h).toBeLessThan(1024);
+    expect(entry.w).toBe(encodedMeta.width);
+    expect(entry.h).toBe(encodedMeta.height);
+
+    // 2) Portrait 1024x1536 JPEG with EXIF orientation 6 (visually 1536x1024 wide shot).
+    const exifDir = join(work, 'exif-wide');
+    mkdirSync(exifDir, { recursive: true });
+    const rawPortrait = Buffer.alloc(1024 * 1536 * 3);
+    for (let y = 0; y < 1536; y++) {
+      for (let x = 0; x < 1024; x++) {
+        const v = ((x + y) >> 4) % 2 === 0 ? 24 : 248;
+        const i = (y * 1024 + x) * 3;
+        rawPortrait[i] = v;
+        rawPortrait[i + 1] = v;
+        rawPortrait[i + 2] = v;
+      }
+    }
+    await sharp(rawPortrait, { raw: { width: 1024, height: 1536, channels: 3 } })
+      .jpeg({ quality: 95 })
+      .withMetadata({ orientation: 6 })
+      .toFile(join(exifDir, 'wide-exif.jpg'));
+
+    await addPanelSet({
+      folder: exifDir,
+      id: 'beach',
+      label: 'Biển',
+      manifestPath,
+      panelsDir,
+    });
+
+    const exifManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const wideEntry = exifManifest.sets[0].shots.wide[0];
+    const wideMeta = await sharp(readFileSync(join(panelsDir, 'beach', 'wide-exif.webp'))).metadata();
+    expect(wideMeta.width).toBe(1536);
+    expect(wideMeta.height).toBe(1024);
+    expect(wideEntry.w).toBe(1536);
+    expect(wideEntry.h).toBe(1024);
+  }, 60_000);
+
+  it('protects the romance set spicy_30 date gate against --date-vibes overrides', async () => {
+    const work = makeTmpDir();
+    const srcDir = join(work, 'romance');
+    const panelsDir = join(work, 'panels');
+    const manifestPath = join(work, 'panels.manifest.json');
+    mkdirSync(srcDir, { recursive: true });
+    await makeFullBleedPng(join(srcDir, 'insert-1.png'), 1024, 1024);
+
+    await expect(
+      addPanelSet({
+        folder: srcDir,
+        id: 'romance',
+        label: '30 sắc thái',
+        dateVibes: null,
+        manifestPath,
+        panelsDir,
+      })
+    ).rejects.toThrow(/romance.*spicy_30/i);
+    expect(existsSync(manifestPath)).toBe(false);
+
+    await expect(
+      addPanelSet({
+        folder: srcDir,
+        id: 'romance',
+        label: '30 sắc thái',
+        dateVibes: ['chill'],
+        manifestPath,
+        panelsDir,
+      })
+    ).rejects.toThrow(/romance.*spicy_30/i);
+
+    await addPanelSet({
+      folder: srcDir,
+      id: 'romance',
+      label: '30 sắc thái',
+      manifestPath,
+      panelsDir,
+    });
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    expect(manifest.sets[0].dateVibes).toEqual(['spicy_30']);
+  });
+
+  it('rejects photo-like smooth gradient images via the style gate before encoding', async () => {
+    const work = makeTmpDir();
+    const srcDir = join(work, 'photo-like');
+    const panelsDir = join(work, 'panels');
+    const manifestPath = join(work, 'panels.manifest.json');
+    mkdirSync(srcDir, { recursive: true });
+
+    await makeSmoothGradientPng(join(srcDir, 'wide-photo.png'), 1536, 1024);
+    await expect(
+      addPanelSet({ folder: srcDir, id: 'beach', label: 'Biển', manifestPath, panelsDir })
+    ).rejects.toThrow(/edge.*smoothMid|phong cách manga|panel-library\.md/i);
+    expect(existsSync(manifestPath)).toBe(false);
+    expect(existsSync(join(panelsDir, 'beach', 'wide-photo.webp'))).toBe(false);
   });
 
   it('rejects wrong dimensions, transparency, and bordered images without touching manifest', async () => {
@@ -363,7 +697,8 @@ describe('encodeWebpWithinBudget', () => {
       raw.fill(seed >>> 24 > 128 ? 24 : 248, i * 3, i * 3 + 3);
     }
     await sharp(raw, { raw: { width: size, height: size, channels: 3 } }).png().toFile(file);
-    const fullAtFloor = (await sharp(file).webp({ quality: 46, effort: 6 }).toBuffer()).length;
+    const fileBytes = readFileSync(file);
+    const fullAtFloor = (await sharp(fileBytes).webp({ quality: 46, effort: 6 }).toBuffer()).length;
     const budget = Math.round(fullAtFloor * 0.55);
 
     const out = await encodeWebpWithinBudget(file, budget);

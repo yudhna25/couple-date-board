@@ -3,6 +3,51 @@ import type { DateEventLog, DatePlan, DateStage, PartnerId } from '@/types/domai
 
 export const MANGA_INK_RGB = [18, 16, 18] as const;
 export const MANGA_PAPER_RGB = [252, 251, 248] as const;
+export const MAX_FILTER_LONG_SIDE = 1024;
+
+/**
+ * Computes filter dimensions capped to `panel display size × devicePixelRatio`
+ * (covering the box on `object-fit: cover`) with a hard long-side ceiling of 1024 px.
+ * Never upscales past the natural image dimensions.
+ */
+export function computeFilterDimensions(
+  naturalW: number,
+  naturalH: number,
+  displayW = 0,
+  displayH = 0,
+  dpr = 1,
+  maxLongSide = MAX_FILTER_LONG_SIDE
+): { width: number; height: number } {
+  if (!Number.isFinite(naturalW) || !Number.isFinite(naturalH) || naturalW <= 0 || naturalH <= 0) {
+    return { width: 0, height: 0 };
+  }
+  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const hasDisplay =
+    Number.isFinite(displayW) && Number.isFinite(displayH) && displayW > 0 && displayH > 0;
+  const targetScale = hasDisplay
+    ? Math.max((displayW * safeDpr) / naturalW, (displayH * safeDpr) / naturalH)
+    : 1;
+  const capScale = maxLongSide > 0 ? maxLongSide / Math.max(naturalW, naturalH) : 1;
+  const scale = Math.min(1, targetScale, capScale);
+  return {
+    width: Math.max(1, Math.round(naturalW * scale)),
+    height: Math.max(1, Math.round(naturalH * scale)),
+  };
+}
+
+/**
+ * Returns an owned `ArrayBuffer` safe for `postMessage` transfer without detaching a larger view.
+ */
+export function toTransferableBuffer(pixels: Uint8ClampedArray): ArrayBuffer {
+  if (
+    pixels.buffer instanceof ArrayBuffer &&
+    pixels.byteOffset === 0 &&
+    pixels.byteLength === pixels.buffer.byteLength
+  ) {
+    return pixels.buffer;
+  }
+  return new Uint8ClampedArray(pixels).buffer;
+}
 
 const DOT_PITCH = 6;
 const BLACK_CUTOFF = 0.10;

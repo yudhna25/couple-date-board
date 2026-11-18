@@ -19,6 +19,11 @@ export const SHOT_SPECS = /** @type {const} */ ({
 });
 
 export const EMPTY_MANIFEST = { version: 1, sets: [] };
+export const ROMANCE_SET_ID = 'romance';
+export const ROMANCE_DATE_VIBES = /** @type {const} */ (['spicy_30']);
+export const STYLE_MAX_SIDE = 768;
+export const STYLE_MIN_EDGE_PCT = 10;
+export const STYLE_MAX_SMOOTH_MID_PCT = 8;
 
 const SET_ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const SHOT_PREFIX_RE = /^(wide|insert|close|tall)-/i;
@@ -86,13 +91,103 @@ export function parseShotFilename(filename) {
   if (!SHOT_PREFIX_RE.test(filename)) return null;
   const match = SHOT_FILE_RE.exec(filename);
   if (!match) {
+    if (/\.(png|jpe?g|webp)$/i.test(filename)) {
+      throw new Error(
+        `Tên file "${filename}" phải dùng ký tự ASCII không dấu (chỉ a-z, 0-9, -, _; ví dụ: wide-bai-bien.png).`
+      );
+    }
     throw new Error(
-      `File "${filename}" sai định dạng: cần tên dạng <wide|insert|close|tall>-<tên>.(png|jpg|jpeg|webp).`
+      `File "${filename}" sai định dạng: cần tên ASCII dạng <wide|insert|close|tall>-<ten-khong-dau>.(png|jpg|jpeg|webp) (ví dụ: wide-bai-bien.png).`
     );
   }
   const shot = /** @type {'wide' | 'insert' | 'close' | 'tall'} */ (match[1].toLowerCase());
   const stem = match[2];
   return { shot, stem, outFile: `${shot}-${stem}.webp` };
+}
+
+/**
+ * Rejects output-name collisions within a batch (e.g. wide-1.png + wide-1.jpg, case-only variants)
+ * and case-insensitive collisions against differently-cased manifest or disk entries.
+ * @param {Array<{ filename: string; shot: string; outFile: string }>} shotFiles
+ * @param {any} existingSet
+ * @param {string[]} [existingOutputFiles]
+ */
+export function detectShotCollisions(shotFiles, existingSet, existingOutputFiles = []) {
+  /** @type {Map<string, { filename: string; outFile: string }>} */
+  const seenOut = new Map();
+  for (const item of shotFiles) {
+    const key = item.outFile.toLowerCase();
+    const prev = seenOut.get(key);
+    if (prev) {
+      if (prev.outFile === item.outFile) {
+        throw new Error(
+          `Trùng tên file xuất "${item.outFile}" giữa "${prev.filename}" và "${item.filename}".`
+        );
+      }
+      throw new Error(
+        `Trùng tên file xuất khác hoa/thường: "${prev.outFile}" (${prev.filename}) và "${item.outFile}" (${item.filename}).`
+      );
+    }
+    seenOut.set(key, { filename: item.filename, outFile: item.outFile });
+  }
+
+  /** @type {Map<string, string>} */
+  const existingByLower = new Map();
+  if (existingSet && existingSet.shots) {
+    for (const shotType of SHOT_TYPES) {
+      const list = Array.isArray(existingSet.shots[shotType]) ? existingSet.shots[shotType] : [];
+      for (const entry of list) {
+        if (!entry || typeof entry.src !== 'string') continue;
+        const base = entry.src.includes('/') ? entry.src.slice(entry.src.lastIndexOf('/') + 1) : entry.src;
+        existingByLower.set(base.toLowerCase(), entry.src);
+      }
+    }
+  }
+
+  /** @type {Map<string, string>} */
+  const diskByLower = new Map();
+  for (const file of existingOutputFiles) {
+    if (typeof file === 'string') diskByLower.set(file.toLowerCase(), file);
+  }
+
+  for (const item of shotFiles) {
+    const lower = item.outFile.toLowerCase();
+    const existingSrc = existingByLower.get(lower);
+    if (existingSrc) {
+      const existingBase = existingSrc.includes('/')
+        ? existingSrc.slice(existingSrc.lastIndexOf('/') + 1)
+        : existingSrc;
+      if (existingBase !== item.outFile) {
+        throw new Error(
+          `Ảnh "${item.filename}" (${item.outFile}) trùng khác hoa/thường với mục đã có "${existingSrc}".`
+        );
+      }
+    }
+
+    const diskFile = diskByLower.get(lower);
+    if (diskFile && diskFile !== item.outFile) {
+      throw new Error(
+        `Ảnh "${item.filename}" (${item.outFile}) trùng khác hoa/thường với file đã tồn tại "${diskFile}".`
+      );
+    }
+  }
+}
+
+/**
+ * Prevents overriding or clearing the `romance` set's mandatory `["spicy_30"]` date gate.
+ * @param {string} id
+ * @param {string[] | null | undefined} dateVibes
+ * @param {string} [sourceLabel]
+ */
+export function assertRomanceDateVibes(id, dateVibes, sourceLabel = '--date-vibes') {
+  if (id !== ROMANCE_SET_ID || dateVibes === undefined) return;
+  const isValidRomanceGate =
+    Array.isArray(dateVibes) && dateVibes.length === 1 && dateVibes[0] === 'spicy_30';
+  if (!isValidRomanceGate) {
+    throw new Error(
+      `Bộ tranh "romance" bắt buộc giữ giới hạn ["spicy_30"]; không thể dùng ${sourceLabel} để gỡ bỏ hoặc đổi sang loại buổi hẹn khác.`
+    );
+  }
 }
 
 /**
@@ -349,6 +444,91 @@ export function validateOpaqueAndFullBleed({ data, width, height }) {
   return { ok: true };
 }
 
+/**
+ * Measures manga line-work (`edge%`) and smooth midtone (`smoothMid%`) ratios on a
+ * 1-channel greyscale raster (matching the `stylemetric` reference implementation).
+ * @param {{ data: Uint8Array; width: number; height: number }} gray
+ */
+export function measureMangaStyle({ data, width, height }) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 5 || height < 5) {
+    throw new Error('Ảnh quá nhỏ để kiểm tra phong cách manga (tối thiểu 5×5 px).');
+  }
+  if (data.length < width * height) {
+    throw new Error('Dữ liệu greyscale không khớp kích thước ảnh.');
+  }
+
+  const L = (x, y) => data[y * width + x];
+  let mid = 0;
+  let smooth = 0;
+  let black = 0;
+  let white = 0;
+  let edge = 0;
+  let n = 0;
+
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const v = L(x, y);
+      n++;
+      if (v < 50) {
+        black++;
+      } else if (v > 205) {
+        white++;
+      } else {
+        mid++;
+        let s = 0;
+        let s2 = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const u = L(x + dx, y + dy);
+            s += u;
+            s2 += u * u;
+          }
+        }
+        const sd = Math.sqrt(Math.max(0, s2 / 25 - (s / 25) ** 2));
+        if (sd < 9) smooth++;
+      }
+      const gx = L(x + 1, y) - L(x - 1, y);
+      const gy = L(x, y + 1) - L(x, y - 1);
+      if (Math.hypot(gx, gy) > 90) edge++;
+    }
+  }
+
+  const pct = (k) => (n > 0 ? (100 * k) / n : 0);
+  return {
+    edgePct: pct(edge),
+    smoothMidPct: pct(smooth),
+    midPct: pct(mid),
+    blackPct: pct(black),
+    whitePct: pct(white),
+    sampleCount: n,
+  };
+}
+
+/**
+ * Enforces Gate 1 of `docs/superpowers/art/panel-library.md`:
+ * `edge% >= 10` AND `smoothMid% <= 8`.
+ * @param {{ data: Uint8Array; width: number; height: number }} gray
+ */
+export function validateMangaStyle(gray) {
+  const metrics = measureMangaStyle(gray);
+  if (
+    metrics.edgePct >= STYLE_MIN_EDGE_PCT &&
+    metrics.smoothMidPct <= STYLE_MAX_SMOOTH_MID_PCT
+  ) {
+    return { ok: true, ...metrics };
+  }
+
+  return {
+    ok: false,
+    ...metrics,
+    reason:
+      `Ảnh giống ảnh chụp/xám mượt, không đạt phong cách manga ` +
+      `(edge% = ${metrics.edgePct.toFixed(1)}% cần >= ${STYLE_MIN_EDGE_PCT}%, ` +
+      `smoothMid% = ${metrics.smoothMidPct.toFixed(1)}% cần <= ${STYLE_MAX_SMOOTH_MID_PCT}%). ` +
+      `Xem quy chuẩn tại docs/superpowers/art/panel-library.md.`,
+  };
+}
+
 function emptyShots() {
   return { wide: [], insert: [], close: [], tall: [] };
 }
@@ -383,11 +563,13 @@ export function mergePanelSetIntoManifest(manifest, incomingSet) {
         : [];
 
   const dateVibes =
-    incomingSet.dateVibes !== undefined
-      ? incomingSet.dateVibes === null
-        ? null
-        : [...new Set(incomingSet.dateVibes)]
-      : existing?.dateVibes ?? null;
+    incomingSet.id === ROMANCE_SET_ID
+      ? [...ROMANCE_DATE_VIBES]
+      : incomingSet.dateVibes !== undefined
+        ? incomingSet.dateVibes === null
+          ? null
+          : [...new Set(incomingSet.dateVibes)]
+        : existing?.dateVibes ?? null;
 
   const shots = emptyShots();
   for (const shotType of SHOT_TYPES) {

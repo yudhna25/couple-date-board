@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { mangaFilter, matchStagePhotos, MANGA_INK_RGB, MANGA_PAPER_RGB } from '@/lib/manga-photo';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  computeFilterDimensions,
+  mangaFilter,
+  matchStagePhotos,
+  MANGA_INK_RGB,
+  MANGA_PAPER_RGB,
+} from '@/lib/manga-photo';
+import { processMangaFilterMessage } from '@/components/manga/manga-photo.worker';
 import type { DateEventLog, DatePlan, DateStage } from '@/types/domain';
 
 const at = (hour: number, minute = 0, day = 18) =>
@@ -259,5 +266,41 @@ describe('mangaFilter', () => {
     const transparent = splitStats(mangaFilter(solidImage(w, h, 0, 0, 0, 0), w, h));
     expect(transparent.other).toBe(0);
     expect(transparent.paper).toBe(w * h);
+  });
+});
+
+describe('computeFilterDimensions', () => {
+  it('scales to panel display size times devicePixelRatio and caps long side at 1024 without upscaling', () => {
+    expect(computeFilterDimensions(3000, 2000, 200, 150, 2)).toEqual({ width: 450, height: 300 });
+    expect(computeFilterDimensions(3000, 2000, 200, 150, 1)).toEqual({ width: 225, height: 150 });
+    expect(computeFilterDimensions(3000, 2000, 900, 700, 2)).toEqual({ width: 1024, height: 683 });
+    expect(computeFilterDimensions(600, 400, 800, 600, 2)).toEqual({ width: 600, height: 400 });
+    expect(computeFilterDimensions(2000, 1000, 0, 0, 2)).toEqual({ width: 1024, height: 512 });
+    expect(computeFilterDimensions(0, 100, 200, 200, 2)).toEqual({ width: 0, height: 0 });
+  });
+});
+
+describe('manga-photo worker message handler', () => {
+  it('runs mangaFilter and transfers the filtered ArrayBuffer back', () => {
+    const input = solidImage(16, 16, 128, 128, 128);
+    const expected = mangaFilter(input, 16, 16);
+    const postMessage = vi.fn();
+
+    processMangaFilterMessage(
+      { id: 7, width: 16, height: 16, buffer: new Uint8ClampedArray(input).buffer },
+      { postMessage }
+    );
+
+    expect(postMessage).toHaveBeenCalledOnce();
+    const [payload, transfer] = postMessage.mock.calls[0] as [
+      { id: number; width: number; height: number; buffer?: ArrayBuffer },
+      Transferable[],
+    ];
+    expect(payload.id).toBe(7);
+    expect(payload.width).toBe(16);
+    expect(payload.height).toBe(16);
+    expect(payload.buffer).toBeInstanceOf(ArrayBuffer);
+    expect(transfer).toEqual([payload.buffer]);
+    expect(new Uint8ClampedArray(payload.buffer!)).toEqual(expected);
   });
 });

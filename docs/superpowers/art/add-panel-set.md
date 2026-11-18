@@ -1,12 +1,14 @@
 # Hướng dẫn thêm bộ tranh manga mới (`add-panel-set`)
 
-Script `scripts/add-panel-set.mjs` giúp Jue tự cài một bộ tranh mới vào world anime: kiểm tra kích thước & viền, nén sang WebP (≤ 200 KB) vào `public/worlds/anime/panels/<id>/`, chuẩn hoá từ khoá tiếng Việt, và gộp vào `src/worlds/anime/panels.manifest.json` (chạy lại nhiều lần không tạo trùng).
+Script `scripts/add-panel-set.mjs` giúp Jue tự cài một bộ tranh mới vào world anime: kiểm tra tên file, xoay đúng chiều EXIF, kiểm tra kích thước, viền, phong cách manga, nén sang WebP (≤ 200 KB) và ghi kích thước thực tế vào `src/worlds/anime/panels.manifest.json` (chạy lại nhiều lần không tạo trùng).
 
 ---
 
 ## 1. Chuẩn bị thư mục ảnh & quy ước tên file
 
-Tạo một thư mục tạm chứa các file ảnh (`.png`, `.jpg`, `.jpeg` hoặc `.webp`). Tên file bắt buộc bắt đầu bằng loại cỡ cảnh:
+Tạo một thư mục tạm chứa các file ảnh (`.png`, `.jpg`, `.jpeg` hoặc `.webp`). Tên file bắt buộc bắt đầu bằng loại cỡ cảnh và **chỉ dùng ký tự ASCII không dấu** (`a-z`, `0-9`, `-`, `_`; không dấu tiếng Việt, không khoảng trắng, không trùng tên sau khi đổi sang `.webp` kể cả khác hoa/thường):
+
+- Ví dụ đổi tên tiếng Việt → ASCII: `wide-bãi-biển.png` → `wide-bai-bien.png`, `close-cà-phê.jpg` → `close-ca-phe.jpg`.
 
 | Tiền tố tên file | Cỡ cảnh | Kích thước bắt buộc | Vùng trống mặc định (`safe`) | Tiêu điểm mặc định (`focus`) |
 | --- | --- | --- | --- | --- |
@@ -15,12 +17,16 @@ Tạo một thư mục tạm chứa các file ảnh (`.png`, `.jpg`, `.jpeg` ho�
 | `close-*` | Cận cảm xúc | **1024 × 1024** | `[0, 0, 0.3, 1]` (30% cạnh trái) | `[0.65, 0.45]` |
 | `tall-*` | Khung lớn 大ゴマ (tuỳ chọn, cho chặng chính) | **1024 × 1536** | `[0, 0.66, 1, 0.34]` (1/3 phía dưới) | `[0.5, 0.35]` |
 
-Ví dụ: `wide-1.png`, `wide-2.png`, `insert-1.png`, `close-1.png`, `tall-1.png`.
+Ví dụ: `wide-1.png`, `wide-bai-bien.png`, `insert-1.png`, `close-1.png`, `tall-1.png`.
 
 **Điều kiện bắt buộc để script nhận ảnh:**
 - **Không trong suốt (`opaque`)**: nền đặc hoàn toàn, không kênh alpha rỗng.
 - **Tràn mép (`full-bleed`)**: tranh vẽ chạm tới mép khung, không đóng viền đen hay chừa khung trắng xung quanh.
 - **Không có chữ, bóng thoại, chữ hiệu ứng hay chữ ký** trong tranh (app tự đặt chữ lên vùng trống).
+- **Cổng phong cách manga (`stylemetric`)**: script tự chuyển ảnh sang xám và thu gọn vừa trong `768 px` (sau khi tự xoay theo EXIF) để chặn tranh tô xám mượt kiểu ảnh chụp. Ảnh chỉ đạt khi thoả cả hai ngưỡng:
+  - `edge% ≥ 10` (tỉ lệ điểm ảnh có độ lớn gradient sai phân trung tâm > 90).
+  - `smoothMid% ≤ 8` (tỉ lệ điểm ảnh xám trung tính `50 ≤ L ≤ 205` có độ lệch chuẩn 5×5 < 9).
+  - Xem đầy đủ cả 2 cổng (đo tự động + 8 tiêu chí soát bằng mắt) tại [quy chuẩn thư viện khung truyện](panel-library.md).
 
 ---
 
@@ -53,8 +59,9 @@ Các cờ thường dùng:
 - `--keywords "<từ 1, từ 2>"`: từ khoá tìm trong tên chặng và địa điểm; script tự chuyển chữ thường, bỏ dấu tiếng Việt và đổi `đ → d`.
 - `--stage-vibes "<v1,v2>"` *(tuỳ chọn)*: loại chặng mặc định (`food`, `move`, `main`, `chill`, `surprise`).
 - `--date-vibes "<v1,v2>"` *(tuỳ chọn)*: giới hạn theo loại buổi hẹn (`serious`, `relax`, `chill`, `cocktail`, `travel`, `spicy_30`), hoặc `null` để dùng cho mọi buổi hẹn.
+  - **Khoá an toàn cho nhóm `romance`**: bộ `romance` luôn bị khoá cứng ở `["spicy_30"]`. Script sẽ từ chối `--date-vibes` khác `spicy_30` (hoặc `null`) và lệnh gộp manifest không bao giờ gỡ bỏ giới hạn `spicy_30`.
 
-> Chạy lại lệnh với cùng `--id` sẽ ghi đè ảnh WebP mới và gộp sạch vào `src/worlds/anime/panels.manifest.json` (không tạo mục trùng). Nếu chưa có file manifest, script tự tạo `{"version":1,"sets":[]}`.
+> Chạy lại lệnh với cùng `--id` sẽ ghi đè ảnh WebP mới và gộp sạch vào `src/worlds/anime/panels.manifest.json` (không tạo mục trùng). Nếu ảnh phải thu nhỏ để vừa mức ≤ 200 KB, manifest tự lưu đúng `w`/`h` của file WebP sau nén. Nếu chưa có file manifest, script tự tạo `{"version":1,"sets":[]}`.
 
 ---
 
@@ -66,7 +73,7 @@ Copy đoạn dưới đây, điền phần trong ngoặc `[...]` rồi dán gử
 Vẽ một bộ khung truyện manga cho world anime của DateBoard, nhóm `[id-nhóm]` (`[Tên nhóm tiếng Việt]`).
 
 ## Tham chiếu phong cách & nhân vật (bắt buộc đọc trước khi vẽ)
-- `docs/superpowers/art/panel-library.md` (quy ước chung & cấu trúc cỡ cảnh)
+- `docs/superpowers/art/panel-library.md` (hợp đồng phong cách 2 cổng, quy ước chung & cấu trúc cỡ cảnh)
 - `docs/superpowers/art/manga-mascots-brief.md` và các ảnh mẫu `ref-couple-1.webp`, `ref-couple-2.webp`, `ref-minthu-3.webp` .. `ref-minthu-5.webp`, `ref-jue-6.webp`
 - **Minthư:** tóc đen dài thẳng, mái bằng dày che lông mày, nơ đỏ rượu (`#8E1F33`) bên trái đầu, mắt to tròn nhìn hơi ngước lên, má hơi phúng phính.
 - **Jue:** cao hơn Minthư khoảng một cái đầu, tóc đen ngắn dày hơi rối trên đỉnh, kính gọng chữ nhật đen, MỘT khuyên nhỏ ở tai TRÁI (bên phải khi nhìn thẳng), mặt cằm V gọn, áo sơ mi cổ trụ.
@@ -74,9 +81,10 @@ Vẽ một bộ khung truyện manga cho world anime của DateBoard, nhóm `[id
 ## Phong cách vẽ (house style)
 - Trang manga in Nhật Bản (shoujo/josei hiện đại): nét G-pen/maru-pen thon có đậm nhạt, mảng đen đặc (ベタ), tông chấm mịn và gạch nét.
 - **Đen trắng thuần tuý**, ngoại lệ duy nhất là nơ đỏ rượu `#8E1F33` của Minthư (và thoáng ửng má thật nhẹ nếu hợp cảnh).
+- **Đạt Cổng 1 (`stylemetric`)**: `edge% ≥ 10` và `smoothMid% ≤ 8`; cấm xám chuyển mượt kiểu airbrush/ảnh chụp.
 - **Tràn mép (full-bleed), nền đặc (opaque)**: không viền khung đen/trắng, không chừa lề, không chữ, không bóng thoại, không chữ hiệu ứng, không chữ ký.
 
-## Danh sách tranh cần vẽ
+## Danh sách tranh cần vẽ (tên file ASCII không dấu)
 1. `wide-1.png` (**1536×1024**): [mô tả cảnh rộng giới thiệu bối cảnh]. Chừa góc trên trái **40% × 35%** thoáng sáng/yên để đặt ô chú thích.
 2. `insert-1.png` (**1024×1024**): [mô tả đặc tả bàn tay hoặc đồ vật — KHÔNG vẽ mặt người].
 3. `close-1.png` (**1024×1024**): [mô tả cận cảm xúc của Minthư / Jue / hai người]. Chừa khoảng **30%** một bên thoáng để đặt bóng thoại.

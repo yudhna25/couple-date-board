@@ -8,7 +8,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import {
+  assertRomanceDateVibes,
   DATE_VIBES,
+  detectShotCollisions,
   EMPTY_MANIFEST,
   mergePanelSetIntoManifest,
   normalizeKeywords,
@@ -19,6 +21,8 @@ import {
   SHOT_SPECS,
   SHOT_TYPES,
   STAGE_VIBES,
+  STYLE_MAX_SIDE,
+  validateMangaStyle,
   validateOpaqueAndFullBleed,
   validateSetId,
 } from './panel-set-lib.mjs';
@@ -33,28 +37,53 @@ export const DEFAULT_MANIFEST_PATH = path.join(repoRoot, 'src', 'worlds', 'anime
 export const DEFAULT_PANELS_DIR = path.join(repoRoot, 'public', 'worlds', 'anime', 'panels');
 
 /**
+ * Encodes an auto-oriented opaque raster file or buffer as WebP at or below `maxBytes`,
+ * returning the WebP buffer along with its actual encoded width and height.
+ * @param {string | Buffer} input
+ * @param {number} [maxBytes]
+ * @returns {Promise<{ buffer: Buffer; width: number; height: number }>}
+ */
+export async function encodeWebpWithMeta(input, maxBytes = MAX_WEBP_BYTES) {
+  const sourceBuffer = typeof input === 'string' ? readFileSync(input) : input;
+  const label = typeof input === 'string' ? path.basename(input) : 'image';
+  const { data: rawData, info: rawInfo } = await sharp(sourceBuffer)
+    .rotate()
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  let smallest = Infinity;
+  for (const scale of SCALE_STEPS) {
+    for (const quality of QUALITY_STEPS) {
+      let pipeline = sharp(rawData, {
+        raw: { width: rawInfo.width, height: rawInfo.height, channels: rawInfo.channels },
+      });
+      if (scale < 1) {
+        pipeline = pipeline.resize({ width: Math.round(rawInfo.width * scale) });
+      }
+      const { data: buffer, info: outInfo } = await pipeline
+        .webp({ quality, effort: 6 })
+        .toBuffer({ resolveWithObject: true });
+      if (buffer.length < smallest) smallest = buffer.length;
+      if (buffer.length <= maxBytes) {
+        return { buffer, width: outInfo.width, height: outInfo.height };
+      }
+    }
+  }
+  throw new Error(
+    `Ảnh "${label}" vượt quá ${maxBytes} bytes khi nén WebP (nhỏ nhất: ${smallest} bytes).`
+  );
+}
+
+/**
  * Encodes an opaque raster file as WebP at or below `maxBytes`.
  * @param {string} filePath
  * @param {number} [maxBytes]
  * @returns {Promise<Buffer>}
  */
 export async function encodeWebpWithinBudget(filePath, maxBytes = MAX_WEBP_BYTES) {
-  let smallest = Infinity;
-  const { width = 0 } = await sharp(filePath).metadata();
-  for (const scale of SCALE_STEPS) {
-    for (const quality of QUALITY_STEPS) {
-      const buffer = await sharp(filePath)
-        .removeAlpha()
-        .resize({ width: Math.round(width * scale) })
-        .webp({ quality, effort: 6 })
-        .toBuffer();
-      if (buffer.length < smallest) smallest = buffer.length;
-      if (buffer.length <= maxBytes) return buffer;
-    }
-  }
-  throw new Error(
-    `Ảnh "${path.basename(filePath)}" vượt quá ${maxBytes} bytes khi nén WebP (nhỏ nhất: ${smallest} bytes).`
-  );
+  const { buffer } = await encodeWebpWithMeta(filePath, maxBytes);
+  return buffer;
 }
 
 /**
@@ -142,12 +171,15 @@ export async function addPanelSet(options) {
         : undefined;
 
   let dateVibes = options.dateVibes;
+  let dateVibesSource = '--date-vibes';
   if (dateVibes === undefined && metaJson && 'dateVibes' in metaJson) {
+    dateVibesSource = 'meta.dateVibes';
     dateVibes =
       metaJson.dateVibes === null
         ? null
         : parseVibeList(/** @type {string[]} */ (metaJson.dateVibes), DATE_VIBES, 'meta.dateVibes');
   }
+  assertRomanceDateVibes(id, dateVibes, dateVibesSource);
 
   const entries = readdirSync(folder, { withFileTypes: true })
     .filter((e) => e.isFile())
@@ -166,6 +198,10 @@ export async function addPanelSet(options) {
     );
   }
 
+  const targetDir = path.join(panelsDir, id);
+  const existingOutputFiles = existsSync(targetDir) ? readdirSync(targetDir) : [];
+  detectShotCollisions(shotFiles, existingSet, existingOutputFiles);
+
   // Validate and convert every image in memory before writing anything to disk.
   const shots = /** @type {Record<'wide' | 'insert' | 'close' | 'tall', any[]>} */ ({
     wide: [],
@@ -179,8 +215,10 @@ export async function addPanelSet(options) {
 
   for (const { filename, shot, outFile } of shotFiles) {
     const filePath = path.join(folder, filename);
+    const inputBuffer = readFileSync(filePath);
     const expected = SHOT_SPECS[shot];
-    const { data, info } = await sharp(filePath)
+    const { data, info } = await sharp(inputBuffer)
+      .rotate()
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
@@ -196,22 +234,37 @@ export async function addPanelSet(options) {
       throw new Error(`Ảnh "${filename}" không đạt: ${check.reason}`);
     }
 
+    const { data: grayData, info: grayInfo } = await sharp(inputBuffer)
+      .rotate()
+      .removeAlpha()
+      .greyscale()
+      .resize({ width: STYLE_MAX_SIDE, height: STYLE_MAX_SIDE, fit: 'inside' })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const styleCheck = validateMangaStyle({
+      data: grayData,
+      width: grayInfo.width,
+      height: grayInfo.height,
+    });
+    if (!styleCheck.ok) {
+      throw new Error(`Ảnh "${filename}" không đạt: ${styleCheck.reason}`);
+    }
+
     const { focus, safe } = resolveShotMeta(shot, filename, outFile, metaJson);
-    const buffer = await encodeWebpWithinBudget(filePath, maxBytes);
+    const encoded = await encodeWebpWithMeta(inputBuffer, maxBytes);
     pendingWrites.push({
-      outPath: path.join(panelsDir, id, outFile),
-      buffer,
+      outPath: path.join(targetDir, outFile),
+      buffer: encoded.buffer,
     });
     shots[shot].push({
       src: `${id}/${outFile}`,
-      w: expected.w,
-      h: expected.h,
+      w: encoded.width,
+      h: encoded.height,
       focus,
       safe,
     });
   }
 
-  const targetDir = path.join(panelsDir, id);
   mkdirSync(targetDir, { recursive: true });
   for (const { outPath, buffer } of pendingWrites) {
     writeFileSync(outPath, buffer);
@@ -244,12 +297,13 @@ function usageText() {
     '',
     'Tùy chọn:',
     '  --stage-vibes <list>   food,move,main,chill,surprise',
-    '  --date-vibes <list>    serious,relax,chill,cocktail,travel,spicy_30 (hoặc null)',
+    '  --date-vibes <list>    serious,relax,chill,cocktail,travel,spicy_30 (hoặc null; riêng "romance" luôn khóa ở spicy_30)',
     '  --manifest <path>      Mặc định: src/worlds/anime/panels.manifest.json',
     '  --panels-dir <path>    Mặc định: public/worlds/anime/panels',
     '',
     'Quy ước ảnh: wide-* (1536x1024), insert-* (1024x1024), close-* (1024x1024), tall-* (1024x1536).',
-    'Ảnh phải không trong suốt (opaque) và tràn mép (full-bleed).',
+    'Tên file dùng ASCII không dấu (ví dụ: wide-bai-bien.png), tự xoay EXIF trước khi kiểm tra.',
+    'Ảnh phải không trong suốt (opaque), tràn mép (full-bleed), và đạt cổng phong cách (edge% >= 10, smoothMid% <= 8).',
   ].join('\n');
 }
 
