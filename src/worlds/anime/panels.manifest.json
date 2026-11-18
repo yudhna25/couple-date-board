@@ -17,57 +17,9 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [
-          {
-            "src": "fine-dining/wide-1.webp",
-            "w": 1536,
-            "h": 1024,
-            "focus": [
-              0.6,
-              0.7
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.35
-            ]
-          }
-        ],
-        "insert": [
-          {
-            "src": "fine-dining/insert-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.5,
-              0.5
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.3
-            ]
-          }
-        ],
-        "close": [
-          {
-            "src": "fine-dining/close-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.65,
-              0.45
-            ],
-            "safe": [
-              0,
-              0,
-              0.3,
-              1
-            ]
-          }
-        ],
+        "wide": [],
+        "insert": [],
+        "close": [],
         "tall": []
       }
     },
@@ -106,23 +58,7 @@
             ]
           }
         ],
-        "close": [
-          {
-            "src": "meal/sc-food-munch.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.73,
-              0.38
-            ],
-            "safe": [
-              0,
-              0.05,
-              0.3,
-              0.46
-            ]
-          }
-        ],
+        "close": [],
         "tall": []
       }
     },
@@ -139,8 +75,40 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
+        "wide": [
+          {
+            "src": "hotpot-bbq/wide-1.webp",
+            "w": 1536,
+            "h": 1024,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "hotpot-bbq/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
         "close": [],
         "tall": []
       }
@@ -161,8 +129,40 @@
       "dateVibes": null,
       "shots": {
         "wide": [],
-        "insert": [],
-        "close": [],
+        "insert": [
+          {
+            "src": "cafe/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "cafe/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -199,23 +199,7 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [
-          {
-            "src": "cinema/sc-cinema.webp",
-            "w": 1536,
-            "h": 1024,
-            "focus": [
-              0.54,
-              0.68
-            ],
-            "safe": [
-              0.43,
-              0.02,
-              0.4,
-              0.35
-            ]
-          }
-        ],
+        "wide": [],
         "insert": [],
         "close": [],
         "tall": []
@@ -254,23 +238,7 @@
           }
         ],
         "close": [],
-        "tall": [
-          {
-            "src": "museum/tall-1.webp",
-            "w": 1024,
-            "h": 1536,
-            "focus": [
-              0.5,
-              0.35
-            ],
-            "safe": [
-              0,
-              0.66,
-              1,
-              0.34
-            ]
-          }
-        ]
+        "tall": []
       }
     },
     {
@@ -326,23 +294,7 @@
             ]
           }
         ],
-        "insert": [
-          {
-            "src": "park/insert-hands.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.5,
-              0.5
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.3
-            ]
-          }
-        ],
+        "insert": [],
         "close": [],
         "tall": []
       }
@@ -363,57 +315,9 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [
-          {
-            "src": "beach/wide-1.webp",
-            "w": 1536,
-            "h": 1024,
-            "focus": [
-              0.6,
-              0.7
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.35
-            ]
-          }
-        ],
-        "insert": [
-          {
-            "src": "beach/insert-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.5,
-              0.5
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.3
-            ]
-          }
-        ],
-        "close": [
-          {
-            "src": "beach/close-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.65,
-              0.45
-            ],
-            "safe": [
-              0,
-              0,
-              0.3,
-              1
-            ]
-          }
-        ],
+        "wide": [],
+        "insert": [],
+        "close": [],
         "tall": []
       }
     },
@@ -686,57 +590,9 @@
       ],
       "dateVibes": null,
       "shots": {
-        "wide": [
-          {
-            "src": "anniversary/wide-1.webp",
-            "w": 1536,
-            "h": 1024,
-            "focus": [
-              0.6,
-              0.7
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.35
-            ]
-          }
-        ],
-        "insert": [
-          {
-            "src": "anniversary/insert-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.5,
-              0.5
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.3
-            ]
-          }
-        ],
-        "close": [
-          {
-            "src": "anniversary/close-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.65,
-              0.45
-            ],
-            "safe": [
-              0,
-              0,
-              0.3,
-              1
-            ]
-          }
-        ],
+        "wide": [],
+        "insert": [],
+        "close": [],
         "tall": []
       }
     },
@@ -751,57 +607,9 @@
         "spicy_30"
       ],
       "shots": {
-        "wide": [
-          {
-            "src": "romance/wide-1.webp",
-            "w": 1536,
-            "h": 1024,
-            "focus": [
-              0.6,
-              0.7
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.35
-            ]
-          }
-        ],
-        "insert": [
-          {
-            "src": "romance/insert-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.5,
-              0.5
-            ],
-            "safe": [
-              0,
-              0,
-              0.4,
-              0.3
-            ]
-          }
-        ],
-        "close": [
-          {
-            "src": "romance/close-1.webp",
-            "w": 1024,
-            "h": 1024,
-            "focus": [
-              0.65,
-              0.45
-            ],
-            "safe": [
-              0,
-              0,
-              0.3,
-              1
-            ]
-          }
-        ],
+        "wide": [],
+        "insert": [],
+        "close": [],
         "tall": []
       }
     },

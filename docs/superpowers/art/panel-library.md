@@ -2,6 +2,27 @@
 
 Nguồn: spec `2026-11-18-manga-page-grammar-design.md`, mục 4bis và 4ter. Họa sĩ là Codex (`gpt-6.2-sol`, xhigh). Claude duyệt từng tranh. Jue có thể thêm bộ tranh mới bằng `scripts/add-panel-set.mjs`.
 
+## Hợp đồng phong cách manga (bắt buộc, Jue yêu cầu ngày 18/11)
+
+**Vì sao có mục này.** Đợt 2–3 có nhiều tranh lọt qua dù tô xám mượt như ảnh chụp đen trắng: tay đan nhau, ôm trong khách sạn, đi dạo bờ biển, hai đôi chân. Nguyên nhân là Claude chỉ soát nội dung, không soát nét vẽ. Từ nay một tranh **chỉ được vào thư viện khi qua cả hai cổng** dưới đây.
+
+**Cổng 1 · Đo tự động** bằng `stylemetric`:
+- `edge%` ≥ 10: tỉ lệ nét mực sắc.
+- `smoothMid%` ≤ 8: tỉ lệ mảng xám chuyển mượt.
+- Chuẩn được lấy từ các trang manga Jue gửi. Ở các trang đó, `edge%` từ 11,5 đến 22,2 và `smoothMid%` hầu hết dưới 5. Tranh bị Jue chê có `edge%` từ 5,7 đến 9.
+
+**Cổng 2 · Soát bằng mắt**, đặt cạnh `style-manga-1/2.webp` (trang manga Jue gửi). Đủ cả 8 điều:
+1. **Nét trước.** Mọi hình đều có viền mực đen sắc, nét G-pen có đậm nhạt. Tóc vẽ bằng sợi mực, chừa vệt sáng trắng, không tô xám.
+2. **Xám chỉ là tông chấm hoặc gạch nét.** Tông chấm phẳng, đều, có mép rõ, tối đa 2–3 mật độ; nếu chuyển độ thì bằng chấm to nhỏ dần.
+3. **Cấm hoàn toàn:** airbrush, cọ mềm, xám chuyển mượt, đổ bóng kiểu ảnh, hạt film, mờ hậu cảnh, bokeh, quầng sáng ống kính, và chất liệu tả thực (lỗ chân lông, nhung, kim loại bóng loáng).
+4. **Giá trị sáng tối.** Giấy trắng chiếm phần lớn; đen đặc (ベタ) dùng cho tóc, mảng tối của quần áo và cảnh đêm.
+5. **Mặt sạch.** Mặt giữ trắng, gần như không phủ tông; má hồng vẽ bằng gạch chéo (斜線), không tô xám.
+6. **Nền vẽ bằng nét.** Nền dựng bằng nét thước và phối cảnh. Trời để trắng, phủ tông phẳng hoặc vẽ vạch hiệu ứng, không có trời kiểu ảnh.
+7. **Ánh sáng bằng nét.** Ánh sáng thể hiện bằng vùng trắng chừa lại và vạch hiệu ứng, không dùng quầng sáng.
+8. **Nhân vật đúng tuổi.** Hai bạn là người lớn ngoài 20, mặc đồ đi hẹn bình thường. Không mặc đồng phục học sinh.
+
+Tranh trượt một cổng là vẽ lại, không có ngoại lệ. Script `add-panel-set` cũng chạy Cổng 1 với bộ tranh Jue tự thêm.
+
 ## Quy ước chung cho mọi tranh
 
 **Phong cách.** Trang manga in: nét G-pen, mảng đen đặc (ベタ), tông chấm, gạch nét.
