@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "id": "fine-dining",
+      "label": "Fine dining",
+      "keywords": ["fine dining", "nha hang", "steak", "bit tet", "ruou vang", "wine", "omakase", "set menu"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "meal",
+      "label": "Ăn quán",
+      "keywords": ["an", "quan", "bun", "pho", "com", "mi", "banh"],
+      "stageVibes": ["food"],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [{ "src": "meal/sc-food-munch.webp", "w": 1024, "h": 1024, "focus": [0.73, 0.38], "safe": [0, 0.05, 0.3, 0.46] }],
+        "tall": []
+      }
+    },
+    {
+      "id": "hotpot-bbq",
+      "label": "Lẩu, nướng, buffet",
+      "keywords": ["lau", "nuong", "bbq", "buffet", "hotpot"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "cafe",
+      "label": "Cà phê, trà sữa",
+      "keywords": ["ca phe", "cafe", "coffee", "tra sua", "tra", "highlands", "phuc long"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "night-market",
+      "label": "Ăn vặt, chợ đêm",
+      "keywords": ["an vat", "cho dem", "pho di bo", "xien"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "cinema",
+      "label": "Xem phim",
+      "keywords": ["phim", "rap", "cgv", "lotte", "galaxy", "bhd", "cinema"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [{ "src": "cinema/sc-cinema.webp", "w": 1536, "h": 1024, "focus": [0.54, 0.68], "safe": [0.43, 0.02, 0.4, 0.35] }],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "museum",
+      "label": "Bảo tàng, triển lãm",
+      "keywords": ["bao tang", "trien lam", "gallery", "exhibition"],
+      "stageVibes": ["main"],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "shopping",
+      "label": "Mua sắm",
+      "keywords": ["mua sam", "shopping", "vincom", "aeon", "mall", "trung tam thuong mai"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "park",
+      "label": "Công viên, đi dạo",
+      "keywords": ["cong vien", "di dao", "dao", "ho", "bo ke", "song"],
+      "stageVibes": ["chill"],
+      "dateVibes": null,
+      "shots": {
+        "wide": [{ "src": "park/sc-chill-back.webp", "w": 1536, "h": 1024, "focus": [0.58, 0.68], "safe": [0, 0, 0.4, 0.35] }],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "beach",
+      "label": "Biển",
+      "keywords": ["bien", "bai", "vung tau", "nha trang", "da nang", "phu quoc", "quy nhon", "sea"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "ride",
+      "label": "Đi xe máy",
+      "keywords": ["don", "cho", "xe may", "di xe", "ve nha"],
+      "stageVibes": ["move"],
+      "dateVibes": null,
+      "shots": {
+        "wide": [{ "src": "ride/sc-move-wide.webp", "w": 1536, "h": 1024, "focus": [0.68, 0.7], "safe": [0, 0, 0.4, 0.35] }],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "travel",
+      "label": "Đi xa",
+      "keywords": ["du lich", "san bay", "may bay", "xe khach", "tau", "da lat", "sapa", "homestay"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "stay",
+      "label": "Khách sạn, resort",
+      "keywords": ["khach san", "resort", "check-in", "villa"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "music",
+      "label": "Karaoke, concert",
+      "keywords": ["karaoke", "hat", "concert", "nhac", "live", "show"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "play",
+      "label": "Game, khu vui chơi",
+      "keywords": ["game", "arcade", "khu vui choi", "gap thu", "du quay", "cong vien giai tri"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "photo",
+      "label": "Chụp ảnh",
+      "keywords": ["chup anh", "photobooth", "studio", "photo"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "active",
+      "label": "Thể thao, trekking",
+      "keywords": ["the thao", "gym", "boi", "cau long", "trekking", "leo nui", "chay"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "home",
+      "label": "Ở nhà, nấu ăn",
+      "keywords": ["o nha", "nau an", "nau", "netflix", "nha"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "spa",
+      "label": "Spa, nghỉ ngơi",
+      "keywords": ["spa", "massage", "goi dau", "nghi", "ngu", "thu gian"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "rooftop-bar",
+      "label": "Rooftop, bar, ngắm đêm",
+      "keywords": ["rooftop", "bar", "cocktail", "pub", "ngam dem", "sky"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "festival",
+      "label": "Lễ hội, pháo hoa",
+      "keywords": ["le hoi", "phao hoa", "countdown", "tet", "trung thu", "noel", "giang sinh"],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "anniversary",
+      "label": "Kỷ niệm, sinh nhật, quà",
+      "keywords": ["ky niem", "anniversary", "sinh nhat", "qua", "bat ngo", "cau hon", "valentine"],
+      "stageVibes": ["surprise"],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "romance",
+      "label": "30 sắc thái",
+      "keywords": [],
+      "stageVibes": [],
+      "dateVibes": ["spicy_30"],
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [],
+        "tall": []
+      }
+    },
+    {
+      "id": "emotion",
+      "label": "Cảm xúc dùng chung",
+      "keywords": [],
+      "stageVibes": [],
+      "dateVibes": null,
+      "shots": {
+        "wide": [],
+        "insert": [],
+        "close": [{ "src": "emotion/close-band-eyes.webp", "w": 1536, "h": 768, "focus": [0.5, 0.54], "safe": [0, 0, 0, 0] }],
+        "tall": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  classifyStage, directScenes, normalise, type PanelImage, type PanelSet, type SceneState, type StoryboardManifest,
+} from '@/lib/manga-storyboard';
+import type { StageVibe } from '@/types/domain';
+import animeManifest from '@/worlds/anime/panels.manifest.json';
+
+const classifications: (Partial<PanelSet> & { id: string })[] = [
+  { id: 'meal', keywords: ['an', 'quan'], stageVibes: ['food'] },
+  { id: 'cinema', keywords: ['phim', 'cgv'] },
+  { id: 'park', keywords: ['di dao', 'cong vien'], stageVibes: ['chill'] },
+  { id: 'museum', keywords: ['bao tang'], stageVibes: ['main'] },
+  { id: 'anniversary', keywords: ['sinh nhat'], stageVibes: ['surprise'] },
+  { id: 'ride', keywords: ['don'], stageVibes: ['move'] },
+  { id: 'beach', keywords: ['bien', 'vung tau'] },
+  { id: 'travel', keywords: ['tau'] },
+  { id: 'cafe', keywords: ['ca phe'] },
+  { id: 'rooftop-bar', keywords: ['bar'] },
+  { id: 'romance', keywords: ['om nhau'], dateVibes: ['spicy_30'] },
+  { id: 'emotion' },
+];
+
+const manifest: StoryboardManifest = {
+  version: 1,
+  sets: classifications.map((set) => ({
+    label: set.id, keywords: [], stageVibes: [], dateVibes: null,
+    shots: { wide: [], insert: [], close: [], tall: [] }, ...set,
+  })),
+};
+
+const stage = (id: string, vibe: StageVibe = 'main', title = 'Một chặng') => ({ id, vibe, title });
+const statesFor = (count: number, live = -1): SceneState[] =>
+  Array.from({ length: count }, (_, i) => i === live ? 'live' : i < live ? 'past' : 'upcoming');
+const art = (src: string, safe: readonly number[] = [0.1, 0.2, 0.4, 0.35]): PanelImage => ({
+  src, w: 1000, h: 1000, focus: [0.6, 0.6], safe,
+});
+const withArt = (shots: Record<string, Partial<PanelSet['shots']>>): StoryboardManifest => ({
+  ...manifest,
+  sets: manifest.sets.map((set) => ({ ...set, shots: { ...set.shots, ...shots[set.id] } })),
+});
+
+describe('manga storyboard', () => {
+  it('normalises Vietnamese case and accents, including đ', () => {
+    expect(normalise('ĐI BIỂN Vũng Tàu')).toBe('di bien vung tau');
+    expect(normalise('Đón em ở Đà Lạt'.normalize('NFD'))).toBe('don em o da lat');
+  });
+
+  it('matches whole normalised keywords in the title before the location', () => {
+    expect(classifyStage({ title: 'Đi biển Vũng Tàu', locationName: 'CGV', vibe: 'main' }, null, manifest)).toBe('beach');
+    expect(classifyStage({ title: 'Chặng A', locationName: 'Bảo tàng', vibe: 'move' }, null, manifest)).toBe('museum');
+    expect(classifyStage({ title: 'Quán cà phê', vibe: 'food' }, null, manifest)).toBe('cafe');
+    expect(classifyStage({ title: 'Xem phim & đi dạo', vibe: 'main' }, null, manifest)).toBe('cinema');
+    expect(classifyStage({ title: 'Bạn bè', vibe: 'chill' }, null, manifest)).toBe('park');
+  });
+
+  it('uses the five vibe defaults in the absence of a match and emotion when a default is missing', () => {
+    for (const [vibe, id] of [
+      ['food', 'meal'], ['move', 'ride'], ['main', 'museum'], ['chill', 'park'], ['surprise', 'anniversary'],
+    ] as const) {
+      expect(classifyStage({ title: '', vibe }, 'serious', manifest)).toBe(id);
+    }
+    expect(classifyStage({ title: '', vibe: 'main' }, null, { ...manifest, sets: [] })).toBe('emotion');
+  });
+
+  it('gates romance by date vibe and prefers rooftop-bar for Cocktail day', () => {
+    for (const dateVibe of [null, 'serious', 'relax', 'chill', 'cocktail', 'travel'] as const) {
+      expect(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, dateVibe, manifest)).not.toBe('romance');
+    }
+    expect(classifyStage({ title: 'Ôm nhau', vibe: 'main' }, 'spicy_30', manifest)).toBe('romance');
+    expect(classifyStage({ title: 'Chặng A', vibe: 'main' }, 'spicy_30', manifest)).toBe('romance');
+    expect(classifyStage({ title: 'Quán cà phê & bar', vibe: 'food' }, 'cocktail', manifest)).toBe('rooftop-bar');
+  });
+
+  it('keeps stage order and gives only live scenes a third panel, even with empty shots', () => {
+    expect(directScenes({ stages: [], states: [], dateVibe: null, seed: 7, manifest })).toEqual([]);
+    const stages = [stage('museum')];
+    for (const state of ['upcoming', 'live', 'past'] as const) {
+      const [scene] = directScenes({ stages, states: [state], dateVibe: null, seed: 7, manifest });
+      expect(scene).toMatchObject({ stageId: 'museum', state });
+      expect(scene.rows.flatMap((row) => row.panels)).toHaveLength(state === 'live' ? 3 : 2);
+    }
+  });
+
+  it('varies consecutive openings, shots and row splits over 12 stages', () => {
+    const stages = Array.from({ length: 12 }, (_, i) => stage(String(i), i < 6 ? 'move' : 'chill'));
+    const scenes = directScenes({ stages, states: statesFor(12, 4), dateVibe: null, seed: 7, manifest });
+    expect(scenes.map((scene) => scene.stageId)).toEqual(stages.map(({ id }) => id));
+    const rows = scenes.flatMap((scene) => scene.rows);
+    const shots = rows.flatMap((row) => row.panels.map((panel) => panel.shot));
+    for (let i = 1; i < rows.length; i++) expect(rows[i].split).not.toBe(rows[i - 1].split);
+    for (let i = 2; i < shots.length; i++) expect(new Set(shots.slice(i - 2, i + 1)).size).toBeGreaterThan(1);
+    for (let i = 1; i < scenes.length; i++) {
+      expect(scenes[i].rows[0].panels[0].shot).not.toBe(scenes[i - 1].rows[0].panels[0].shot);
+    }
+    for (const [i, scene] of scenes.entries()) {
+      for (const row of scene.rows.filter((row) => row.split !== 'full')) {
+        expect(row.gutter).toBe(i < 6 ? 'diagonal' : 'straight');
+      }
+    }
+  });
+
+  it('keeps base rows steady as stages move from upcoming to live to past', () => {
+    const stages = [stage('one', 'move'), stage('two', 'main'), stage('three', 'chill')];
+    const input = { stages, dateVibe: null, seed: 'a day', manifest: withArt({
+      ride: { wide: [art('ride/street.webp')] },
+      museum: { insert: [art('museum/tickets.webp')], tall: [art('museum/hall.webp')] },
+      park: { wide: [art('park/back.webp')] },
+      emotion: { close: [art('emotion/eyes.webp')] },
+    }) };
+    const before = directScenes({ ...input, states: statesFor(3) });
+    for (let live = 0; live <= stages.length; live++) {
+      const current = { ...input, states: statesFor(3, live) };
+      const scenes = directScenes(current);
+      expect(scenes).toEqual(directScenes(current));
+      expect(scenes.map((scene) => scene.rows[0])).toEqual(before.map((scene) => scene.rows[0]));
+    }
+  });
+
+  it('uses the live set’s tall image full-bleed after the two lead-in panels', () => {
+    const tickets = art('museum/tickets.webp');
+    const eyes = art('emotion/eyes.webp');
+    const hall = art('museum/hall.webp');
+    const [scene] = directScenes({
+      stages: [stage('museum')], states: ['live'], dateVibe: null, seed: 7,
+      manifest: withArt({ museum: { insert: [tickets], tall: [hall] }, emotion: { close: [eyes] } }),
+    });
+    expect(scene.rows[0].panels).toMatchObject([{ shot: 'insert', image: tickets }, { shot: 'close', image: eyes }]);
+    expect(scene.rows[1]).toMatchObject({ split: 'full', panels: [{ shot: 'tall', image: hall }] });
+  });
+
+  it('uses emotion for missing shots and never reuses a path, even across sets', () => {
+    const blush = art('emotion/blush.webp');
+    const scenes = directScenes({
+      stages: [stage('film', 'main', 'Xem phim'), stage('museum'), stage('another')],
+      states: statesFor(3, 1), dateVibe: null, seed: 5,
+      manifest: withArt({ cinema: { wide: [art('cinema/theatre.webp')], close: [blush] }, emotion: { close: [blush] } }),
+    });
+    const panels = scenes.flatMap((scene) => scene.rows.flatMap((row) => row.panels));
+    const paths = panels.flatMap((panel) => panel.image ? [panel.image.src] : []);
+    expect(paths).toEqual(['cinema/theatre.webp', 'emotion/blush.webp']);
+    expect(panels.filter((panel) => panel.image === null)).toHaveLength(5);
+  });
+
+  it('varies equally suitable artwork by seed', () => {
+    const inputs = {
+      stages: [stage('park', 'chill')], states: statesFor(1), dateVibe: null,
+      manifest: withArt({ park: { wide: [art('park/day.webp'), art('park/night.webp')] } }),
+    };
+    const choices = Array.from({ length: 12 }, (_, seed) => directScenes({ ...inputs, seed })[0].rows[0].panels[0].image?.src);
+    expect(new Set(choices)).toEqual(new Set(['park/day.webp', 'park/night.webp']));
+  });
+
+  it('keeps each lettering slot inside its panel’s safe area and clear of other slots', () => {
+    const [scene] = directScenes({
+      stages: [{
+        ...stage('park', 'chill'), description: 'Nhớ mang nước',
+        todos: [{ id: 'bag', text: 'Xếp túi', doneByA: false, doneByB: false }],
+      }],
+      states: ['upcoming'], dateVibe: null, seed: 4,
+      manifest: withArt({ park: { wide: [art('park/day.webp')], close: [art('park/reaction.webp')] } }),
+    });
+    const [opener, detail] = scene.rows[0].panels;
+    expect(opener.slots.caption).toBeTruthy();
+    expect(detail.slots).toMatchObject({ kakimoji: expect.any(Array), balloon: expect.any(Array), cloud: expect.any(Array) });
+    for (const panel of [opener, detail]) {
+      const [left, top, width, height] = panel.image!.safe;
+      let lastBottom = top;
+      for (const rect of Object.values(panel.slots)) {
+        const [x, y, w, h] = rect!;
+        expect(w).toBeGreaterThan(0);
+        expect(h).toBeGreaterThan(0);
+        expect(x).toBeGreaterThanOrEqual(left);
+        expect(y).toBeGreaterThanOrEqual(lastBottom);
+        expect(x + w).toBeLessThanOrEqual(left + width);
+        expect(y + h).toBeLessThanOrEqual(top + height);
+        lastBottom = y + h;
+      }
+    }
+  });
+
+  it('keeps lettering off edge-to-edge eyes and gives notes a narration slot', () => {
+    const [scene] = directScenes({
+      stages: [{ ...stage('museum'), description: 'Mang nước nha' }], states: ['upcoming'],
+      dateVibe: null, seed: 7,
+      manifest: withArt({
+        museum: { insert: [art('museum/tickets.webp')] },
+        emotion: { close: [art('emotion/eyes.webp', [0, 0, 0, 0])] },
+      }),
+    });
+    expect(scene.rows[0].panels[0].slots.caption).toBeTruthy();
+    expect(scene.rows[0].panels[1].slots).toEqual({ balloon: null });
+  });
+
+  it('uses each real photo once and only in a past close or insert panel', () => {
+    const photos = new Map([
+      ['past', ['/api/media/log/one']], ['second-past', ['/api/media/log/one']],
+      ['live', ['/api/media/log/two']], ['upcoming', ['/api/media/log/three']],
+    ]);
+    const [past, secondPast, live, upcoming] = directScenes({
+      stages: Array.from(photos.keys(), (id) => stage(id)), states: statesFor(4, 2),
+      dateVibe: null, seed: 7, manifest, photos,
+    });
+    expect(past.rows[0].panels[0].slots.caption).toBeTruthy();
+    expect(past.rows[0].panels[1]).toEqual({
+      shot: 'close', photo: '/api/media/log/one', slots: { kakimoji: null },
+    });
+    for (const scene of [secondPast, live, upcoming]) {
+      expect(scene.rows.flatMap((row) => row.panels).some((panel) => panel.photo)).toBe(false);
+    }
+  });
+});
+
+describe('Anime panel manifest', () => {
+  it('registers the 23 activities plus emotion and the specified defaults', () => {
+    const library: StoryboardManifest = animeManifest;
+    expect(library.version).toBe(1);
+    expect(library.sets.map(({ id }) => id).sort()).toEqual([
+      'active', 'anniversary', 'beach', 'cafe', 'cinema', 'emotion', 'festival', 'fine-dining',
+      'home', 'hotpot-bbq', 'meal', 'museum', 'music', 'night-market', 'park', 'photo', 'play',
+      'ride', 'romance', 'rooftop-bar', 'shopping', 'spa', 'stay', 'travel',
+    ]);
+    expect(library.sets.filter(({ dateVibes }) => dateVibes !== null).map(({ id, dateVibes }) => [id, dateVibes]))
+      .toEqual([['romance', ['spicy_30']]]);
+    const defaults = Object.fromEntries(library.sets.flatMap(({ id, stageVibes }) => stageVibes.map((vibe) => [vibe, id])));
+    expect(defaults).toEqual({ food: 'meal', move: 'ride', main: 'museum', chill: 'park', surprise: 'anniversary' });
+    for (const set of library.sets) {
+      expect(set.keywords.every((keyword) => keyword === normalise(keyword))).toBe(true);
+    }
+  });
+
+  it('points to WebPs under the size cap and keeps the eye band under emotion close', () => {
+    const library: StoryboardManifest = animeManifest;
+    const images = library.sets.flatMap(({ shots }) => Object.values(shots).flat());
+    expect(images.map(({ src }) => src)).toEqual(expect.arrayContaining([
+      'ride/sc-move-wide.webp', 'emotion/close-band-eyes.webp', 'meal/sc-food-munch.webp',
+      'park/sc-chill-back.webp', 'cinema/sc-cinema.webp',
+    ]));
+    expect(library.sets.find(({ id }) => id === 'emotion')?.shots.close[0].src).toBe('emotion/close-band-eyes.webp');
+    for (const { src, w, h, focus, safe } of images) {
+      const file = readFileSync(new URL(`../public/worlds/anime/panels/${src}`, import.meta.url));
+      expect(file.subarray(8, 12).toString()).toBe('WEBP');
+      expect(file.length).toBeLessThanOrEqual(200_000);
+      expect(Math.max(w, h)).toBeLessThanOrEqual(1536);
+      expect(focus).toHaveLength(2);
+      expect(safe).toHaveLength(4);
+      expect([...focus, ...safe].every((fraction) => fraction >= 0 && fraction <= 1)).toBe(true);
+      expect(safe[0] + safe[2]).toBeLessThanOrEqual(1);
+      expect(safe[1] + safe[3]).toBeLessThanOrEqual(1);
+    }
+  });
+});
