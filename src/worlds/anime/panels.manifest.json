@@ -17,9 +17,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "fine-dining/wide-1.webp",
+            "w": 1344,
+            "h": 896,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "fine-dining/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "fine-dining/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -314,9 +362,57 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "beach/wide-1.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "beach/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "beach/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -587,9 +683,57 @@
       ],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "anniversary/wide-1.webp",
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "anniversary/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "anniversary/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -604,9 +748,57 @@
         "spicy_30"
       ],
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "romance/wide-1.webp",
+            "w": 1344,
+            "h": 896,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "romance/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "romance/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
