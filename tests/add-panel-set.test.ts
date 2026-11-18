@@ -16,7 +16,7 @@ import {
   validateOpaqueAndFullBleed,
   validateSetId,
 } from '../scripts/panel-set-lib.mjs';
-import { addPanelSet } from '../scripts/add-panel-set.mjs';
+import { addPanelSet, encodeWebpWithinBudget } from '../scripts/add-panel-set.mjs';
 
 const tempDirs: string[] = [];
 function makeTmpDir(prefix = 'add-panel-set-'): string {
@@ -348,4 +348,28 @@ describe('addPanelSet pipeline', () => {
     expect(manifest.sets[0].keywords).toEqual(['ca phe', 'tra sua']);
     expect(existsSync(join(panelsDir, 'cafe', 'insert-1.webp'))).toBe(true);
   });
+});
+
+describe('encodeWebpWithinBudget', () => {
+  it('shrinks screentone-heavy art instead of crushing its quality when full size cannot fit', async () => {
+    // Fine dot noise compresses like real screentone: it will not fit a tight budget at full size.
+    const dir = makeTmpDir();
+    const file = join(dir, 'insert-noise.png');
+    const size = 1024;
+    const raw = Buffer.alloc(size * size * 3);
+    let seed = 7;
+    for (let i = 0; i < size * size; i++) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      raw.fill(seed >>> 24 > 128 ? 24 : 248, i * 3, i * 3 + 3);
+    }
+    await sharp(raw, { raw: { width: size, height: size, channels: 3 } }).png().toFile(file);
+    const fullAtFloor = (await sharp(file).webp({ quality: 46, effort: 6 }).toBuffer()).length;
+    const budget = Math.round(fullAtFloor * 0.55);
+
+    const out = await encodeWebpWithinBudget(file, budget);
+    const meta = await sharp(out).metadata();
+    expect(out.length).toBeLessThanOrEqual(budget);
+    expect(meta.width).toBeLessThan(size);
+    expect(meta.width! / meta.height!).toBeCloseTo(1, 2);
+  }, 60_000);
 });

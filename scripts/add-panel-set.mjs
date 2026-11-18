@@ -24,7 +24,9 @@ import {
 } from './panel-set-lib.mjs';
 
 const MAX_WEBP_BYTES = 200_000;
-const QUALITY_STEPS = [88, 82, 76, 70, 62, 54, 46, 38, 28, 20];
+// Screentone compresses like noise: below ~46 WebP smears the dots, so shrink the image instead.
+const QUALITY_STEPS = [88, 82, 76, 70, 62, 54, 46];
+const SCALE_STEPS = [1, 0.875, 0.75, 0.625, 0.5];
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_MANIFEST_PATH = path.join(repoRoot, 'src', 'worlds', 'anime', 'panels.manifest.json');
@@ -38,13 +40,17 @@ export const DEFAULT_PANELS_DIR = path.join(repoRoot, 'public', 'worlds', 'anime
  */
 export async function encodeWebpWithinBudget(filePath, maxBytes = MAX_WEBP_BYTES) {
   let smallest = Infinity;
-  for (const quality of QUALITY_STEPS) {
-    const buffer = await sharp(filePath)
-      .removeAlpha()
-      .webp({ quality, effort: 6 })
-      .toBuffer();
-    if (buffer.length < smallest) smallest = buffer.length;
-    if (buffer.length <= maxBytes) return buffer;
+  const { width = 0 } = await sharp(filePath).metadata();
+  for (const scale of SCALE_STEPS) {
+    for (const quality of QUALITY_STEPS) {
+      const buffer = await sharp(filePath)
+        .removeAlpha()
+        .resize({ width: Math.round(width * scale) })
+        .webp({ quality, effort: 6 })
+        .toBuffer();
+      if (buffer.length < smallest) smallest = buffer.length;
+      if (buffer.length <= maxBytes) return buffer;
+    }
   }
   throw new Error(
     `Ảnh "${path.basename(filePath)}" vượt quá ${maxBytes} bytes khi nén WebP (nhỏ nhất: ${smallest} bytes).`
