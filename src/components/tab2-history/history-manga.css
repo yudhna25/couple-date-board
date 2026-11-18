@@ -1,5 +1,8 @@
 /* Tab 2 (Lịch hẹn) as a printed manga 目次 contents page — anime world only. */
 :root[data-art-style='anime'] .manga-toc {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 196px);
   color: var(--ink);
   font-family: var(--font-sans);
   overflow-wrap: anywhere;
@@ -266,9 +269,9 @@
 }
 
 :root[data-art-style='anime'] .manga-toc-nombre {
-  margin-top: 14px;
-  font: 600 11px/1 var(--font-display);
-  letter-spacing: 0.1em;
+  margin-top: auto;
+  padding-top: 20px;
+  font: 400 11px/1.25 var(--font-num);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 /* Theme Studio as a manga settings page (設定) — anime world only. Other worlds never show these marks.
    Next loads this file for every tab, so every rule stays inside .theme-studio (other tabs reuse .manga-vjp). */
-.theme-studio :is(.manga-vjp, .manga-kana, .manga-select-seal) {
+.theme-studio :is(.manga-vjp, .manga-kana, .manga-select-seal, .manga-select-status) {
   display: none;
 }
 
@@ -118,6 +118,23 @@
   color: var(--page-spot);
   font: 900 22px/1 var(--font-jp, serif);
   transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+:root[data-art-style='anime'] .theme-studio .manga-select-status {
+  display: inline-flex;
+  position: absolute;
+  top: -10px;
+  right: 45px;
+  align-items: center;
+  padding: 3px 7px;
+  border: 2px solid var(--page-ink);
+  box-shadow: 0 0 0 1.5px var(--page-paper);
+  background: var(--page-ink);
+  color: var(--page-paper);
+  font: 800 11px/1.1 var(--page-sans);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
   pointer-events: none;
 }
 

@@ -51,6 +51,9 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const customColorKeys = accentOnly ? ['--hot'] as const : CUSTOM_COLOR_KEYS;
   const vars = resolveThemeVariables(draft);
   const palettes = getPalettePresets(style);
+  const worldOptions = manga
+    ? (['anime', ...ART_STYLES.filter((key) => key !== 'anime')] as readonly ArtStyle[])
+    : ART_STYLES;
   const adjustedCard = !accentOnly && draft.palettePreset === 'custom'
     && normalizeCustomColor(draft.customVars?.['--card']) !== undefined
     && normalizeCustomColor(draft.customVars?.['--card']) !== vars['--card'];
@@ -167,7 +170,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         <fieldset className="tactile-card" disabled={saving}>
           <legend className="display-title card-title">Thế giới của hai đứa{manga ? <i className="manga-kana" aria-hidden="true">ワールド</i> : null}</legend>
           <div className="art-world-grid">
-            {ART_STYLES.map((key) => {
+            {worldOptions.map((key) => {
               const option = getArtWorld(key);
               const previewVars = resolveThemeVariables({ ...draft, artStyle: key, palettePreset: 'warm_sun', customVars: undefined, fontPair: option.fontPair });
               return (
@@ -180,7 +183,12 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   </span>
                   <span className="art-world-label"><span>{option.label}</span><span className="art-world-check" aria-hidden="true">{style === key ? '✓' : '○'}</span></span>
                   <span id={`${id}-${key}-description`} className="art-world-description">{option.description}</span>
-                  {manga && style === key ? <span className="manga-select-seal" aria-hidden="true">選</span> : null}
+                  {manga && style === key ? (
+                    <>
+                      <span className="manga-select-seal" aria-hidden="true">選</span>
+                      <span className="manga-select-status">ĐANG DÙNG</span>
+                    </>
+                  ) : null}
                 </label>
               );
             })}
@@ -256,7 +264,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   <input type="radio" name="font" value={key} className="visually-hidden" checked={draft.fontPair === key}
                     onChange={() => edit((current) => ({ ...current, fontPair: key }))} />
                   <span className="font-sample" style={{ fontFamily: fontVars['--font-display'] }}>Hẹn hò nhé</span>
-                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `Font của style · ${world.fonts.display}` : fonts.label}</span>
+                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `${manga ? 'Mặc định' : 'Font của style'} · ${world.fonts.display}` : fonts.label}</span>
                 </label>
               );
             })}

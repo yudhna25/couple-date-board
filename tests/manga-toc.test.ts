@@ -160,6 +160,16 @@ describe('Anime CreatedDatesQueue as 目次 contents page', () => {
     expect(html).toMatch(/aria-hidden="true"[^>]*>目次<small>もくじ<\/small>/);
   });
 
+  it('prints the roman page number "i" using the home page .manga-nombre styling', () => {
+    const html = renderQueue('anime', 'partner_a', [pastDate]);
+    expect(html).toMatch(/<div class="[^"]*\bmanga-nombre\b[^"]*\bmanga-toc-nombre\b[^"]*" aria-hidden="true">i<\/div>/);
+    const css = readFileSync('src/components/tab2-history/history-manga.css', 'utf8');
+    const nombreRule = css.match(/\.manga-toc-nombre\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(nombreRule).toContain('var(--font-num)');
+    expect(nombreRule).toContain('margin-top: auto');
+    expect(nombreRule).not.toContain('var(--font-display)');
+  });
+
   it('renders chapter rows with matching chronology 第N話, thumbnails, dotted leaders, dates, and ink buttons', () => {
     const archEarlier: DatePlan = {
       ...archivedDate,

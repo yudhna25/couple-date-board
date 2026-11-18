@@ -1153,6 +1153,13 @@
   gap: 5px;
 }
 
+/* Keep both cast labels clear of the fixed + burst on phones (66px wide at 12px from the right edge). */
+@media (max-width: 899px) {
+  :root[data-art-style='anime'] .manga-character-labels {
+    right: max(14px, calc(88px - (100vw - min(100vw, 440px)) / 2));
+  }
+}
+
 :root[data-art-style='anime'] .manga-character-labels > div {
   max-width: calc(50% - 2.5px);
   padding: 5px 7px;

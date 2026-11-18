@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
-import { getArtWorld } from '@/lib/art-worlds';
+import { ART_STYLES, getArtWorld } from '@/lib/art-worlds';
 import { contrastRatio, getPalettePresets, resolveThemeVariables } from '@/lib/theme';
 import type { ThemeConfig } from '@/types/domain';
 
@@ -22,11 +23,34 @@ describe('Theme studio in the manga world', () => {
     for (const kana of ['ワールド', '特色', '書体']) expect(html).toContain(`<i class="manga-kana" aria-hidden="true">${kana}</i>`);
   });
 
-  it('stamps only the selected world with the 選 seal', () => {
+  it('stamps only the selected world with the 選 seal and a visible ĐANG DÙNG label', () => {
     const html = render('anime');
     expect(html.match(/class="manga-select-seal"/g)).toHaveLength(1);
+    expect(html.match(/class="manga-select-status"/g)).toHaveLength(1);
     const card = html.split('class="art-world-card is-on"')[1].split('</label>')[0];
     expect(card).toContain('<span class="manga-select-seal" aria-hidden="true">選</span>');
+    expect(card).toContain('<span class="manga-select-status">ĐANG DÙNG</span>');
+  });
+
+  it('lists the Anime world card first only while Anime is shown, keeping ART_STYLES order elsewhere', () => {
+    const cardOrder = (html: string) => [...html.matchAll(/<label[^>]*data-art-style="([^"]+)"/g)].map((m) => m[1]);
+    expect(cardOrder(render('anime'))).toEqual(['anime', 'illustration', 'cyberpunk', 'retro', 'lollipop', 'pixel']);
+    for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop']) {
+      expect(cardOrder(render(world)), world).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel']);
+    }
+  });
+
+  it('labels the Anime world font pair Mặc định · Noto Serif while keeping every control and accessible name', () => {
+    const html = render('anime');
+    expect(html).toContain('Mặc định · Noto Serif');
+    expect(html).not.toContain('Font của style · Noto Serif');
+    expect(html).toContain('Xem lại intro');
+    expect(html.match(/name="art-world"/g)).toHaveLength(6);
+    expect(html.match(/name="palette"/g)).toHaveLength(5);
+    expect(html.match(/name="font"/g)).toHaveLength(3);
+    expect(html).toContain('Chữ trên ruy-băng');
+    expect(html.match(/name="scope"/g)).toHaveLength(2);
+    expect(html).toContain('Đã lưu');
   });
 
   it('hands each palette its spot colour for the round screentone swatch', () => {
@@ -44,9 +68,21 @@ describe('Theme studio in the manga world', () => {
   it('adds none of it in other worlds', () => {
     for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop']) {
       const html = render(world);
-      expect(html).not.toMatch(/manga-vjp|manga-kana|manga-select-seal|--sw:|Màu điểm|Trang manga/);
+      expect(html).not.toMatch(/manga-vjp|manga-kana|manga-select-seal|manga-select-status|--sw:|Màu điểm|Trang manga|Mặc định ·|ĐANG DÙNG/);
       expect(html).toMatch(/<legend class="display-title card-title">Bảng màu</);
     }
+  });
+
+  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s theme studio markup byte for byte', (style) => {
+    const html = [
+      render(style),
+      renderToStaticMarkup(React.createElement(ThemeStudioView, {
+        theme: { ...theme(style), palettePreset: 'custom', customVars: { '--bg': '#FFF5F6', '--hot': '#A63748' } } as ThemeConfig,
+        onSaveTheme: async () => {}, onPreviewTheme: () => {}, onReplayIntro: () => {},
+      })),
+    ];
+    const hash = createHash('sha256').update(JSON.stringify(html)).digest('hex');
+    expect(hash).toMatchSnapshot();
   });
 });
 
@@ -92,12 +128,16 @@ describe('Manga spot colours', () => {
 });
 
 describe('Theme studio manga stylesheet', () => {
-  it('styles nothing outside the theme studio, since Next loads it for every tab', () => {
+  it('styles nothing outside the theme studio, keeps >= 11px status text, and hides anime marks outside anime', () => {
     const css = readFileSync('src/components/tab5-theme/theme-studio-manga.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     // Split selector lists on top-level commas only, not the ones inside :is(…).
     const selectors = [...css.matchAll(/([^{}@]+)\{[^{}]*\}/g)].flatMap(([, sel]) => sel.split(/,(?![^()]*\))/).map((one) => one.trim()))
       .filter((sel) => sel && !/^(from|to|\d+%)$/.test(sel));
     expect(selectors.length).toBeGreaterThan(10);
     for (const sel of selectors) expect(sel, sel).toContain('.theme-studio');
+    expect(css).toContain('.manga-select-status');
+    const statusRule = css.match(/\.manga-select-status\s*\{([^}]*)\}/)?.[1] ?? '';
+    const statusPx = Number(statusRule.match(/(?:font-size|font\s*:[^;]*?\b)\s*(\d+(?:\.\d+)?)px/)?.[1] ?? 0);
+    expect(statusPx).toBeGreaterThanOrEqual(11);
   });
 });

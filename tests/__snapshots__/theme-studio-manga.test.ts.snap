@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Theme studio in the manga world > keeps the cyberpunk theme studio markup byte for byte 1`] = `"3aa35633afb201fb732e2eda74f1f18432417f065af679bc5af20e5a83d3e5a7"`;
+
+exports[`Theme studio in the manga world > keeps the illustration theme studio markup byte for byte 1`] = `"28fb5f26a04177682e8630e2c64f6e13b77ebf7cd56fe36a1e9ea22a114b5712"`;
+
+exports[`Theme studio in the manga world > keeps the lollipop theme studio markup byte for byte 1`] = `"7b317acd5c42ee980cc8e62a975dcbc0ffdd4e16f9b76a9ff0982fb1b349d2c3"`;
+
+exports[`Theme studio in the manga world > keeps the pixel theme studio markup byte for byte 1`] = `"3856862edc4c2e7043b3b8acc69c01db3abb7aa4045a4edf7057f3653a8c96d6"`;
+
+exports[`Theme studio in the manga world > keeps the retro theme studio markup byte for byte 1`] = `"0d59ced3a65cfb24e6d2af165d1ebce72222cb0762a532ec1dea854ff5eafd55"`;

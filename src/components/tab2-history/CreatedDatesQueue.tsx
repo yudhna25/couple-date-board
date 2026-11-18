@@ -219,7 +219,7 @@ export function CreatedDatesQueue({
           </div>
         )}
 
-        <div className="manga-toc-nombre" aria-hidden="true">
+        <div className="manga-nombre manga-toc-nombre" aria-hidden="true">
           i
         </div>
 
