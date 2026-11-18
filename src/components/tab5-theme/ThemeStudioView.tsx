@@ -44,9 +44,11 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const dirty = !themesEqual(draft, saved);
   const style = resolveArtStyle(draft.artStyle);
   const world = getArtWorld(style);
+  const accentOnly = world.paletteScope === 'accent';
+  const customColorKeys = accentOnly ? ['--hot'] as const : CUSTOM_COLOR_KEYS;
   const vars = resolveThemeVariables(draft);
   const palettes = getPalettePresets(style);
-  const adjustedCard = draft.palettePreset === 'custom'
+  const adjustedCard = !accentOnly && draft.palettePreset === 'custom'
     && normalizeCustomColor(draft.customVars?.['--card']) !== undefined
     && normalizeCustomColor(draft.customVars?.['--card']) !== vars['--card'];
 
@@ -104,7 +106,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   function selectCustom() {
     edit((current) => {
       const colors = resolveThemeVariables(current.customVars ? { ...current, palettePreset: 'custom' } : current);
-      const customVars = Object.fromEntries(CUSTOM_COLOR_KEYS.map((key) => [key, colors[key]]));
+      const customVars = { ...current.customVars, ...Object.fromEntries(customColorKeys.map((key) => [key, colors[key]])) };
       return { ...current, palettePreset: 'custom', customVars };
     });
   }
@@ -214,18 +216,18 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
           {draft.palettePreset === 'custom' ? (
             <>
               <div className="custom-colors">
-                {CUSTOM_COLOR_KEYS.map((key) => (
+                {customColorKeys.map((key) => (
                   <label key={key} className="color-field">
                     <input type="color" value={normalizeCustomColor(draft.customVars?.[key]) || vars[key]}
                       onChange={(event) => {
                         const value = event.target.value;
                         edit((current) => ({ ...current, customVars: { ...current.customVars, [key]: value } }));
                       }} />
-                    <span>{COLOR_LABELS[key]}</span>
+                    <span>{accentOnly ? 'Điểm nhấn' : COLOR_LABELS[key]}</span>
                   </label>
                 ))}
               </div>
-              <p className="theme-color-help">Màu chữ tự cân để dễ đọc trên nền và thẻ.</p>
+              {!accentOnly ? <p className="theme-color-help">Màu chữ tự cân để dễ đọc trên nền và thẻ.</p> : null}
               {adjustedCard ? <p className="theme-color-help" role="status">Màu thẻ đang dùng màu nền để giữ chữ rõ. Chọn hai màu nền gần nhau để pha riêng màu thẻ.</p> : null}
             </>
           ) : null}

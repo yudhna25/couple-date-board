@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { resolveThemeVariables, themesEqual, validateThemePatch } from '@/lib/theme';
+import { getPalettePresets, resolveThemeVariables, themesEqual, validateThemePatch } from '@/lib/theme';
 import { rebaseThemeEdit } from '@/lib/theme-edit';
 import { ART_STYLES, getArtWorld, resolveArtAsset } from '@/lib/art-worlds';
 import { CoupleArt } from '@/components/CoupleArt';
@@ -53,8 +54,54 @@ describe('world theme resolution', () => {
 
   it('applies the world default palette when a world is selected', () => {
     const vars = resolveThemeVariables(theme('anime'));
-    expect(vars['--bg']).toBe('#F5F1E8');
-    expect(vars['--hot']).toBe('#A63748');
+    expect(vars['--bg']).toBe('#FCFBF8');
+    expect(vars['--hot']).toBe('#B3243A');
+  });
+
+  const animePresets = getPalettePresets('anime');
+  const customVars = {
+    '--bg': '#000', '--card': '#fff', '--sun': '#abc', '--violet': '#234',
+  } as const;
+
+  it.each([
+    ['warm_sun', '#B3243A'], ['romantic_rose', '#C92A42'],
+    ['midnight_cocktail', '#FF3E7F'], ['ocean_breeze', '#FF6B6B'],
+  ] as const)('keeps the anime world tokens with the %s spot color', (palettePreset, hot) => {
+    const world = getArtWorld('anime');
+    expect(resolveThemeVariables(theme('anime', { palettePreset, fontPair: world.fontPair })))
+      .toMatchObject({ ...world.vars, '--hot': hot });
+  });
+
+  it.each([
+    ['#fff', '#FFFFFF'], ['#000', '#000000'],
+    ['#abc', '#AABBCC'], ['red', '#B3243A'], [undefined, '#B3243A'],
+  ] as const)('only accepts a valid custom anime spot color (%s)', (spot, hot) => {
+    const world = getArtWorld('anime');
+    const vars = resolveThemeVariables(theme('anime', {
+      palettePreset: 'custom', fontPair: world.fontPair, customVars: { ...customVars, '--hot': spot },
+    }));
+    expect(vars).toMatchObject({ ...world.vars, '--hot': hot });
+    expect(contrast(vars['--hot-ink'], hot)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('preserves the full resolved variables of every non-anime world', () => {
+    const presets = [...Object.keys(animePresets), 'custom'] as ThemeConfig['palettePreset'][];
+    const signatures = Object.fromEntries(ART_STYLES.filter((style) => style !== 'anime').map((style) => {
+      const cases = presets.flatMap((palettePreset) => (['playful', 'editorial', 'rounded'] as const).map((fontPair) => {
+        const vars = resolveThemeVariables(theme(style, { palettePreset, fontPair, customVars: { ...customVars, '--hot': '#abc' } }));
+        return Object.entries(vars).sort(([a], [b]) => a.localeCompare(b, 'en'));
+      }));
+      return [style, createHash('sha256').update(JSON.stringify(cases)).digest('hex')];
+    }));
+    expect(signatures).toMatchInlineSnapshot(`
+      {
+        "cyberpunk": "f359e9aba166ff73e7c2c5ba471617e5a6b0dcd7f31a0a290d110ca1a1a2ac0d",
+        "illustration": "8fb4f2a775b75a40076940ac7dc4c2843d55bc5435bb5d057a41cac2093d6eb7",
+        "lollipop": "30d028936866d3e071ab61dd48036c9b095ce5142016b7bff2d640b8ca70e4d3",
+        "pixel": "75de448c64c7eb9179579f9b5128bafcf820de7551f23506c8ff0592e6552c96",
+        "retro": "1bb363cad455ce699e06db1d517c1dca79d3c3a8c07df8f30dbda959d3ba8ad6",
+      }
+    `);
   });
 
   it.each(['../../outside', '__proto__', 'constructor', '', 42, null, { toString: () => 'pixel' }])(
@@ -219,6 +266,24 @@ describe('Studio drafts', () => {
     expect(html).toContain('Minthư × Jue');
     expect(html).toContain('Xem lại intro');
     expect(html).toContain('theme-live-preview');
+  });
+
+  it('uses resolved anime paper, ink and custom spot in the Studio preview', () => {
+    const draft = theme('anime', {
+      palettePreset: 'custom', customVars: { '--bg': '#000', '--card': '#fff', '--hot': '#abc' },
+    });
+    const html = renderToStaticMarkup(React.createElement(ThemeStudioView, {
+      theme: draft, onSaveTheme: async () => {}, onPreviewTheme: () => {},
+    }));
+    const preview = html.match(/class="theme-live-preview"[^>]+style="([^"]+)"/)?.[1];
+    expect(preview).toContain('--bg:#FCFBF8');
+    expect(preview).toContain('--card:#FCFBF8');
+    expect(preview).toContain('--ink:#121012');
+    expect(preview).toContain('--hot:#AABBCC');
+    for (const [key, value] of Object.entries(resolveThemeVariables(draft))) {
+      expect(preview).toContain(`${key}:${value.replaceAll("'", '&#x27;')}`);
+    }
+    expect(html.match(/type="color"/g)).toHaveLength(1);
   });
 
   it('puts the world font first in the font picker, and shows the readable toggle for Pixel only', () => {

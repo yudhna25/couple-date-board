@@ -76,10 +76,11 @@ it('scopes every rule to the anime world', () => {
 });
 
 it('uses paper, ink and one wine-red accent', () => {
-  expect(animeWorld.colors['--bg']).toBe('#F5F1E8');
-  expect(animeWorld.colors['--card']).toBe('#FFFCF5');
-  expect(animeWorld.colors['--ink']).toBe('#1E1A1C');
-  expect(animeWorld.colors['--hot']).toBe('#A63748');
+  expect(animeWorld.colors['--bg']).toBe('#FCFBF8');
+  expect(animeWorld.colors['--card']).toBe('#FCFBF8');
+  expect(animeWorld.colors['--ink']).toBe('#121012');
+  expect(animeWorld.colors['--border']).toBe('#121012');
+  expect(animeWorld.colors['--hot']).toBe('#B3243A');
 });
 
 it('limits screentone to decor and runs the press burst only with motion enabled', () => {
@@ -118,13 +119,9 @@ it('reserves a separate strip for the sheet speech bubble', () => {
   expect(css).toMatch(/\.world-frame-sheet-head\s*\{[^}]*--sheet-frame-left:\s*0[^}]*--sheet-frame-right:\s*auto[^}]*--sheet-frame-bottom:\s*3px/);
 });
 
-it('uses Dela Gothic One and Yomogi with Japanese SFX subsets', async () => {
+it('preserves the self-hosted Japanese SFX faces used by the anime intro', async () => {
   const { existsSync, statSync } = await import('node:fs');
   const { MANGA_SFX_GLYPHS } = await import('@/components/intro/manga/glyphs');
-  expect(animeWorld.fonts).toEqual({ display: 'Dela Gothic One', body: 'Yomogi' });
-  expect(animeWorld.tokens?.['--font-sans']).toContain('--ff-yomogi');
-  expect(animeWorld.tokens?.['--font-sans']).toContain("'Manga Hand JP'");
-  expect(animeWorld.tokens?.['--font-display']).toContain("'Manga SFX'");
   const fontsCss = readFileSync('src/styles/fonts.css', 'utf8');
   expect(fontsCss).toMatch(/font-family: 'Manga SFX';[^}]*url\('\/fonts\/manga-sfx-dela\.woff2'\)/s);
   expect(fontsCss).toMatch(/font-family: 'Manga Hand JP';[^}]*url\('\/fonts\/manga-sfx-yomogi\.woff2'\)/s);
@@ -133,6 +130,40 @@ it('uses Dela Gothic One and Yomogi with Japanese SFX subsets', async () => {
     expect(statSync(f).size, f).toBeLessThan(40_000);
   }
   for (const ch of 'チラッ…ん？ドキッ♡見た？きゅんいま！') expect(MANGA_SFX_GLYPHS, ch).toContain(ch);
+});
+
+it('assigns the five manga typography roles and registers the Vietnamese faces', () => {
+  const vars = resolveThemeVariables({
+    artStyle: 'anime', palettePreset: 'warm_sun', fontPair: 'editorial',
+    mascotPack: 'elements', ribbonText: '', applyScope: 'self', lowScoreThreshold: 6,
+  });
+  expect(animeWorld.fonts).toEqual({ display: 'Noto Serif', body: 'Be Vietnam Pro' });
+  expect(vars['--font-display']).toContain('var(--ff-noto-serif)');
+  expect(vars['--font-sans']).toContain('var(--ff-be-vietnam-pro)');
+  expect(vars['--font-jp']).toContain("'Noto Serif JP'");
+  expect(vars['--font-num']).toContain('var(--ff-manga-num)');
+  expect(vars['--font-hand']).toContain('var(--ff-patrick)');
+
+  const fonts = readFileSync('src/app/fonts.ts', 'utf8');
+  expect(fonts).toMatch(/Noto_Serif\(\{[^\n]*'vietnamese'[^\n]*'800'[^\n]*'900'/);
+  expect(fonts).toMatch(/Be_Vietnam_Pro\(\{[^\n]*'vietnamese'/);
+});
+
+it('serves the supplied Japanese glyphs at weights 700 and 900', () => {
+  const glyphs = '第話作・連載中予告完秘済本日の予定ヒロインーはやく行こ！つづく次回二人物語、まだ下書続…!?◆「」デトボド×今';
+  const codePoints = [...new Set([...glyphs].map((glyph) => glyph.codePointAt(0)!))].sort((a, b) => a - b);
+  const fonts = readFileSync('src/styles/fonts.css', 'utf8');
+  const faces = [...fonts.matchAll(/@font-face\s*\{([^}]*font-family: 'Noto Serif JP';[^}]*)\}/g)]
+    .map((match) => match[1]);
+  expect(faces).toHaveLength(2);
+  for (const weight of [700, 900]) {
+    const face = faces.find((block) => block.includes(`font-weight: ${weight};`));
+    const file = `/fonts/manga-jp-serif-${weight}.woff2`;
+    expect(face).toContain(`url('${file}')`);
+    const advertised = [...face!.matchAll(/U\+([\dA-F]+)/g)].map((match) => parseInt(match[1], 16));
+    expect(advertised).toEqual(codePoints);
+    expect(readFileSync(`public${file}`).subarray(0, 4).toString()).toBe('wOF2');
+  }
 });
 
 it('draws all icons as hand-inked strokes', async () => {

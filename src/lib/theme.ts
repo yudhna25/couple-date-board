@@ -158,36 +158,44 @@ export function resolveThemeVariables(config: ThemeConfig): Record<string, strin
   const presets = getPalettePresets(config.artStyle);
   const key = config.palettePreset;
   const preset = key !== 'custom' && Object.hasOwn(presets, key) ? presets[key] : presets.warm_sun;
-  const vars: Record<string, string> = { ...world.vars, ...preset.vars };
+  const accentOnly = world.paletteScope === 'accent';
+  const vars: Record<string, string> = accentOnly
+    ? { ...world.vars, '--hot': preset.vars['--hot'] }
+    : { ...world.vars, ...preset.vars };
 
   if (key === 'custom') {
-    for (const name of CUSTOM_COLOR_KEYS) {
+    for (const name of accentOnly ? ['--hot'] as const : CUSTOM_COLOR_KEYS) {
       const color = normalizeCustomColor(config.customVars?.[name]);
       if (color) vars[name] = color;
     }
   }
 
-  const textChoices = [vars['--ink'], '#221429', '#FFFFFF', '#000000'];
   let surfaces = [vars['--bg'], vars['--card']];
-  let ink = readableColor(textChoices, surfaces);
-  if (!ink) {
-    // Opposite light/dark surfaces cannot share legible text. Keep the chosen page color
-    // and bring the card onto it, rather than accepting an unreadable custom palette.
-    vars['--card'] = vars['--bg'];
-    surfaces = [vars['--bg']];
-    ink = readableColor(textChoices, surfaces)!;
+  if (!accentOnly) {
+    const textChoices = [vars['--ink'], '#221429', '#FFFFFF', '#000000'];
+    let ink = readableColor(textChoices, surfaces);
+    if (!ink) {
+      // Opposite light/dark surfaces cannot share legible text. Keep the chosen page color
+      // and bring the card onto it, rather than accepting an unreadable custom palette.
+      vars['--card'] = vars['--bg'];
+      surfaces = [vars['--bg']];
+      ink = readableColor(textChoices, surfaces)!;
+    }
+    vars['--ink'] = ink;
+    vars['--muted'] = readableColor([vars['--muted'], ink], surfaces)!;
+    vars['--danger-ink'] = readableColor([vars['--danger-ink'], '#B01A15', '#FF8A84', ink], surfaces)!;
+    if (key === 'custom') vars['--border'] = readableColor([vars['--border'], ink], surfaces, 3)!;
   }
-  vars['--ink'] = ink;
-  vars['--muted'] = readableColor([vars['--muted'], ink], surfaces)!;
-  vars['--danger-ink'] = readableColor([vars['--danger-ink'], '#B01A15', '#FF8A84', ink], surfaces)!;
-  if (key === 'custom') vars['--border'] = readableColor([vars['--border'], ink], surfaces, 3)!;
 
   for (const fill of ['sun', 'hot', 'violet', 'danger']) {
     // --danger-ink is existing error text on cards; a filled danger button needs its own token.
     const token = fill === 'danger' ? '--danger-on' : `--${fill}-ink`;
-    vars[token] = readableColor(['#221429', '#FFFFFF', '#000000'], [vars[`--${fill}`]])!;
+    const candidates = accentOnly
+      ? [vars['--ink'], vars['--bg'], '#FFFFFF', '#000000']
+      : ['#221429', '#FFFFFF', '#000000'];
+    vars[token] = readableColor(candidates, [vars[`--${fill}`]])!;
   }
-  vars['--focus'] = readableColor([vars['--violet'], ink], surfaces, 3)!;
+  vars['--focus'] = readableColor([vars['--violet'], vars['--ink']], surfaces, 3)!;
   vars['--world-color-scheme'] = luminance(vars['--bg']) < 0.18 ? 'dark' : 'light';
 
   const fontKey = Object.hasOwn(FONT_PAIRS, config.fontPair) ? config.fontPair : world.fontPair;

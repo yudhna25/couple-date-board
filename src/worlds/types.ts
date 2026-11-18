@@ -1,8 +1,8 @@
 import type { FontPair } from '@/types/domain';
 import type { ArtColorToken, WorldToken } from './art-worlds';
 
-export type WorldTokenKey = WorldToken;
-export const ARTWORLD_TOKEN_KEYS: readonly WorldTokenKey[] = [
+export type WorldTokenKey = WorldToken | '--font-jp' | '--font-num';
+export const ARTWORLD_TOKEN_KEYS: readonly WorldToken[] = [
   '--bg', '--card', '--ink', '--muted', '--sun', '--hot', '--violet', '--earth', '--water', '--border', '--danger', '--danger-ink',
   '--shadow-sm', '--shadow-md', '--shadow-lg', '--world-pattern', '--world-pattern-size', '--world-card-radius',
   '--world-sign-radius', '--world-button-radius', '--world-border-width', '--world-border-style',
@@ -46,6 +46,7 @@ export interface WorldPack {
   label: string;
   description: string;
   paletteLabel: string;
+  paletteScope?: 'all' | 'accent';
   fontPair: FontPair;
   fonts: { display: string; body: string };
   colors: Record<ArtColorToken, string>;
