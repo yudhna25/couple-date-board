@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gothic dark fantasy — vòng 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=Cormorant+SC:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Cormorant+Unicase:wght@500;600;700&family=Crimson+Pro:ital,wght@0,400;0,500;1,400&family=Grenze+Gotisch:wght@600;800&family=Spectral+SC:wght@500;600&family=Spectral:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root { --desk: #121110; --desk-ink: #E7E0D4; --desk-muted: #A79E90; --line: #2a2723; }
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 400 15px/1.65 'Be Vietnam Pro', system-ui, sans-serif; }
+::selection { background: #B08D57; color: #0A0909; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 56px 20px 110px; }
+h1 { font: 600 clamp(32px, 4.6vw, 54px)/1.08 'Cormorant SC', serif; letter-spacing: .06em; margin: 0 0 14px; text-wrap: balance; }
+h2 { font: 600 clamp(26px, 3.2vw, 38px)/1.1 'Cormorant SC', serif; letter-spacing: .08em; margin: 0 0 6px; }
+.lede { max-width: 72ch; color: var(--desk-muted); margin: 0; }
+.lede b, .notes b { color: var(--desk-ink); }
+.dir { margin-top: 96px; padding-top: 40px; border-top: 1px solid var(--line); }
+.feel { max-width: 70ch; color: var(--desk-muted); margin: 0 0 26px; font-size: 16px; }
+.pick { display: inline-block; margin-left: 10px; padding: 0 9px; border: 1px solid #C9A46A; color: #E3C58C; font: 700 12px/1.8 'Be Vietnam Pro', sans-serif; border-radius: 99px; vertical-align: 6px; letter-spacing: 0; }
+.phones { display: flex; flex-wrap: wrap; gap: 28px; }
+.phone { position: relative; width: 360px; max-width: 100%; height: 720px; border: 7px solid #000; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 1px #3a3631, 0 30px 60px -30px #000; isolation: isolate; }
+.phone canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+.grain { position: absolute; inset: -50%; z-index: 9; pointer-events: none; opacity: .14; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); animation: grain 1s steps(6) infinite; }
+@keyframes grain { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -4%); } 60% { transform: translate(-1%, 3%); } 80% { transform: translate(4%, 1%); } }
+.vignette { position: absolute; inset: 0; z-index: 8; pointer-events: none; background: radial-gradient(120% 90% at 50% 40%, transparent 55%, #000c 100%); }
+.cap { margin: 12px 0 0; color: var(--desk-muted); font-size: 14px; max-width: 360px; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 34px; margin-top: 34px; }
+.notes h4 { margin: 0 0 6px; font: 700 13px/1.3 'Be Vietnam Pro', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #C9A46A; }
+.notes p, .notes ol { margin: 0; color: #CFC6B8; font-size: 14.5px; }
+.notes ol { padding-left: 18px; }
+.sw { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw span { display: grid; align-content: end; width: 76px; height: 58px; padding: 5px 6px; border-radius: 8px; font: 600 10.5px/1.25 'Be Vietnam Pro', sans-serif; box-shadow: inset 0 0 0 1px #ffffff14; }
+.typespec { display: grid; gap: 2px; margin-top: 10px; padding: 14px 16px; border-radius: 10px; background: #0b0a09; box-shadow: inset 0 0 0 1px #2a2723; }
+.avoid { margin-top: 70px; padding: 22px 24px; border: 1px solid #3a3631; border-radius: 14px; max-width: 900px; color: #CFC6B8; }
+.avoid h3 { margin: 0 0 6px; font: 600 22px/1.2 'Cormorant SC', serif; letter-spacing: .06em; color: var(--desk-ink); }
+.avoid p { margin: 6px 0 0; }
+
+/* shared in-phone UI */
+.scene { position: absolute; inset: 0; }
+.board-title { margin: 0; text-align: center; text-wrap: balance; }
+.hair { display: flex; align-items: center; gap: 8px; justify-content: center; }
+.hair::before, .hair::after { content: ''; height: 1px; width: 54px; background: currentColor; opacity: .55; }
+.hair i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; }
+.gnav { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; padding: 22px 6px 22px; }
+.gnav::before { content: ''; position: absolute; left: 22px; right: 22px; top: 12px; height: 1px; background: linear-gradient(90deg, transparent, var(--nav-line), transparent); }
+.gnav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 0; border: 0; background: none; color: var(--nav-ink); font: 600 12.5px/1.1 var(--nav-font); letter-spacing: .06em; cursor: pointer; position: relative; min-height: 48px; }
+.gnav button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.gnav button.on { color: var(--nav-on); }
+.gnav button.on::before { content: ''; position: absolute; top: -13px; width: 7px; height: 7px; transform: rotate(45deg); background: var(--nav-on); box-shadow: 0 0 10px 2px var(--nav-glow); }
+.gnav button:focus-visible { outline: 1px solid var(--nav-on); outline-offset: 2px; }
+.daypage { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 54px 18px 110px 62px; z-index: 5; }
+.daypage::-webkit-scrollbar { display: none; }
+.dayhead { margin: 0 0 20px -44px; text-align: center; }
+.dayhead h3 { margin: 0; font: 600 21px/1.2 var(--head-font); letter-spacing: .14em; color: var(--head-ink); }
+.dayhead p { margin: 4px 0 0; font: italic 400 14px/1.3 var(--lore-font); color: var(--lore-ink); }
+.stop { position: relative; margin-bottom: 22px; }
+.stop .mark { position: absolute; left: -48px; top: 4px; width: 36px; height: 44px; display: grid; place-items: end center; }
+.stop .seg { position: absolute; left: -31px; top: 48px; bottom: -26px; width: 2px; }
+.stop:last-child .seg { display: none; }
+.card { position: relative; padding: 13px 14px 14px; background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--card-line); }
+.card::before, .card::after { content: ''; position: absolute; width: 9px; height: 9px; border: 1px solid var(--card-orn); }
+.card::before { left: 4px; top: 4px; border-right: 0; border-bottom: 0; }
+.card::after { right: 4px; bottom: 4px; border-left: 0; border-top: 0; }
+.card .t { display: block; font: 600 12.5px/1.2 var(--meta-font); letter-spacing: .1em; color: var(--meta-ink); }
+.card b { display: block; margin: 3px 0 2px; font: 600 19px/1.15 var(--head-font); letter-spacing: .05em; color: var(--head-ink); }
+.card .loc { display: block; font: 400 14px/1.35 var(--lore-font); color: var(--body-ink); }
+.card .lore { display: block; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--card-line); font: italic 400 13.5px/1.45 var(--lore-font); color: var(--lore-ink); }
+.card.now { box-shadow: inset 0 0 0 1px var(--card-orn), 0 0 28px -6px var(--now-glow); }
+.here { position: absolute; right: 10px; top: -10px; padding: 2px 8px; font: 600 11.5px/1.5 var(--meta-font); letter-spacing: .1em; color: var(--here-ink); background: var(--here-bg); }
+.banner { position: absolute; left: 0; right: 0; top: 52px; z-index: 7; padding: 22px 0; text-align: center; background: linear-gradient(transparent, #000000c4 28%, #000000c4 72%, transparent); opacity: 0; animation: banner 11s ease-in-out 1.5s infinite; pointer-events: none; }
+.banner p { margin: 0; font: 600 25px/1.1 var(--banner-font); letter-spacing: .14em; color: var(--banner-ink); text-shadow: 0 0 18px var(--banner-glow); }
+.banner small { display: block; margin-top: 6px; font: italic 400 14px/1.2 var(--lore-font); color: var(--lore-ink); letter-spacing: .02em; }
+@keyframes banner { 0%, 100% { opacity: 0; letter-spacing: .1em; } 10%, 38% { opacity: 1; letter-spacing: .14em; } 50% { opacity: 0; } }
+
+/* ---------------- D1 · Tro tàn vương triều ---------------- */
+.d1 { --nav-ink: #A69C8C; --nav-on: #D9B66F; --nav-glow: #E0662B88; --nav-line: #B08D57; --nav-font: 'Cormorant SC', serif;
+  --head-font: 'Cormorant SC', serif; --lore-font: 'Crimson Pro', serif; --meta-font: 'Cormorant SC', serif;
+  --head-ink: #E6DCCB; --lore-ink: #9C9284; --body-ink: #C9BFAF; --meta-ink: #C9A15E;
+  --card-bg: linear-gradient(#17140f, #110f0c); --card-line: #B08D5740; --card-orn: #B08D57; --now-glow: #E0662B;
+  --here-ink: #0A0909; --here-bg: #D9B66F; --banner-font: 'Cormorant SC', serif; --banner-ink: #E3C58C; --banner-glow: #E0662B66;
+  background: #0A0909; }
+.d1 .sky { position: absolute; inset: 0; background: radial-gradient(70% 45% at 50% 30%, #3a3328 0%, #1a1714 45%, #0A0909 80%); }
+.d1 .shaft { position: absolute; left: 92px; top: -40px; width: 120px; height: 760px; background: linear-gradient(#f3dfb355, #f3dfb31a 45%, transparent 80%); transform: rotate(14deg); transform-origin: top; filter: blur(10px); mix-blend-mode: screen; animation: breathe 7s ease-in-out infinite alternate; }
+.d1 .shaft.b { left: 168px; width: 60px; opacity: .6; transform: rotate(9deg); animation-delay: -3s; }
+@keyframes breathe { to { opacity: .45; } }
+.fog { position: absolute; left: -40%; width: 180%; height: 220px; background: radial-gradient(50% 50% at 50% 50%, var(--fog, #9a8f8033), transparent 70%); filter: blur(6px); animation: drift 26s linear infinite alternate; }
+.fog.f2 { animation-duration: 34s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+.d1 .chain { position: absolute; top: -6px; width: 10px; height: 214px; background:
+  radial-gradient(ellipse 3.6px 6px at 50% 50%, transparent 2.2px, #6b655d 2.6px, #2a2622 3.6px, transparent 4px) 0 0 / 10px 13px repeat-y; transform-origin: top; animation: sway 6s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
+.d1 .plaque { position: absolute; left: 44px; right: 44px; top: 200px; z-index: 3; padding: 26px 16px 22px; color: #E6DCCB; text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, #2a241c, #12100d 70%); box-shadow: inset 0 0 0 1px #B08D57, inset 0 0 0 5px #12100d, inset 0 0 0 6px #B08D5766, 0 30px 40px -20px #000, 0 0 60px -20px #E0662B55; transform-origin: 50% -200px; animation: swing 6s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
+.d1 .plaque small { display: block; font: 600 12.5px/1 'Cormorant SC', serif; letter-spacing: .26em; color: #C9A15E; }
+.d1 .plaque h4 { margin: 12px 0 6px; font: 600 31px/1.05 'Cormorant SC', serif; letter-spacing: .12em; color: #EADFC8; text-shadow: 0 0 22px #E0662B44; }
+.d1 .plaque .names { font: 600 22px/1 'Grenze Gotisch', serif; color: #D9B66F; letter-spacing: .02em; }
+.d1 .plaque p { margin: 10px 0 0; font: italic 400 15px/1.3 'Crimson Pro', serif; color: #B3A895; }
+.d1 .plaque .hair { color: #B08D57; margin-top: 12px; }
+.d1 .arch { position: absolute; inset: 0; }
+.d1 .couple { position: absolute; left: 50%; bottom: 128px; width: 70px; margin-left: -35px; z-index: 3; }
+
+/* ---------------- D2 · Lời thề hiệp sĩ ---------------- */
+.d2 .gnav button { font-size: 11.5px; letter-spacing: .01em; }
+.d2 { --nav-ink: #9AA0A9; --nav-on: #E9E2D6; --nav-glow: #C23A2F99; --nav-line: #8C929C; --nav-font: 'Spectral SC', serif;
+  --head-font: 'Grenze Gotisch', serif; --lore-font: 'Spectral', serif; --meta-font: 'Spectral SC', serif;
+  --head-ink: #E9E2D6; --lore-ink: #9A9EA6; --body-ink: #C4C2BE; --meta-ink: #C9A15E;
+  --card-bg: linear-gradient(#1a1c21, #121418); --card-line: #8C929C33; --card-orn: #8C929C; --now-glow: #C23A2F;
+  --here-ink: #F1E8DA; --here-bg: #8E1B1F; --banner-font: 'Grenze Gotisch', serif; --banner-ink: #EDE3D2; --banner-glow: #C23A2F88;
+  background: #0C0D10; }
+.d2 .sky { position: absolute; inset: 0; background: linear-gradient(#0b0e15 0%, #1b2130 46%, #2a2224 70%, #0C0D10 100%); }
+.d2 .moon { position: absolute; left: 228px; top: 70px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #f2ead8, #bdb3a0 70%); box-shadow: 0 0 50px 14px #d8cdb422; }
+.d2 .cloud { position: absolute; height: 46px; border-radius: 50%; background: #11141c; filter: blur(3px); animation: drift 40s linear infinite alternate; }
+.d2 .rain { position: absolute; inset: 0; background: repeating-linear-gradient(104deg, transparent 0 22px, #c8d0e00d 22px 23px); background-size: 100% 120px; animation: rain .5s linear infinite; z-index: 2; }
+@keyframes rain { to { background-position: -16px 120px; } }
+.d2 .lance { position: absolute; left: 30px; right: 30px; top: 168px; height: 7px; z-index: 3; border-radius: 4px; background: linear-gradient(#5d6169, #2a2c31); box-shadow: 0 2px 0 #000; }
+.d2 .lance::before, .d2 .lance::after { content: ''; position: absolute; top: -6px; width: 14px; height: 19px; background: #6f737b; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.d2 .lance::before { left: -8px; } .d2 .lance::after { right: -8px; }
+.d2 .rope { position: absolute; top: 0; width: 2px; height: 172px; background: #3c3f45; z-index: 2; }
+.d2 .flag { position: absolute; left: 58px; right: 58px; top: 172px; height: 360px; z-index: 3; padding: 24px 18px 0; text-align: center; color: #EDE3D2;
+  background: repeating-linear-gradient(90deg, #ffffff06 0 2px, transparent 2px 28px), linear-gradient(90deg, #4E0D10, #8E1B1F 22%, #7a1619 48%, #8E1B1F 74%, #4E0D10);
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 93% 86%, 88% 82%, 80% 95%, 72% 86%, 64% 100%, 56% 88%, 50% 94%, 44% 86%, 36% 99%, 28% 87%, 20% 94%, 12% 83%, 6% 88%, 0 82%);
+  transform-origin: top; animation: wind 4.5s ease-in-out infinite alternate; }
+@keyframes wind { 0% { transform: skewX(-1.4deg) scaleX(.99); } 100% { transform: skewX(1.6deg) scaleX(1.01); } }
+.d2 .flag small { display: block; font: 600 12.5px/1 'Spectral SC', serif; letter-spacing: .24em; color: #E4C98F; }
+.d2 .flag svg { width: 112px; margin: 12px auto 6px; display: block; filter: drop-shadow(0 3px 2px #0008); }
+.d2 .flag h4 { text-wrap: balance; margin: 0; font: 800 33px/1.02 'Grenze Gotisch', serif; color: #F1E8DA; text-shadow: 0 2px 0 #3a0809; }
+.d2 .flag p { margin: 8px 0 0; font: italic 400 14.5px/1.3 'Spectral', serif; color: #E6CFC0; }
+.d2 .wall { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; z-index: 2; background: #0b0c0f; clip-path: polygon(0 18%, 9% 18%, 9% 0, 19% 0, 19% 18%, 31% 18%, 31% 0, 41% 0, 41% 18%, 53% 18%, 53% 0, 63% 0, 63% 18%, 75% 18%, 75% 0, 85% 0, 85% 18%, 100% 18%, 100% 100%, 0 100%); }
+.d2 .tower { position: absolute; right: -10px; top: 210px; width: 78px; height: 330px; z-index: 1; background: #0d0f13; clip-path: polygon(0 10%, 14% 10%, 14% 0, 32% 0, 32% 10%, 50% 10%, 50% 0, 68% 0, 68% 10%, 86% 10%, 86% 0, 100% 0, 100% 100%, 0 100%); }
+.d2 .tower i { position: absolute; left: 34px; top: 120px; width: 10px; height: 22px; border-radius: 6px 6px 0 0; background: #f0a23b; box-shadow: 0 0 16px 4px #f0a23b66; animation: torch 1.3s ease-in-out infinite alternate; }
+.torch { position: absolute; z-index: 3; width: 4px; height: 26px; background: #3a2d22; }
+.torch::before { content: ''; position: absolute; left: -5px; top: -20px; width: 14px; height: 22px; border-radius: 50% 50% 40% 40% / 65% 65% 35% 35%; background: radial-gradient(60% 55% at 50% 72%, #fff3cf 0 22%, #f6a83c 48%, #c2391f00 78%); animation: torch 1.1s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+.torch::after { content: ''; position: absolute; left: -38px; top: -50px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(#f0a23b40, transparent 65%); animation: torch 1.1s ease-in-out infinite alternate; }
+@keyframes torch { 0% { transform: scale(1, 1) skewX(-3deg); opacity: .92; } 100% { transform: scale(.92, 1.1) skewX(3deg); opacity: 1; } }
+
+/* ---------------- D3 · Rừng sương cổ ---------------- */
+.d3 { --nav-ink: #8FA3A0; --nav-on: #CFF7F2; --nav-glow: #7FE3E0aa; --nav-line: #7FE3E0; --nav-font: 'Cormorant SC', serif;
+  --head-font: 'Cormorant Unicase', serif; --lore-font: 'Cormorant Garamond', serif; --meta-font: 'Cormorant SC', serif;
+  --head-ink: #D9E4E1; --lore-ink: #8FA5A1; --body-ink: #B9C7C4; --meta-ink: #9FD9D2;
+  --card-bg: linear-gradient(#0f1a19, #0a1211); --card-line: #7FE3E026; --card-orn: #7FE3E099; --now-glow: #7FE3E0;
+  --here-ink: #062020; --here-bg: #9FEDE6; --banner-font: 'Cormorant Unicase', serif; --banner-ink: #D6FBF6; --banner-glow: #7FE3E0aa;
+  background: #070C0E; }
+.d3 .sky { position: absolute; inset: 0; background: radial-gradient(60% 34% at 54% 12%, #3d5554 0%, #152321 50%, #070C0E 85%); }
+.d3 .trees { position: absolute; inset: 0; }
+.d3 .stone { position: absolute; z-index: 3; bottom: 110px; width: 54px; background: linear-gradient(90deg, #0d1413, #1c2826 60%, #101817); clip-path: polygon(14% 4%, 62% 0, 92% 10%, 100% 100%, 0 100%, 4% 40%); }
+.d3 .stone svg { position: absolute; inset: 18% 18% auto; width: 64%; filter: drop-shadow(0 0 5px #7FE3E0); animation: pulse 4s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .45; } to { opacity: 1; } }
+.d3 .vine { position: absolute; top: 0; z-index: 3; width: 40px; height: 206px; overflow: visible; }
+.d3 .tablet { position: absolute; left: 46px; right: 46px; top: 196px; z-index: 4; padding: 30px 18px 26px; text-align: center; color: #D9E4E1;
+  background: radial-gradient(90% 70% at 40% 30%, #2b3836, #141c1b 70%); clip-path: polygon(3% 6%, 18% 1%, 47% 3%, 72% 0, 97% 4%, 100% 40%, 97% 78%, 99% 97%, 64% 100%, 36% 97%, 8% 100%, 1% 70%, 0 35%);
+  transform-origin: 50% -190px; animation: swing 7s ease-in-out infinite alternate; }
+.d3 .tablet::before { content: ''; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.06' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"); }
+.d3 .tablet .moss { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: radial-gradient(40% 70% at 20% 100%, #3d5a3488, transparent), radial-gradient(30% 60% at 80% 100%, #4b6b3d77, transparent); }
+.d3 .tablet small { display: block; position: relative; font: 600 12.5px/1 'Cormorant SC', serif; letter-spacing: .28em; color: #9FD9D2; }
+.d3 .tablet h4 { position: relative; margin: 12px 0 4px; font: 600 29px/1.04 'Cormorant Unicase', serif; letter-spacing: .04em; color: #CFF7F2; text-shadow: 0 0 14px #7FE3E0aa, 0 1px 0 #000; }
+.d3 .tablet .names { position: relative; font: italic 500 20px/1.2 'Cormorant Garamond', serif; color: #E8C77A; }
+.d3 .tablet p { position: relative; margin: 8px 0 0; font: italic 500 15px/1.3 'Cormorant Garamond', serif; color: #A9BBB7; }
+.d3 .tablet .hair { position: relative; color: #7FE3E0; margin-top: 12px; }
+
+/* progress marks */
+.brazier, .torchmark, .lantern { position: relative; width: 36px; height: 44px; }
+.flame { position: absolute; left: 50%; bottom: 20px; width: 16px; height: 24px; margin-left: -8px; border-radius: 50% 50% 42% 42% / 64% 64% 36% 36%; background: radial-gradient(60% 55% at 50% 72%, #fff2c8 0 22%, #f5a33b 46%, #d0451f00 76%); transform-origin: 50% 92%; animation: torch 1.2s ease-in-out infinite alternate; }
+.flame::after { content: ''; position: absolute; left: -22px; top: -16px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(#f5a33b38, transparent 62%); }
+.mark.big .flame { width: 22px; height: 34px; margin-left: -11px; }
+.wisp { position: absolute; left: 50%; bottom: 16px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(#ecfffd, #7FE3E0 55%, #7FE3E000 72%); box-shadow: 0 0 16px 6px #7FE3E055; animation: pulse 2.4s ease-in-out infinite alternate; }
+.mark.big .wisp { width: 20px; height: 20px; margin-left: -10px; box-shadow: 0 0 26px 10px #7FE3E066; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-now" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h11.5l2.5 2.5v12.5H5zM9 4.5v15"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.5s-7.5-4.6-7.5-10A4 4 0 0 1 12 7.2a4 4 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10z"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><path d="M12 3.5 20 12l-8 8.5L4 12z"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="brazier" viewBox="0 0 36 44"><path d="M6 24h24l-3 7H9z" fill="#2c2620" stroke="#8f7a59" stroke-width="1"/><path d="M12 31 8 43M24 31l4 12M18 31v12" stroke="#5a4f42" stroke-width="1.6"/><path d="M5 23h26" stroke="#8f7a59" stroke-width="1.4"/></symbol>
+  <symbol id="sconce" viewBox="0 0 36 44"><path d="M15 22h6l-1 20h-4z" fill="#3a2d22" stroke="#6f737b" stroke-width=".8"/><path d="M12 22h12l-2-4h-8z" fill="#5d6169"/></symbol>
+  <symbol id="post" viewBox="0 0 36 44"><path d="M16 26h4v17h-4z" fill="#1c2826"/><path d="M11 18c0-6 14-6 14 0v8H11z" fill="none" stroke="#5d7472" stroke-width="1.2"/><path d="M18 9v4" stroke="#5d7472"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Gothic · dark fantasy — vòng 2</h1>
+  <p class="lede">Viết lại theo hướng Jue muốn: <b>tối hẳn, nặng và mạnh</b>, chất soulslike, thần thoại châu Âu u tối. Ba hướng cùng chung một ngữ pháp:
+  một nguồn sáng duy nhất giữa bóng tối mênh mông, công trình khổng lồ khiến hai người trông nhỏ bé, sương mù, tro và tàn lửa, chữ hoa kiểu khắc trên đá giãn rộng,
+  khung viền chỉ bằng một nét mảnh có điểm trang trí, và những dòng mô tả như truyền thuyết. Mỗi hướng có <b>trang chủ</b> (bảng treo) và <b>hành trình trong ngày</b>
+  (thanh tiến độ riêng). Cứ khoảng 11 giây, trang chủ hiện một lần dòng thông báo lớn như trong game. Mọi font đều đã kiểm tra có đủ dấu tiếng Việt.</p>
+
+  <!-- ===================== D1 ===================== -->
+  <section class="dir">
+    <h2>D1 · Tro tàn vương triều <span class="pick">Tôi chọn</span></h2>
+    <p class="feel">Một thánh đường đổ nát giữa bóng tối. Ánh sáng lạnh rọi qua ô cửa vòm vỡ, tàn lửa bay lên, tro rơi xuống. Hai bóng người nhỏ bé đứng trước cổng vòm khổng lồ. Vàng xỉn trên nền đá đen. Đây là hướng gần nhất với cảm giác Elden Ring / Dark Souls mà Jue mô tả.</p>
+    <div class="phones">
+      <div>
+        <div class="phone d1" data-fx="ember">
+          <div class="scene">
+            <div class="sky"></div>
+            <svg class="arch" viewBox="0 0 360 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="d1glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9d6a8" stop-opacity=".55"/><stop offset=".7" stop-color="#8a6d45" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+                <linearGradient id="d1floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1a16"/><stop offset="1" stop-color="#060505"/></linearGradient>
+              </defs>
+              <!-- far window: a tall broken lancet -->
+              <path d="M140 470V180Q140 110 180 70 220 110 220 180V470Z" fill="url(#d1glow)"/>
+              <path d="M180 70V470M140 260h80M140 360h80" stroke="#0f0d0b" stroke-width="5" opacity=".75"/>
+              <path d="M203 92 214 124 206 150 222 168" stroke="#0A0909" stroke-width="6" fill="none"/>
+              <!-- receding arcade, dark stone -->
+              <g fill="#100e0c">
+                <path d="M96 520V210Q96 150 118 120 140 150 140 210V520h-8V214Q132 168 118 146 104 168 104 214V520Z"/>
+                <path d="M220 520V210Q220 150 242 120 264 150 264 210V520h-8V214Q256 168 242 146 228 168 228 214V520Z"/>
+              </g>
+              <g fill="#0b0a08">
+                <path d="M40 600V170Q40 80 78 30 116 80 116 170V600h-16V176Q100 106 78 66 56 106 56 176V600Z"/>
+                <path d="M244 600V170Q244 80 282 30 320 80 320 170V600h-16V176Q304 106 282 66 260 106 260 176V600Z"/>
+              </g>
+              <!-- massive foreground columns -->
+              <path d="M0 0h34v720H0zM326 0h34v720h-34z" fill="#050404"/>
+              <path d="M34 0v720M326 0v720" stroke="#2a241c" stroke-width="1"/>
+              <!-- floor and rubble -->
+              <path d="M0 560Q180 535 360 560V720H0Z" fill="url(#d1floor)"/>
+              <path d="M40 585l18-10 14 6 9-8 20 12zM268 590l15-12 22 4 10 10zM150 600l10-6 12 4z" fill="#0d0b09"/>
+            </svg>
+            <div class="shaft"></div><div class="shaft b"></div>
+            <div class="fog" style="top:430px; --fog:#9a8f8030"></div><div class="fog f2" style="top:520px; --fog:#7d746a40"></div>
+            <span class="chain" style="left:86px"></span><span class="chain" style="right:86px"></span>
+            <div class="plaque">
+              <small>Chủ Nhật · 23 · XI</small>
+              <h4 class="board-title">Chủ Nhật tui iu</h4>
+              <div class="names">Minthư ✦ Jue</div>
+              <div class="hair"><i></i></div>
+              <p>Còn 2 ngày 4 giờ trước khi hành trình bắt đầu</p>
+            </div>
+            <svg class="couple" viewBox="0 0 70 60" aria-hidden="true">
+              <path d="M22 60V34l-4-8 4-14a5 5 0 1 1 6 0l4 14-3 8v26z" fill="#050404"/>
+              <path d="M12 60c2-12 4-22 9-30l3 30z" fill="#050404"/>
+              <path d="M44 60 41 34l3-12a5 5 0 1 1 6 0l4 12-3 26z" fill="#050404"/>
+              <path d="M40 60c-3-10-2-20 4-26l4 26zM54 24l-1 36" stroke="#050404" stroke-width="2.4"/>
+              <path d="M32 30h9" stroke="#050404" stroke-width="2.4"/>
+            </svg>
+            <div class="banner"><p>Buổi hẹn đã khai mở</p><small>Hai kẻ lữ hành bước vào ngày Chủ Nhật</small></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: bảng sắt dát vàng treo bằng hai sợi xích, lơ lửng giữa lòng thánh đường. Dòng thông báo lớn hiện khi buổi hẹn bắt đầu.</p>
+      </div>
+      <div>
+        <div class="phone d1" data-fx="ash">
+          <div class="sky" style="background:radial-gradient(80% 40% at 50% 0%, #2a241c, #0A0909 70%)"></div>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm chặng đường. Đã thắp hai ngọn lửa.</p></div>
+            <div class="stop"><div class="mark"><div class="brazier"><svg width="36" height="44"><use href="#brazier"/></svg><span class="flame" style="transform:scale(.7)"></span></div></div><span class="seg" style="background:linear-gradient(#d9b66f,#b08d57)"></span>
+              <div class="card"><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Kẻ đến đón phải có mặt trước khi trời sáng hẳn. Lời thề đầu tiên của ngày.</span></div></div>
+            <div class="stop"><div class="mark"><div class="brazier"><svg width="36" height="44"><use href="#brazier"/></svg><span class="flame" style="transform:scale(.7)"></span></div></div><span class="seg" style="background:linear-gradient(#b08d57 0 55%, #3a342c 55%)"></span>
+              <div class="card"><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></div></div>
+            <div class="stop"><div class="mark big"><div class="brazier"><svg width="36" height="44"><use href="#brazier"/></svg><span class="flame"></span></div></div><span class="seg" style="background:repeating-linear-gradient(#3a342c 0 5px, transparent 5px 10px)"></span>
+              <div class="card now"><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Người xưa nói: kẻ no bụng mới đủ sức đi tiếp chặng đường dài.</span></div></div>
+            <div class="stop"><div class="mark"><div class="brazier" style="opacity:.55"><svg width="36" height="44"><use href="#brazier"/></svg></div></div><span class="seg" style="background:repeating-linear-gradient(#3a342c 0 5px, transparent 5px 10px)"></span>
+              <div class="card" style="opacity:.7"><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></div></div>
+            <div class="stop"><div class="mark"><div class="brazier" style="opacity:.55"><svg width="36" height="44"><use href="#brazier"/></svg></div></div><span class="seg"></span>
+              <div class="card" style="opacity:.7"><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></div></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav" style="background:linear-gradient(transparent,#0A0909 45%)">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là một <b>lò lửa sắt</b>. Chặng xong thì lò đã cháy, chặng đang diễn ra cháy lớn nhất, chặng sắp tới là lò nguội. Đường nối giữa các lò sáng màu than hồng.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Màu</h4><div class="sw">
+        <span style="background:#0A0909;color:#D8CFC0">Hư không #0A0909</span><span style="background:#2A2826;color:#D8CFC0">Tro #2A2826</span><span style="background:#4A4640;color:#D8CFC0">Đá #4A4640</span>
+        <span style="background:#D8CFC0;color:#0A0909">Xương #D8CFC0</span><span style="background:#B08D57;color:#0A0909">Vàng xỉn #B08D57</span><span style="background:#E0662B;color:#0A0909">Than hồng #E0662B</span><span style="background:#6E1A1A;color:#D8CFC0">Máu khô #6E1A1A</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:600 26px/1.1 'Cormorant SC',serif;letter-spacing:.12em;color:#EADFC8">Chủ Nhật tui iu</span><span style="font:600 22px/1.1 'Grenze Gotisch',serif;color:#D9B66F">Minthư ✦ Jue</span><span style="font:italic 400 15px/1.4 'Crimson Pro',serif;color:#9C9284">Kẻ đến đón phải có mặt trước khi trời sáng — Cormorant SC · Grenze Gotisch · Crimson Pro</span></div></div>
+      <div><h4>Tranh mascot</h4><p>Vẽ theo kiểu <b>tranh khắc đồng thế kỷ 19</b> (như minh hoạ của Gustave Doré): nét gạch chéo đen trên giấy màu xương, điểm vàng lá ở chi tiết. Jue mặc giáp tối, khoác áo choàng rách; Minthư khoác áo choàng có mũ thêu chỉ vàng, cầm đèn lồng. Hợp với quy trình "nét trước" mà Codex đã quen từ thế giới manga.</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Màn đen. Một tàn lửa bay lên.</li><li>Lò lửa bùng cháy, soi ra nền đá và tro.</li><li>Sương tan, lộ cổng vòm khổng lồ với ánh sáng lạnh rọi xuống.</li><li>Hai bóng người bước vào khung, tay trong tay. Dòng chữ lớn "Buổi hẹn đã khai mở".</li><li>Bảng sắt hạ xuống theo xích, rồi bay lên như các world khác.</li></ol></div>
+      <div><h4>Những khoảnh khắc riêng</h4><p>Dòng thông báo lớn khi buổi hẹn bắt đầu, khi xong một chặng ("Chặng đường đã qua") và khi chấm điểm xong ("Ký ức đã được khắc ghi"). Mỗi chặng có một dòng mô tả kiểu truyền thuyết, lấy từ ghi chú của chặng.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== D2 ===================== -->
+  <section class="dir">
+    <h2>D2 · Lời thề hiệp sĩ</h2>
+    <p class="feel">Thành luỹ trong đêm mưa, cờ chiến đỏ thẫm rách mép bay trong gió, đuốc cháy trên tường thành. Đây là hướng mạnh mẽ và hào hùng nhất: hai người như hiệp sĩ và người được thề nguyện bảo vệ. Huy hiệu riêng của hai bạn gồm khiên, vương miện và hoa hồng.</p>
+    <div class="phones">
+      <div>
+        <div class="phone d2" data-fx="rain">
+          <div class="scene">
+            <div class="sky"></div><div class="moon"></div>
+            <div class="cloud" style="left:150px; top:96px; width:170px"></div><div class="cloud" style="left:-40px; top:40px; width:200px; animation-duration:55s"></div>
+            <svg viewBox="0 0 360 720" style="position:absolute;inset:0" aria-hidden="true"><path d="M0 560 40 520 70 540 120 490 170 530 210 500 260 540 300 505 360 545V720H0z" fill="#11131a"/></svg>
+            <div class="rain"></div>
+            <div class="tower"><i></i></div>
+            <span class="rope" style="left:60px"></span><span class="rope" style="right:60px"></span>
+            <div class="lance"></div>
+            <div class="flag">
+              <small>Chủ Nhật · 23 · XI</small>
+              <svg viewBox="0 0 100 112" aria-hidden="true">
+                <path d="M50 108C24 96 10 78 10 50V22h80v28c0 28-14 46-40 58z" fill="#1a0a0b" stroke="#D2B06A" stroke-width="2.4"/>
+                <path d="M50 100C29 90 18 74 18 50V29h64v21c0 24-11 40-32 50z" fill="none" stroke="#D2B06A" stroke-width=".8" opacity=".7"/>
+                <path d="M30 16 36 4l7 8 7-10 7 10 7-8 6 12z" fill="#D2B06A"/>
+                <circle cx="50" cy="58" r="11" fill="#9e1f25"/><path d="M50 58c-3-2-1-7 3-5 5 3 1 10-5 8-6-2-5-12 3-12M50 69v16M50 77l-6-4M50 80l6-4" fill="none" stroke="#EAD3A2" stroke-width="1.4" stroke-linecap="round"/>
+                <text x="27" y="51" font-family="Grenze Gotisch" font-size="15" fill="#EAD3A2">M</text><text x="64" y="51" font-family="Grenze Gotisch" font-size="15" fill="#EAD3A2">J</text>
+              </svg>
+              <h4>Chủ Nhật tui iu</h4>
+              <p>Còn 2 ngày 4 giờ nữa</p>
+            </div>
+            <div class="wall"></div>
+            <span class="torch" style="left:52px; bottom:166px"></span><span class="torch" style="left:296px; bottom:166px"></span>
+            <div class="banner"><p>Lời thề đã được lập</p><small>Buổi hẹn bắt đầu lúc bình minh Chủ Nhật</small></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav" style="background:linear-gradient(transparent,#0b0c0f 40%)">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: bảng treo là <b>một lá cờ chiến</b> treo trên ngọn giáo sắt, bay theo gió, thêu huy hiệu M ✦ J.</p>
+      </div>
+      <div>
+        <div class="phone d2" data-fx="rain">
+          <div class="sky" style="background:linear-gradient(#0b0e15, #0C0D10 60%)"></div>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm ngọn đuốc trên tường thành. Hai đã cháy.</p></div>
+            <div class="stop"><div class="mark"><div class="torchmark"><svg width="36" height="44"><use href="#sconce"/></svg><span class="flame" style="bottom:22px; transform:scale(.7)"></span></div></div><span class="seg" style="background:#8E1B1F"></span>
+              <div class="card"><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Hiệp sĩ lên đường trước rạng đông, giữ đúng lời thề đầu tiên.</span></div></div>
+            <div class="stop"><div class="mark"><div class="torchmark"><svg width="36" height="44"><use href="#sconce"/></svg><span class="flame" style="bottom:22px; transform:scale(.7)"></span></div></div><span class="seg" style="background:linear-gradient(#8E1B1F 0 55%, #2B2E35 55%)"></span>
+              <div class="card"><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></div></div>
+            <div class="stop"><div class="mark big"><div class="torchmark"><svg width="36" height="44"><use href="#sconce"/></svg><span class="flame" style="bottom:22px"></span></div></div><span class="seg" style="background:repeating-linear-gradient(#2B2E35 0 5px, transparent 5px 10px)"></span>
+              <div class="card now"><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Yến tiệc giữa trưa. Kẻ nào no bụng, kẻ ấy thắng trận.</span></div></div>
+            <div class="stop"><div class="mark"><div class="torchmark" style="opacity:.5"><svg width="36" height="44"><use href="#sconce"/></svg></div></div><span class="seg" style="background:repeating-linear-gradient(#2B2E35 0 5px, transparent 5px 10px)"></span>
+              <div class="card" style="opacity:.7"><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></div></div>
+            <div class="stop"><div class="mark"><div class="torchmark" style="opacity:.5"><svg width="36" height="44"><use href="#sconce"/></svg></div></div><span class="seg"></span>
+              <div class="card" style="opacity:.7"><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></div></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav" style="background:linear-gradient(transparent,#0C0D10 45%)">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là <b>một ngọn đuốc</b> trên tường thành. Đường nối là dải lụa đỏ của lá cờ.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Màu</h4><div class="sw">
+        <span style="background:#0C0D10;color:#E6DFD2">Sắt đen #0C0D10</span><span style="background:#2B2E35;color:#E6DFD2">Thép xám #2B2E35</span><span style="background:#8C929C;color:#0C0D10">Thép #8C929C</span>
+        <span style="background:#8E1B1F;color:#E6DFD2">Cờ đỏ #8E1B1F</span><span style="background:#4E0D10;color:#E6DFD2">Đỏ sẫm #4E0D10</span><span style="background:#E6DFD2;color:#0C0D10">Xương #E6DFD2</span><span style="background:#F0A23B;color:#0C0D10">Đuốc #F0A23B</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:800 28px/1.05 'Grenze Gotisch',serif;color:#F1E8DA">Chủ Nhật tui iu</span><span style="font:600 14px/1.4 'Spectral SC',serif;letter-spacing:.22em;color:#E4C98F">Chủ Nhật · 23 · XI</span><span style="font:italic 400 15px/1.4 'Spectral',serif;color:#9A9EA6">Hiệp sĩ lên đường trước rạng đông — Grenze Gotisch · Spectral SC · Spectral</span></div></div>
+      <div><h4>Tranh mascot</h4><p>Kiểu <b>tranh sơn dầu sáng tối mạnh</b> (chiaroscuro như Caravaggio), nền gần như đen. Jue mặc giáp tấm, khoác áo choàng đỏ thẫm. Minthư mặc váy nhung, choàng áo lông, cầm kiếm ngắn: hai người cùng một lời thề, không ai là kẻ yếu.</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Tiếng mưa trên màn đen, chớp loé lên.</li><li>Đuốc trên tường thành lần lượt bùng cháy.</li><li>Lá cờ tung ra trong gió, hiện huy hiệu M ✦ J.</li><li>Hai người đứng trên tường thành. Dòng chữ lớn "Lời thề đã được lập".</li><li>Lá cờ cuộn lại thành bảng treo, rồi bay lên.</li></ol></div>
+      <div><h4>Huy hiệu</h4><p>Khiên, vương miện, hoa hồng và chữ M ✦ J, màu lấy từ màu nhấn hai bạn chọn. Tránh thánh giá và mọi kiểu chữ thập để không gợi ý nghĩa tôn giáo hay quân sự.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== D3 ===================== -->
+  <section class="dir">
+    <h2>D3 · Rừng sương cổ</h2>
+    <p class="feel">Khu rừng cổ thụ chìm trong sương bạc. Những phiến đá dựng có hoa văn phát sáng, đốm ma trơi trôi lững lờ. Đây là hướng huyền bí nhất: u tối nhưng không bạo lực, giống một truyền thuyết cổ châu Âu kể bên đống lửa.</p>
+    <div class="phones">
+      <div>
+        <div class="phone d3" data-fx="wisp">
+          <div class="scene">
+            <div class="sky"></div>
+            <svg class="trees" viewBox="0 0 360 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-trees></svg>
+            <div class="fog" style="top:380px; --fog:#9fc9c42a"></div><div class="fog f2" style="top:500px; --fog:#9fc9c435"></div>
+            <div class="stone" style="left:18px; height:150px"><svg viewBox="0 0 30 60"><path d="M15 16c0-3 4-3 4 0s-6 5-8 0 6-10 11-3-3 15-11 11" fill="none" stroke="#7FE3E0" stroke-width="1.5" stroke-linecap="round"/><path d="M6 40q9-7 18 0M8 47q7-5 14 0" fill="none" stroke="#7FE3E0" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="54" r="1.6" fill="#7FE3E0"/></svg></div>
+            <div class="stone" style="right:16px; height:120px; width:46px"><svg viewBox="0 0 30 60"><path d="M9 10a10 10 0 1 0 12 0" fill="none" stroke="#7FE3E0" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="14" r="2" fill="#7FE3E0"/><path d="M8 36c4 4 10 4 14 0M8 44c4 4 10 4 14 0" fill="none" stroke="#7FE3E0" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <svg class="vine" style="left:78px" viewBox="0 0 40 206" aria-hidden="true"><path d="M20 0C8 40 32 70 16 110s14 60 4 96" fill="none" stroke="#2d3b2a" stroke-width="5" stroke-linecap="round"/><path d="M20 0C8 40 32 70 16 110s14 60 4 96" fill="none" stroke="#4b6b3d" stroke-width="1.4" stroke-dasharray="3 9"/></svg>
+            <svg class="vine" style="right:78px" viewBox="0 0 40 206" aria-hidden="true"><path d="M20 0C32 40 8 70 24 110s-14 60-4 96" fill="none" stroke="#2d3b2a" stroke-width="5" stroke-linecap="round"/><path d="M20 0C32 40 8 70 24 110s-14 60-4 96" fill="none" stroke="#4b6b3d" stroke-width="1.4" stroke-dasharray="3 9"/></svg>
+            <div class="tablet">
+              <small>Chủ Nhật · 23 · XI</small>
+              <h4 class="board-title">Chủ Nhật tui iu</h4>
+              <div class="names">Minthư &amp; Jue</div>
+              <div class="hair"><i></i></div>
+              <p>Còn 2 ngày 4 giờ nữa</p>
+              <div class="moss"></div>
+            </div>
+            <div class="banner"><p>Sương đã mở lối</p><small>Hai linh hồn bước vào khu rừng cổ</small></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav" style="background:linear-gradient(transparent,#070C0E 45%)">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: bảng treo là <b>phiến đá phủ rêu</b> treo bằng dây leo, chữ khắc phát sáng như hoa văn trên các phiến đá dựng.</p>
+      </div>
+      <div>
+        <div class="phone d3" data-fx="wisp">
+          <div class="sky" style="background:radial-gradient(80% 40% at 50% 0%, #1d2f2d, #070C0E 70%)"></div>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm ngọn đèn dọc lối mòn. Hai đã sáng.</p></div>
+            <div class="stop"><div class="mark"><div class="lantern"><svg width="36" height="44"><use href="#post"/></svg><span class="wisp" style="bottom:20px"></span></div></div><span class="seg" style="background:linear-gradient(#7FE3E0,#7FE3E066)"></span>
+              <div class="card"><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Lúc sương còn dày, có người đã đứng đợi ở bìa rừng.</span></div></div>
+            <div class="stop"><div class="mark"><div class="lantern"><svg width="36" height="44"><use href="#post"/></svg><span class="wisp" style="bottom:20px"></span></div></div><span class="seg" style="background:linear-gradient(#7FE3E066 0 55%, #1c2826 55%)"></span>
+              <div class="card"><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></div></div>
+            <div class="stop"><div class="mark big"><div class="lantern"><svg width="36" height="44"><use href="#post"/></svg><span class="wisp" style="bottom:18px"></span></div></div><span class="seg" style="background:repeating-linear-gradient(#1c2826 0 5px, transparent 5px 10px)"></span>
+              <div class="card now"><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Giữa trưa, sương tan một chút. Đủ để ngồi xuống cùng nhau.</span></div></div>
+            <div class="stop"><div class="mark"><div class="lantern" style="opacity:.5"><svg width="36" height="44"><use href="#post"/></svg></div></div><span class="seg" style="background:repeating-linear-gradient(#1c2826 0 5px, transparent 5px 10px)"></span>
+              <div class="card" style="opacity:.7"><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></div></div>
+            <div class="stop"><div class="mark"><div class="lantern" style="opacity:.5"><svg width="36" height="44"><use href="#post"/></svg></div></div><span class="seg"></span>
+              <div class="card" style="opacity:.7"><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></div></div>
+          </div>
+          <canvas class="fx"></canvas>
+          <nav class="gnav" style="background:linear-gradient(transparent,#070C0E 45%)">
+            <button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button>
+          </nav>
+          <div class="vignette"></div><div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là <b>một cột đèn đá có đốm ma trơi</b>. Chặng xong thì đèn sáng, chặng đang diễn ra sáng nhất, chặng sắp tới là cột đá tắt.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Màu</h4><div class="sw">
+        <span style="background:#070C0E;color:#C9D3D1">Vực #070C0E</span><span style="background:#12221F;color:#C9D3D1">Rêu sâu #12221F</span><span style="background:#5D7472;color:#070C0E">Sương #5D7472</span>
+        <span style="background:#C9D3D1;color:#070C0E">Bạc trăng #C9D3D1</span><span style="background:#7FE3E0;color:#070C0E">Ma trơi #7FE3E0</span><span style="background:#E8C77A;color:#070C0E">Vàng cổ #E8C77A</span><span style="background:#6C8A5E;color:#070C0E">Địa y #6C8A5E</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:600 27px/1.05 'Cormorant Unicase',serif;color:#CFF7F2;text-shadow:0 0 12px #7FE3E088">Chủ Nhật tui iu</span><span style="font:italic 500 19px/1.3 'Cormorant Garamond',serif;color:#E8C77A">Minthư &amp; Jue</span><span style="font:italic 500 15px/1.4 'Cormorant Garamond',serif;color:#8FA5A1">Lúc sương còn dày, có người đã đứng đợi — Cormorant Unicase · Cormorant Garamond</span></div></div>
+      <div><h4>Tranh mascot</h4><p>Kiểu <b>mực và màu nước tối</b> như tranh truyện cổ tích của Arthur Rackham: nét mực khô, sắc màu rêu và bạc. Hai người khoác áo choàng lữ hành, Minthư cài hoa dại trên tóc, Jue cầm cây trượng gỗ có đốm ma trơi.</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Sương dày, chỉ thấy một đốm sáng.</li><li>Đốm ma trơi tụ lại thành hình trái tim.</li><li>Hoa văn trên các phiến đá dựng lần lượt sáng lên.</li><li>Sương tan, lộ hai người dưới tán cây cổ thụ. Dòng chữ lớn "Sương đã mở lối".</li><li>Phiến đá nhấc lên theo dây leo, rồi bay lên.</li></ol></div>
+      <div><h4>Hoa văn</h4><p>Hoa văn trên đá là ký hiệu tự vẽ riêng cho app (vòng tròn, nhánh, đường cong), <b>không dùng chữ rune thật</b>. Một số rune thật đã bị các nhóm thù hằn chiếm dụng.</p></div>
+    </div>
+  </section>
+
+  <div class="avoid">
+    <h3>Lấy cảm hứng, không sao chép</h3>
+    <p>Ba hướng trên lấy <b>cảm giác</b> của Elden Ring và Dark Souls: bóng tối, quy mô khổng lồ, ánh lửa, chữ khắc, dòng truyền thuyết. Nhưng chúng không chép bất cứ thứ gì riêng của hai game: không cây vàng khổng lồ, không đống lửa cắm kiếm, không dòng "YOU DIED", không giao diện hay nhân vật của game. Mọi hình ảnh, huy hiệu và ký hiệu đều vẽ mới cho riêng Minthư & Jue.</p>
+    <p><b>Tôi chọn D1 Tro tàn vương triều.</b> Đây là hướng giống vibe Jue mô tả nhất, thanh tiến độ bằng lò lửa rất dễ hiểu, và kiểu tranh khắc đồng hợp với quy trình vẽ Codex đang làm tốt.</p>
+  </div>
+</div>
+
+<script>
+// Forest silhouettes for D3, generated once: three depth layers of gnarled trunks.
+for (const svg of document.querySelectorAll('[data-trees]')) {
+  const ns = 'http://www.w3.org/2000/svg';
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  [['#0f1a19', .6, 9], ['#0b1413', .8, 6], ['#050909', 1, 4]].forEach(([fill, scale, count], layer) => {
+    for (let i = 0; i < count; i++) {
+      const x = (i + .5) * 360 / count + (rnd() - .5) * 40, w = (10 + rnd() * 10) * scale * 2, base = 720, top = -20;
+      const lean = (rnd() - .5) * 30;
+      let d = `M${x - w / 2} ${base} C${x - w / 2 + lean} 500 ${x - w / 3 - lean} 250 ${x - w / 4 + lean / 2} ${top} L${x + w / 4 + lean / 2} ${top} C${x + w / 3 - lean} 250 ${x + w / 2 + lean} 500 ${x + w / 2} ${base}Z`;
+      const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); p.setAttribute('fill', fill); svg.append(p);
+      for (let b = 0; b < 3; b++) {
+        const y = 120 + rnd() * 320, dir = rnd() > .5 ? 1 : -1, len = (40 + rnd() * 60) * scale;
+        const br = document.createElementNS(ns, 'path');
+        br.setAttribute('d', `M${x} ${y} q${dir * len * .5} ${-len * .3} ${dir * len} ${-len * .6}`);
+        br.setAttribute('stroke', fill); br.setAttribute('stroke-width', String(4 * scale)); br.setAttribute('fill', 'none'); br.setAttribute('stroke-linecap', 'round');
+        svg.append(br);
+      }
+    }
+    if (layer < 2) { const fog = document.createElementNS(ns, 'rect'); fog.setAttribute('width', '360'); fog.setAttribute('height', '720'); fog.setAttribute('fill', '#5d7472'); fog.setAttribute('opacity', '.10'); svg.append(fog); }
+  });
+}
+// Particles: embers rise, ash falls, wisps drift, rain is CSS. Reduced motion draws one still frame.
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const phone of document.querySelectorAll('[data-fx]')) {
+  const kind = phone.dataset.fx, canvas = phone.querySelector('canvas.fx'), ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, devicePixelRatio || 1), W = 346, H = 706;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+  const n = { ember: 46, ash: 40, wisp: 14, rain: 0 }[kind];
+  const make = (fresh) => ({
+    x: Math.random() * W, y: fresh ? (kind === 'ember' ? H + 10 : kind === 'ash' ? -10 : Math.random() * H) : Math.random() * H,
+    r: kind === 'wisp' ? 2 + Math.random() * 2.5 : kind === 'ash' ? .6 + Math.random() * 1.4 : .7 + Math.random() * 1.6,
+    vy: kind === 'ember' ? -(.35 + Math.random() * .9) : kind === 'ash' ? .2 + Math.random() * .45 : (Math.random() - .5) * .25,
+    vx: (Math.random() - .5) * .3, t: Math.random() * 6.28, life: Math.random(),
+  });
+  const ps = Array.from({ length: n }, () => make(false));
+  const frame = () => {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.t += .03; p.x += p.vx + Math.sin(p.t) * (kind === 'wisp' ? .35 : .25); p.y += p.vy;
+      if (p.y < -12 || p.y > H + 12 || p.x < -12 || p.x > W + 12) Object.assign(p, make(true));
+      const flick = .55 + .45 * Math.sin(p.t * 3);
+      if (kind === 'ember') { ctx.fillStyle = `rgba(${235},${110 + 60 * flick | 0},${45},${.35 + .55 * flick})`; ctx.shadowColor = '#E0662B'; ctx.shadowBlur = 8; }
+      else if (kind === 'ash') { ctx.fillStyle = `rgba(190,182,170,${.25 + .2 * flick})`; ctx.shadowBlur = 0; }
+      else { ctx.fillStyle = `rgba(190,250,246,${.35 + .45 * flick})`; ctx.shadowColor = '#7FE3E0'; ctx.shadowBlur = 16; }
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+    }
+    if (!still) requestAnimationFrame(frame);
+  };
+  if (n) frame();
+}
+// Tabs switch inside each phone.
+for (const nav of document.querySelectorAll('.gnav')) nav.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; nav.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
+</script>
+</body>
+</html>
