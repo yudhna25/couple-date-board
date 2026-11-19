@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gothic đen trắng — vòng 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Cormorant+SC:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500;1,600&family=Grenze+Gotisch:wght@600;800&family=Grenze:wght@600;700&family=Mea+Culpa&family=Imperial+Script&family=Spectral+SC:wght@500;600&family=Spectral:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root { --desk: #0b0b0b; --desk-ink: #ECECEC; --desk-muted: #A6A6A6; --line: #262626; --accent: #F2F2F2; --accent-fill: #F2F2F2; --accent-ink: #F2F2F2; }
+body.spot { --accent: #CC4E63; --accent-fill: #8E1F33; --accent-ink: #CC4E63; }
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 400 15px/1.65 'Be Vietnam Pro', system-ui, sans-serif; }
+::selection { background: #F2F2F2; color: #000; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 56px 20px 110px; }
+h1 { font: 600 clamp(32px, 4.6vw, 54px)/1.08 'Cormorant SC', serif; letter-spacing: .06em; margin: 0 0 14px; text-wrap: balance; }
+h2 { font: 600 clamp(26px, 3.2vw, 38px)/1.1 'Cormorant SC', serif; letter-spacing: .08em; margin: 0 0 6px; }
+.lede { max-width: 74ch; color: var(--desk-muted); margin: 0; }
+.lede b, .feel b, .cap b, .notes b { color: var(--desk-ink); font-weight: 600; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 26px; }
+.spot-toggle { min-height: 44px; padding: 0 18px; border: 1px solid #5a5a5a; border-radius: 99px; background: none; color: var(--desk-ink); font: 600 14px/1 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+.spot-toggle[aria-pressed='true'] { border-color: #CC4E63; color: #F0B9C2; }
+.spot-toggle:focus-visible { outline: 2px solid #F2F2F2; outline-offset: 3px; }
+.toolbar span { color: var(--desk-muted); font-size: 14px; max-width: 64ch; }
+.dir { margin-top: 96px; padding-top: 40px; border-top: 1px solid var(--line); }
+.feel { max-width: 72ch; color: var(--desk-muted); margin: 0 0 26px; font-size: 16px; }
+.pick { display: inline-block; margin-left: 10px; padding: 0 9px; border: 1px solid #BDBDBD; color: #F2F2F2; font: 700 12px/1.8 'Be Vietnam Pro', sans-serif; border-radius: 99px; vertical-align: 6px; letter-spacing: 0; }
+.phones { display: flex; flex-wrap: wrap; gap: 28px; }
+.cap { margin: 12px 0 0; color: var(--desk-muted); font-size: 14px; max-width: 360px; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 34px; margin-top: 34px; }
+.notes h4 { margin: 0 0 6px; font: 700 13px/1.3 'Be Vietnam Pro', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #D9D9D9; }
+.notes p, .notes ol { margin: 0; color: #C9C9C9; font-size: 14.5px; }
+.notes ol { padding-left: 18px; }
+.sw { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw span { display: grid; align-content: end; width: 76px; height: 58px; padding: 5px 6px; border-radius: 8px; font: 600 10.5px/1.25 'Be Vietnam Pro', sans-serif; box-shadow: inset 0 0 0 1px #ffffff1c; }
+.typespec { display: grid; gap: 4px; margin-top: 10px; padding: 14px 16px; border-radius: 10px; background: #000; box-shadow: inset 0 0 0 1px #2a2a2a; }
+.rules { margin-top: 80px; padding: 22px 24px; border: 1px solid #333; border-radius: 14px; max-width: 900px; color: #C9C9C9; }
+.rules h3 { margin: 0 0 6px; font: 600 22px/1.2 'Cormorant SC', serif; letter-spacing: .06em; color: var(--desk-ink); }
+.rules p { margin: 6px 0 0; }
+
+/* ---------- phone ---------- */
+.phone { position: relative; width: 360px; max-width: 100%; height: 720px; border: 7px solid #000; border-radius: 34px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #333, 0 30px 60px -30px #000; isolation: isolate; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.06); }
+.shade { position: absolute; inset: 0; z-index: 1; background: linear-gradient(#000 0%, #000000b0 9%, transparent 22%, transparent 50%, #000000c8 68%, #000 82%); }
+canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.grain { position: absolute; inset: -50%; z-index: 9; pointer-events: none; opacity: .16; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); animation: grain 1s steps(6) infinite; }
+@keyframes grain { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -4%); } 60% { transform: translate(-1%, 3%); } 80% { transform: translate(4%, 1%); } }
+
+.h-top { position: absolute; top: 46px; left: 22px; right: 22px; z-index: 3; text-align: center; }
+.h-top small { display: block; font: 600 12.5px/1 var(--meta-font); letter-spacing: .3em; color: #C2C2C2; }
+.h-top h4 { margin: 10px 0 0; font: var(--title); letter-spacing: var(--title-track, 0); color: #F4F4F4; text-wrap: balance; text-shadow: 0 2px 16px #000, 0 0 2px #000; }
+.h-foot { position: absolute; left: 24px; right: 24px; bottom: 112px; z-index: 3; text-align: center; }
+.names { font: var(--names); color: #F4F4F4; text-shadow: 0 2px 14px #000; }
+.names i { font-style: normal; color: var(--accent-ink); }
+.rule { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 10px; color: #D6D6D6; }
+.rule::before, .rule::after { content: ''; height: 1px; width: 74px; background: linear-gradient(90deg, transparent, currentColor); }
+.rule::after { background: linear-gradient(270deg, transparent, currentColor); }
+.rule svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.h-foot p { margin: 0; font: italic 400 16px/1.35 var(--lore-font); color: #C4C4C4; text-wrap: balance; }
+.go { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font: 600 12.5px/1 var(--meta-font); letter-spacing: .24em; color: #EDEDED; text-decoration: none; border-bottom: 1px solid #ffffff59; }
+
+.banner { position: absolute; left: 0; right: 0; top: 414px; z-index: 7; padding: 24px 0; text-align: center; background: linear-gradient(transparent, #000000f4 22%, #000000f4 78%, transparent); opacity: 0; animation: banner 11s ease-in-out 1.5s infinite; pointer-events: none; }
+.banner p { margin: 0; font: var(--banner-font); letter-spacing: var(--banner-track, .12em); color: #F7F7F7; text-shadow: 0 0 22px #ffffff55; }
+.banner small { display: block; margin-top: 6px; font: italic 400 15px/1.2 var(--lore-font); color: #BDBDBD; }
+/* the names step aside while the banner holds the screen */
+.h-foot { animation: foot 11s ease-in-out 1.5s infinite; }
+@keyframes foot { 0%, 100% { opacity: 1; } 8%, 40% { opacity: 0; } 52% { opacity: 1; } }
+@keyframes banner { 0%, 100% { opacity: 0; transform: scale(1.04); } 10%, 38% { opacity: 1; transform: scale(1); } 50% { opacity: 0; } }
+
+.gnav { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; padding: 22px 6px 20px; background: linear-gradient(transparent, #000 38%); }
+.gnav::before { content: ''; position: absolute; left: 22px; right: 22px; top: 12px; height: 1px; background: linear-gradient(90deg, transparent, #ffffff70, transparent); }
+.gnav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 0; border: 0; background: none; color: #969696; font: 600 12.5px/1.1 var(--meta-font); letter-spacing: .05em; cursor: pointer; position: relative; min-height: 48px; }
+.gnav button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.gnav button.on { color: #F5F5F5; }
+.gnav button.on::before { content: ''; position: absolute; top: -13px; width: 7px; height: 7px; transform: rotate(45deg); background: var(--accent); box-shadow: 0 0 10px 1px #ffffff66; }
+.gnav button:focus-visible { outline: 1px solid #F5F5F5; outline-offset: 2px; }
+
+/* ---------- journey ---------- */
+.head { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 340px; object-fit: cover; object-position: 50% 45%; filter: grayscale(1) contrast(1.06); -webkit-mask-image: linear-gradient(#000 45%, transparent 96%); mask-image: linear-gradient(#000 45%, transparent 96%); }
+.daypage { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 230px 16px 120px; z-index: 3; }
+.daypage::-webkit-scrollbar { display: none; }
+.dayhead { text-align: center; margin: 0 0 14px; }
+.dayhead h3 { margin: 0; font: var(--dayhead); letter-spacing: var(--title-track, 0); color: #F4F4F4; text-shadow: 0 2px 14px #000; }
+.dayhead p { margin: 4px 0 0; font: italic 400 15px/1.3 var(--lore-font); color: #B5B5B5; }
+.stops { list-style: none; margin: 0; padding: 0; }
+.stop { position: relative; display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; padding: 14px 10px 15px 0; }
+.stop::after { content: ''; position: absolute; left: 52px; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, #ffffff3d, transparent 85%); }
+.stop:last-child::after { display: none; }
+.mk { grid-row: 1 / span 5; position: relative; display: grid; justify-items: center; align-content: start; }
+.mk svg { width: 34px; height: 40px; overflow: visible; }
+.seg { position: absolute; left: 50%; top: 46px; bottom: -22px; width: 1px; margin-left: -.5px; background: repeating-linear-gradient(#ffffff4d 0 4px, transparent 4px 9px); }
+.stop:last-child .seg { display: none; }
+.past .seg { background: linear-gradient(#ffffffb3, #ffffff80); }
+.now .seg { background: linear-gradient(#ffffffb3, #ffffffb3) top / 1px 45% no-repeat, repeating-linear-gradient(#ffffff4d 0 4px, transparent 4px 9px); }
+.t { display: block; font: 600 12.5px/1.2 var(--meta-font); letter-spacing: .12em; color: #BDBDBD; }
+.stop b { display: block; margin: 4px 0 2px; font: var(--stop-title); letter-spacing: var(--stop-track, .02em); color: #F2F2F2; }
+.loc { display: block; font: 400 14.5px/1.35 var(--lore-font); color: #C8C8C8; }
+.lore { display: block; margin-top: 6px; font: italic 400 14px/1.45 var(--lore-font); color: #A8A8A8; }
+.up .t { color: #9C9C9C; } .up b { color: #BFBFBF; } .up .loc { color: #A3A3A3; }
+.now { background: linear-gradient(90deg, transparent, #ffffff14 16%, #ffffff14 84%, transparent); }
+.now::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, #ffffffa6 20%, #ffffffa6 80%, transparent); }
+.now::after { left: 0; background: linear-gradient(90deg, transparent, #ffffffa6 20%, #ffffffa6 80%, transparent); }
+.here { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; font: 600 11.5px/1 var(--meta-font); letter-spacing: .2em; color: var(--accent-ink); }
+.here::before { content: ''; width: 6px; height: 6px; transform: rotate(45deg); background: var(--accent); }
+
+/* markers, monochrome by default; the spot colour only reaches the current one */
+.flame { position: absolute; left: 50%; top: -1px; width: 9px; height: 15px; margin-left: -4.5px; border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%; background: radial-gradient(60% 55% at 50% 72%, #fff 0 30%, #e9e9e9 55%, #ffffff00 80%); box-shadow: 0 0 14px 5px #ffffff40, 0 0 30px 12px #ffffff1a; transform-origin: 50% 90%; animation: flick 1.2s ease-in-out infinite alternate; }
+body.spot .flame { box-shadow: 0 0 14px 5px #CC4E6355, 0 0 30px 12px #8E1F3333; }
+@keyframes flick { 0% { transform: scale(1, 1) skewX(-3deg); } 100% { transform: scale(.9, 1.12) skewX(3deg); } }
+.glowmark { filter: drop-shadow(0 0 6px #ffffffa0) drop-shadow(0 0 16px #ffffff40); }
+.accent-fill { fill: var(--accent-fill); }
+
+/* ---------- A · Engraved epic ---------- */
+.ga { --meta-font: 'Cormorant SC', serif; --lore-font: 'Cormorant Garamond', serif;
+  --title: 600 31px/1.08 'Cormorant SC', serif; --title-track: .12em; --names: 600 30px/1 'Grenze Gotisch', serif;
+  --dayhead: 600 22px/1.2 'Cormorant SC', serif; --stop-title: 600 20px/1.15 'Cormorant SC', serif; --stop-track: .06em;
+  --banner-font: 600 26px/1.1 'Cormorant SC', serif; }
+/* ---------- B · Charcoal dream ---------- */
+.gb { --meta-font: 'Cormorant SC', serif; --lore-font: 'Cormorant Garamond', serif;
+  --title: italic 500 38px/1.02 'Cormorant Garamond', serif; --names: 400 50px/1 'Mea Culpa', cursive;
+  --dayhead: italic 500 28px/1.1 'Cormorant Garamond', serif; --stop-title: italic 600 21px/1.15 'Cormorant Garamond', serif;
+  --banner-font: italic 500 30px/1.1 'Cormorant Garamond', serif; --banner-track: .04em; }
+.gb .shade { background: linear-gradient(#000 0%, #000000a0 10%, transparent 26%, transparent 52%, #000000c0 70%, #000 84%); }
+/* ---------- D · black-and-white oil painting: the couple sits low in the painting, so it is lifted ---------- */
+.gd .art { top: -150px; height: 720px; inset-block-end: auto; }
+.strip { display: flex; gap: 10px; margin-top: 14px; }
+.strip img { width: 120px; height: 180px; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 1px #333; }
+/* ---------- C · Ink of thorns ---------- */
+.gc { --meta-font: 'Spectral SC', serif; --lore-font: 'Spectral', serif;
+  --title: 800 35px/1.02 'Grenze Gotisch', serif; --names: 400 44px/1 'Imperial Script', cursive;
+  --dayhead: 800 26px/1.1 'Grenze Gotisch', serif; --stop-title: 700 21px/1.12 'Grenze', serif; --stop-track: .01em;
+  --banner-font: 800 30px/1.1 'Grenze Gotisch', serif; --banner-track: .03em; }
+.gc .gnav button { font-size: 11.5px; letter-spacing: .02em; }
+.gc .seg { width: 9px; margin-left: -4.5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='18'%3E%3Cpath d='M4.5 0v18M4.5 5 1 2.5M4.5 13 8 10.5' stroke='%23ffffff' stroke-opacity='.32' fill='none'/%3E%3C/svg%3E") repeat-y; }
+.gc .past .seg { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='18'%3E%3Cpath d='M4.5 0v18M4.5 5 1 2.5M4.5 13 8 10.5' stroke='%23ffffff' stroke-opacity='.8' fill='none'/%3E%3C/svg%3E"); }
+.gc .now .seg { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='18'%3E%3Cpath d='M4.5 0v18M4.5 5 1 2.5M4.5 13 8 10.5' stroke='%23ffffff' stroke-opacity='.8' fill='none'/%3E%3C/svg%3E") top / 9px 45% repeat-y, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='18'%3E%3Cpath d='M4.5 0v18M4.5 5 1 2.5M4.5 13 8 10.5' stroke='%23ffffff' stroke-opacity='.32' fill='none'/%3E%3C/svg%3E") repeat-y; }
+.gc .head { height: 300px; object-position: 50% 40%; }
+.gc .daypage { padding-top: 286px; }
+.ring { position: absolute; left: 50%; top: 104px; width: 200px; margin-left: -100px; z-index: 4; text-align: center; }
+.ring b { display: block; font: 600 34px/1 'Spectral SC', serif; letter-spacing: .1em; color: #F4F4F4; }
+.ring small { display: block; margin-top: 4px; font: 600 11.5px/1 'Spectral SC', serif; letter-spacing: .26em; color: #C2C2C2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .grain, .banner, .flame, .h-foot { animation: none; }
+  .banner { opacity: 0; }
+  canvas.fx { display: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-now" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h11.5l2.5 2.5v12.5H5zM9 4.5v15"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.5s-7.5-4.6-7.5-10A4 4 0 0 1 12 7.2a4 4 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10z"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><path d="M12 3.5 20 12l-8 8.5L4 12z"/><path d="M12 8v8M8 12h8"/></symbol>
+  <!-- A: candles -->
+  <symbol id="candle-tall" viewBox="0 0 34 40"><path d="M13 13h8v22h-8z" fill="#0d0d0d" stroke="#E8E8E8" stroke-width="1"/><path d="M13 16c1.5 1 2 3 1.4 5M21 15c-1 1.2-1 2.6-.6 4" stroke="#E8E8E8" stroke-width=".8" fill="none"/><path d="M17 13V9.5" stroke="#E8E8E8" stroke-width="1"/><path d="M7 35h20M9 38h16" stroke="#E8E8E8" stroke-width="1"/></symbol>
+  <symbol id="candle-out" viewBox="0 0 34 40"><path d="M13 27c0-1.2 1.8-1.4 2.6-.6.8-1 2.6-1 3.4 0 .9-.6 2-.2 2 .8v7.8h-8z" fill="#0d0d0d" stroke="#E8E8E8" stroke-width="1"/><path d="M17 26.2v-2.4" stroke="#E8E8E8"/><path d="M17 21c-2-2 2-4 0-6s2-4 0-6" stroke="#E8E8E8" stroke-opacity=".55" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M7 35h20M9 38h16" stroke="#E8E8E8"/></symbol>
+  <symbol id="candle-unlit" viewBox="0 0 34 40"><path d="M13 13h8v22h-8z" fill="none" stroke="#9E9E9E" stroke-width="1" stroke-dasharray="2.5 2"/><path d="M17 13V9.5" stroke="#9E9E9E"/><path d="M7 35h20M9 38h16" stroke="#9E9E9E"/></symbol>
+  <!-- B: moons -->
+  <symbol id="moon-full" viewBox="0 0 34 40"><defs><radialGradient id="mf" cx=".42" cy=".4" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#d9d9d9"/><stop offset="1" stop-color="#9a9a9a"/></radialGradient></defs><circle cx="17" cy="20" r="11" fill="url(#mf)"/><circle cx="13" cy="17" r="2.2" fill="#000" opacity=".12"/><circle cx="20.5" cy="24" r="3" fill="#000" opacity=".1"/><circle cx="21" cy="15" r="1.3" fill="#000" opacity=".12"/></symbol>
+  <symbol id="moon-wane" viewBox="0 0 34 40"><path d="M20 9.4a11 11 0 1 0 0 21.2 8.6 8.6 0 1 1 0-21.2z" fill="#E0E0E0"/></symbol>
+  <symbol id="moon-new" viewBox="0 0 34 40"><circle cx="17" cy="20" r="10.5" fill="none" stroke="#9E9E9E" stroke-dasharray="2.4 2.2"/></symbol>
+  <!-- C: roses -->
+  <symbol id="rose-open" viewBox="0 0 34 40"><path d="M17 6.5c5.8 0 10 4.2 10 9.8s-4.4 10-10 10-10-4.4-10-10 4.2-9.8 10-9.8z" fill="#0d0d0d" stroke="#E8E8E8"/><path d="M17.2 16.4c0-.9 1.5-.9 1.5.3 0 1.5-2.2 1.9-3.2.6-1.2-1.7.6-3.9 2.8-3.4 2.8.7 3.4 4.3 1.3 6.2-2.2 2-6.2 1.5-7.3-1.5-1.2-3.2 1.3-6.5 4.7-6.5" fill="none" stroke="#E8E8E8" stroke-linecap="round"/><path d="M17 26.3V37.5M17 30.6c-2.6-.4-4.4-2-5-3.8M17 33c2.6-.4 4.4-2 5-3.8" fill="none" stroke="#E8E8E8"/></symbol>
+  <symbol id="rose-now" viewBox="0 0 34 40"><path d="M17 5.5c6.3 0 11 4.6 11 10.8S23.2 27.3 17 27.3 6 22.5 6 16.3 10.7 5.5 17 5.5z" class="accent-fill" stroke="#fff" stroke-width="1.1"/><path d="M17.2 16.4c0-.9 1.6-.9 1.6.3 0 1.7-2.4 2.1-3.5.7-1.3-1.9.7-4.3 3.1-3.8 3.1.8 3.8 4.8 1.4 6.9-2.4 2.2-6.9 1.6-8.1-1.7-1.3-3.6 1.4-7.2 5.2-7.2" fill="none" stroke="#000" stroke-width="1.2" stroke-linecap="round"/><path d="M17 27.3V38M17 31.2c-2.8-.4-4.7-2.1-5.3-4M17 33.7c2.8-.4 4.7-2.1 5.3-4" fill="none" stroke="#fff"/></symbol>
+  <symbol id="rose-bud" viewBox="0 0 34 40"><path d="M17 10c3.4 3.4 4.6 6.6 4.6 9.6a4.6 4.6 0 0 1-9.2 0c0-3 1.2-6.2 4.6-9.6z" fill="none" stroke="#9E9E9E"/><path d="M12.6 21.5 9 25M21.4 21.5 25 25M17 24.2V37" fill="none" stroke="#9E9E9E"/></symbol>
+  <!-- ornaments for the hairline rule -->
+  <symbol id="o-diamond" viewBox="0 0 16 16"><path d="M8 2.5 13.5 8 8 13.5 2.5 8z"/><path d="M8 5.6 10.4 8 8 10.4 5.6 8z"/></symbol>
+  <symbol id="o-moon" viewBox="0 0 16 16"><path d="M10 2.6a5.6 5.6 0 1 0 0 10.8A4.4 4.4 0 1 1 10 2.6z"/></symbol>
+  <symbol id="o-rose" viewBox="0 0 16 16"><path d="M8 2.8c2.8 0 4.6 2 4.6 4.4 0 2.7-2.1 4.6-4.6 4.6S3.4 9.9 3.4 7.2C3.4 4.8 5.2 2.8 8 2.8z"/><path d="M8 5.2c1.3 0 2 .8 2 1.8S9.1 8.8 8 8.8 6.2 8 6.2 7.2c0-.8.6-1.3 1.4-1.3"/><path d="M8 11.8V15"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Gothic đen trắng · vòng 3</h1>
+  <p class="lede">Lần này <b>đen trắng là tông chủ đạo</b> và có <b>tranh vẽ thật</b>, không còn hình vector dựng bằng code. Cả ba hướng dùng chung một cách làm:
+  ánh sáng trắng khoét ra từ bóng tối mênh mông, công trình hay cảnh vật khổng lồ, và ở giữa là <b>hai người yêu nhau</b> (ôm nhau, chèo thuyền, khiêu vũ).
+  Đó là chất dark fantasy có romance. Mỗi hướng dùng <b>một chất liệu đen trắng cổ điển khác nhau</b>: khắc gỗ, than chì, và mực vẽ hoa văn.
+  Giao diện học theo game souls-like: không khung ô, chữ đặt thẳng lên bóng tối, nét kẻ mảnh mờ dần hai đầu, chặng hiện tại nổi lên bằng một dải sáng.
+  Khác với thế giới manga (mực đen trên giấy ngà, sáng), ở đây là <b>ánh sáng trắng trên nền đen</b>.</p>
+  <div class="toolbar">
+    <button class="spot-toggle" type="button" aria-pressed="false">Thử thêm một điểm màu</button>
+    <span>Mặc định là đen trắng tuyệt đối. Nút này thêm đúng một điểm màu (màu palette của bạn, ở đây là đỏ rượu) ở chặng đang diễn ra và tab đang chọn, như chiếc áo đỏ trong phim đen trắng.</span>
+  </div>
+
+  <!-- ===================== A ===================== -->
+  <section class="dir">
+    <h2>A · Bản khắc thánh đường <span class="pick">Tôi chọn</span></h2>
+    <p class="feel">Tranh <b>khắc gỗ kiểu Gustave Doré</b>: mọi mảng sáng tối dựng từ những nét gạch song song khoét trắng ra khỏi nền đen. Lòng thánh đường đổ nát khổng lồ,
+    mái vòm vỡ toang, một cột sáng trắng rơi xuống. Trong cột sáng, hai người ôm nhau. Doré cũng là một trong những nguồn cảm hứng gốc của dòng game souls-like,
+    nên hướng này nặng và hùng vĩ nhất mà vẫn rất tình.</p>
+    <div class="phones">
+      <div>
+        <div class="phone ga" data-fx="dust">
+          <img class="art" src="a.jpg" alt="">
+          <div class="shade"></div>
+          <canvas class="fx"></canvas>
+          <header class="h-top"><small>Chủ Nhật · 23 · XI</small><h4>Chủ Nhật tui iu</h4></header>
+          <div class="h-foot">
+            <div class="names">Minthư <i>&amp;</i> Jue</div>
+            <div class="rule"><svg><use href="#o-diamond"/></svg></div>
+            <p>Còn 2 ngày 4 giờ trước khi hành trình bắt đầu</p>
+            <a class="go" href="#">Xem hành trình</a>
+          </div>
+          <div class="banner"><p>Buổi hẹn đã khai mở</p><small>Hai kẻ lữ hành bước vào ngày Chủ Nhật</small></div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: tranh khắc phủ kín màn hình, tên buổi hẹn ở vùng tối phía trên, tên hai người và giờ đếm ngược ở vùng tối phía dưới. Cứ khoảng 11 giây hiện dòng thông báo lớn.</p>
+      </div>
+      <div>
+        <div class="phone ga" data-fx="dust">
+          <img class="head" src="a-v.jpg" alt="">
+          <canvas class="fx"></canvas>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm ngọn nến. Hai ngọn đã tàn.</p></div>
+            <ol class="stops">
+              <li class="stop past"><div class="mk"><svg><use href="#candle-out"/></svg><span class="seg"></span></div><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Kẻ đến đón phải có mặt trước khi trời sáng hẳn.</span></li>
+              <li class="stop past"><div class="mk"><svg><use href="#candle-out"/></svg><span class="seg"></span></div><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></li>
+              <li class="stop now"><div class="mk"><svg class="glowmark"><use href="#candle-tall"/></svg><span class="flame"></span><span class="seg"></span></div><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Người xưa nói: kẻ no bụng mới đủ sức đi tiếp chặng đường dài.</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#candle-unlit"/></svg><span class="seg"></span></div><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#candle-unlit"/></svg><span class="seg"></span></div><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></li>
+            </ol>
+          </div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là <b>một ngọn nến</b>. Chặng xong thì nến đã tàn và còn làn khói, chặng đang diễn ra thì nến cháy sáng, chặng sắp tới là nến chưa thắp. Đầu trang là cận cảnh hai bàn tay đan vào nhau trên thanh kiếm cổ, cạnh một bông hồng.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Tông</h4><div class="sw"><span style="background:#000;color:#E8E8E8">Đêm #000</span><span style="background:#1A1A1A;color:#E8E8E8">Đá #1A1A1A</span><span style="background:#5C5C5C;color:#fff">Tro #5C5C5C</span><span style="background:#BDBDBD;color:#000">Bạc #BDBDBD</span><span style="background:#F4F4F4;color:#000">Ánh sáng #F4F4F4</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:600 26px/1.1 'Cormorant SC',serif;letter-spacing:.12em;color:#F4F4F4">Chủ Nhật tui iu</span><span style="font:600 24px/1.1 'Grenze Gotisch',serif;color:#F4F4F4">Minthư &amp; Jue</span><span style="font:italic 400 15px/1.4 'Cormorant Garamond',serif;color:#B5B5B5">Kẻ đến đón phải có mặt trước khi trời sáng — Cormorant SC · Grenze Gotisch · Cormorant Garamond</span></div></div>
+      <div><h4>Tranh mascot</h4><p>12 tư thế vẽ lại theo đúng lối khắc gỗ: nét gạch trắng trên nền đen. Jue khoác áo choàng dài; Minthư mặc váy dài, tóc đen thẳng, cài nơ. Mặt vẫn rõ ở cận cảnh nhưng đổ bóng sâu.</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Màn đen. Một nét trắng được khắc ngang màn hình.</li><li>Nét nhân lên thành hàng trăm đường gạch, thánh đường hiện dần ra từ bóng tối.</li><li>Mái vòm mở, cột sáng rơi xuống, bụi bay.</li><li>Hai người ôm nhau trong cột sáng. Dòng chữ lớn "Buổi hẹn đã khai mở".</li><li>Tấm bản khắc được nhấc lên như vừa in xong, rồi bay vào bảng hẹn.</li></ol></div>
+      <div><h4>Những khoảnh khắc riêng</h4><p>Dòng thông báo lớn khi buổi hẹn bắt đầu, khi một ngọn nến tàn ("Một chặng đã qua") và khi chấm điểm xong ("Ký ức đã được khắc ghi"). Mỗi chặng có một dòng mô tả kiểu truyền thuyết.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="dir">
+    <h2>B · Giấc mộng than chì</h2>
+    <p class="feel">Tranh <b>than chì kiểu Odilon Redon</b>, loạt tranh "những màu đen" của ông: đen nhung, sương mờ chà bằng tay, vài điểm sáng nhấc lên bằng tẩy.
+    Một hồ nước đen dưới vầng trăng khổng lồ, cây chết và lâu đài đổ nát bên bờ. Chàng chèo thuyền, nàng cầm đèn lồng. Huyền bí, mơ màng và lãng mạn nhất trong ba hướng, nhưng ít "chiến" hơn A.</p>
+    <div class="phones">
+      <div>
+        <div class="phone gb" data-fx="mist">
+          <img class="art" src="b.jpg" alt="">
+          <div class="shade"></div>
+          <canvas class="fx"></canvas>
+          <header class="h-top"><small>Chủ Nhật · 23 · XI</small><h4>Chủ Nhật tui iu</h4></header>
+          <div class="h-foot">
+            <div class="names">Minthư <i>&amp;</i> Jue</div>
+            <div class="rule"><svg><use href="#o-moon"/></svg></div>
+            <p>Còn 2 ngày 4 giờ nữa thuyền mới rời bến</p>
+            <a class="go" href="#">Xem hành trình</a>
+          </div>
+          <div class="banner"><p>Giấc mộng đã bắt đầu</p><small>Thuyền rời bến, hai người cùng chèo</small></div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: hồ đêm và vầng trăng phủ kín màn hình, sương trôi chậm qua mặt nước. Tên hai người viết tay kiểu thư tình.</p>
+      </div>
+      <div>
+        <div class="phone gb" data-fx="mist">
+          <img class="head" src="b-v.jpg" alt="">
+          <canvas class="fx"></canvas>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm vầng trăng. Hai vầng đã khuyết.</p></div>
+            <ol class="stops">
+              <li class="stop past"><div class="mk"><svg><use href="#moon-wane"/></svg><span class="seg"></span></div><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Trăng còn treo khi chàng gõ cửa.</span></li>
+              <li class="stop past"><div class="mk"><svg><use href="#moon-wane"/></svg><span class="seg"></span></div><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></li>
+              <li class="stop now"><div class="mk"><svg class="glowmark"><use href="#moon-full"/></svg><span class="seg"></span></div><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Bữa trưa dưới ánh sáng nhạt, hai bàn tay vẫn chưa rời.</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#moon-new"/></svg><span class="seg"></span></div><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#moon-new"/></svg><span class="seg"></span></div><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></li>
+            </ol>
+          </div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là <b>một vầng trăng</b>. Chặng xong là trăng khuyết, chặng đang diễn ra là trăng rằm toả sáng, chặng sắp tới là trăng non chỉ có viền. Đầu trang là cận cảnh chiếc đèn lồng giữa hai bàn tay.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Tông</h4><div class="sw"><span style="background:#000;color:#E8E8E8">Nhung #000</span><span style="background:#141414;color:#E8E8E8">Than #141414</span><span style="background:#4A4A4A;color:#fff">Sương #4A4A4A</span><span style="background:#C9C9C9;color:#000">Trăng #C9C9C9</span><span style="background:#FAFAFA;color:#000">Đèn #FAFAFA</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:italic 500 30px/1.1 'Cormorant Garamond',serif;color:#F4F4F4">Chủ Nhật tui iu</span><span style="font:400 40px/1.1 'Mea Culpa',cursive;color:#F4F4F4">Minthư &amp; Jue</span><span style="font:italic 400 15px/1.4 'Cormorant Garamond',serif;color:#B5B5B5">Trăng còn treo khi chàng gõ cửa — Cormorant Garamond · Mea Culpa</span></div></div>
+      <div><h4>Tranh mascot</h4><p>12 tư thế vẽ bằng than chì trên nền đen: viền nhoè, sáng nhất ở mặt và tay. Hợp nhất cho những khoảnh khắc dịu dàng (ôm, tựa vai, nắm tay).</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Màn đen nhung. Một vệt than loang ra.</li><li>Vầng trăng hiện dần từ trong khói.</li><li>Mặt hồ gợn sóng, con thuyền trôi vào.</li><li>Đèn lồng sáng lên. Dòng chữ lớn "Giấc mộng đã bắt đầu".</li><li>Sương tan, để lộ bảng hẹn.</li></ol></div>
+      <div><h4>Những khoảnh khắc riêng</h4><p>"Một vầng trăng đã khuyết" khi xong một chặng, "Ký ức đã chìm vào giấc mộng" khi chấm điểm xong.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="dir">
+    <h2>C · Hoa hồng và gai</h2>
+    <p class="feel">Tranh <b>mực vẽ hoa văn kiểu Harry Clarke</b> (minh hoạ truyện Edgar Allan Poe, 1919) và Aubrey Beardsley: phần lớn là mảng đen đặc, chi tiết trắng cực kỳ tinh xảo.
+    Hành lang vòm đổ nát trên cao lâu đài, hồng gai leo kín, trăng sau những vòm cửa. Hai người khiêu vũ giữa hành lang, tóc và váy nàng xoáy theo điệu valse.
+    Đây là hướng đẹp và lãng mạn rõ nhất, gai góc kiểu gothic thời Victoria.</p>
+    <div class="phones">
+      <div>
+        <div class="phone gc" data-fx="petal">
+          <img class="art" src="c.jpg" alt="">
+          <div class="shade"></div>
+          <canvas class="fx"></canvas>
+          <header class="h-top"><small>Chủ Nhật · 23 · XI</small><h4>Chủ Nhật tui iu</h4></header>
+          <div class="h-foot">
+            <div class="names">Minthư <i>&amp;</i> Jue</div>
+            <div class="rule"><svg><use href="#o-rose"/></svg></div>
+            <p>Còn 2 ngày 4 giờ trước điệu valse đầu tiên</p>
+            <a class="go" href="#">Xem hành trình</a>
+          </div>
+          <div class="banner"><p>Lời thề dưới hoa hồng</p><small>Hai trái tim cùng một nhịp</small></div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ: hành lang hoa hồng gai phủ kín màn hình, cánh hồng trắng rơi chậm. Tên hai người viết kiểu chữ ký trên thư tình.</p>
+      </div>
+      <div>
+        <div class="phone gc" data-fx="petal">
+          <img class="head" src="c-v.jpg" alt="">
+          <div class="ring"><b>XXIII</b><small>Chủ Nhật</small></div>
+          <canvas class="fx"></canvas>
+          <div class="daypage">
+            <div class="dayhead"><h3>Hành trình hôm nay</h3><p>Năm đoá hồng. Hai đoá đã nở.</p></div>
+            <ol class="stops">
+              <li class="stop past"><div class="mk"><svg><use href="#rose-open"/></svg><span class="seg"></span></div><span class="t">I · 07:00 – 08:00</span><b>Đón em và đi thôiii</b><span class="loc">Bcons Greenview</span><span class="lore">Gai nào cũng không giữ nổi bước chân người đến đón.</span></li>
+              <li class="stop past"><div class="mk"><svg><use href="#rose-open"/></svg><span class="seg"></span></div><span class="t">II · 08:15 – 11:45</span><b>Xem phimm</b><span class="loc">Chưa bíc nhenn :3</span></li>
+              <li class="stop now"><div class="mk"><svg class="glowmark"><use href="#rose-now"/></svg><span class="seg"></span></div><span class="here">Hai đứa đang ở đây</span><span class="t">III · 12:00 – 13:30 · còn 50 phút</span><b>Ăn trưaaaa</b><span class="loc">Beefsteak</span><span class="lore">Đoá hồng nở giữa trưa, chỉ dành cho hai người.</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#rose-bud"/></svg><span class="seg"></span></div><span class="t">IV · 13:45 – 15:15</span><b>Cà phê chiều</b><span class="loc">Chidori</span></li>
+              <li class="stop up"><div class="mk"><svg><use href="#rose-bud"/></svg><span class="seg"></span></div><span class="t">V · 15:30 – 17:00</span><b>Đi dạooo</b><span class="loc">Công viên Sala</span></li>
+            </ol>
+          </div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Hành trình: mỗi chặng là <b>một đoá hồng</b> trên cành gai. Chặng xong thì hoa đã nở, chặng đang diễn ra thì hoa sáng lên, chặng sắp tới còn là nụ. Đầu trang là khung hoa hồng gai, ngày hẹn nằm ở giữa.</p>
+      </div>
+    </div>
+    <div class="notes">
+      <div><h4>Tông</h4><div class="sw"><span style="background:#000;color:#E8E8E8">Mực #000</span><span style="background:#0F0F0F;color:#E8E8E8">Bóng #0F0F0F</span><span style="background:#6B6B6B;color:#fff">Gai #6B6B6B</span><span style="background:#DADADA;color:#000">Cánh hồng #DADADA</span><span style="background:#FFFFFF;color:#000">Giấy #FFFFFF</span></div></div>
+      <div><h4>Chữ</h4><div class="typespec"><span style="font:800 28px/1.1 'Grenze Gotisch',serif;color:#F4F4F4">Chủ Nhật tui iu</span><span style="font:400 36px/1.1 'Imperial Script',cursive;color:#F4F4F4">Minthư &amp; Jue</span><span style="font:italic 400 15px/1.4 'Spectral',serif;color:#B5B5B5">Gai nào cũng không giữ nổi bước chân — Grenze Gotisch · Imperial Script · Spectral</span></div></div>
+      <div><h4>Tranh mascot</h4><p>12 tư thế vẽ bằng mực, đen đặc với đường viền trắng tinh xảo, quần áo và tóc có hoa văn. Đẹp và kịch tính, gần với minh hoạ sách cổ.</p></div>
+      <div><h4>Intro (5 nhịp)</h4><ol><li>Màn đen. Một nhánh gai trắng tự vẽ ngang màn hình.</li><li>Gai uốn thành những vòm cửa.</li><li>Từng đoá hồng nở.</li><li>Hai người xoay một vòng valse, cánh hoa bay. Dòng chữ lớn "Lời thề dưới hoa hồng".</li><li>Khung hoa khép quanh ngày hẹn, rồi bay vào bảng hẹn.</li></ol></div>
+      <div><h4>Những khoảnh khắc riêng</h4><p>"Một đoá hồng đã nở" khi xong một chặng, "Ký ức đã được ép vào trang sách" khi chấm điểm xong.</p></div>
+    </div>
+  </section>
+
+  <!-- ===================== D ===================== -->
+  <section class="dir">
+    <h2>D · Sơn dầu đen trắng <span class="pick" style="border-color:#777;color:#CFCFCF">Để so sánh</span></h2>
+    <p class="feel">Cùng giao diện, nhưng tranh là <b>sơn dầu tả thực</b> chuyển sang đen trắng, gần nhất với tranh quảng bá của Elden Ring hay Dark Souls. Ba cảnh: thánh đường tro tàn, pháo đài trong bão, thành phố ngủ quên.
+    Chất <b>hùng vĩ và u tối</b> mạnh nhất, nhưng hai người còn nhỏ và chỉ đang đi bộ, nên <b>phần romance yếu hơn</b> A, B, C. Nếu bạn thích chất liệu này, tôi sẽ vẽ lại với hai người to hơn và có cử chỉ tình cảm.</p>
+    <div class="phones">
+      <div>
+        <div class="phone ga gd" data-fx="dust">
+          <img class="art" src="d.jpg" alt="">
+          <div class="shade"></div>
+          <canvas class="fx"></canvas>
+          <header class="h-top"><small>Chủ Nhật · 23 · XI</small><h4>Chủ Nhật tui iu</h4></header>
+          <div class="h-foot">
+            <div class="names">Minthư <i>&amp;</i> Jue</div>
+            <div class="rule"><svg><use href="#o-diamond"/></svg></div>
+            <p>Còn 2 ngày 4 giờ trước khi hành trình bắt đầu</p>
+            <a class="go" href="#">Xem hành trình</a>
+          </div>
+          <div class="banner"><p>Buổi hẹn đã khai mở</p><small>Hai kẻ lữ hành bước vào ngày Chủ Nhật</small></div>
+          <nav class="gnav"><button class="on"><svg><use href="#i-now"/></svg>Hiện tại</button><button><svg><use href="#i-cal"/></svg>Lịch hẹn</button><button><svg><use href="#i-book"/></svg>Scrapbook</button><button><svg><use href="#i-heart"/></svg>Đôi mình</button><button><svg><use href="#i-theme"/></svg>Giao diện</button></nav>
+          <div class="grain"></div>
+        </div>
+        <p class="cap">Trang chủ với tranh thánh đường. Hành trình dùng chung nến như A.</p>
+      </div>
+      <div>
+        <p class="cap" style="margin-top:0">Hai cảnh còn lại cùng chất liệu:</p>
+        <div class="strip"><img src="d-b.jpg" alt="Pháo đài trong bão"><img src="d-c.jpg" alt="Thành phố ngủ quên"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rules">
+    <h3>Những điều tôi giữ nguyên</h3>
+    <p>Không chép bất cứ thứ gì riêng của Elden Ring hay Dark Souls: không cây vàng khổng lồ, không thanh kiếm cắm trong lửa, không dòng chữ của game, không nhân vật hay giao diện của game. Không thập giá, không rune hay ký hiệu tôn giáo. Mọi font ở trên đều đủ dấu tiếng Việt.</p>
+  </div>
+</div>
+
+<script>
+const btn = document.querySelector('.spot-toggle');
+btn.addEventListener('click', () => { const on = document.body.classList.toggle('spot'); btn.setAttribute('aria-pressed', on); btn.textContent = on ? 'Bỏ điểm màu' : 'Thử thêm một điểm màu'; });
+
+// Ambient particles per world: dust in the light shaft (A), drifting mist specks (B), falling petals (C).
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  for (const phone of document.querySelectorAll('.phone')) {
+    const c = phone.querySelector('canvas.fx'); if (!c) continue;
+    const kind = phone.dataset.fx, ctx = c.getContext('2d'), W = 346, H = 706, dpr = 2;
+    c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
+    const n = kind === 'petal' ? 14 : kind === 'mist' ? 26 : 40;
+    const make = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: kind === 'petal' ? 3 + Math.random() * 3 : .6 + Math.random() * 1.4,
+      vx: kind === 'petal' ? .2 + Math.random() * .3 : (Math.random() - .5) * .15, vy: kind === 'petal' ? .35 + Math.random() * .35 : kind === 'mist' ? -.05 - Math.random() * .1 : -.1 - Math.random() * .2,
+      a: Math.random() * Math.PI * 2, s: .3 + Math.random() * .5 });
+    const ps = Array.from({ length: n }, () => make());
+    const tick = () => {
+      ctx.clearRect(0, 0, W, H);
+      for (const p of ps) {
+        p.x += p.vx + Math.sin(p.a) * .15; p.y += p.vy; p.a += .01;
+        if (p.y > H + 10) Object.assign(p, make(-10)); if (p.y < -10) Object.assign(p, make(H + 10));
+        if (p.x > W + 10) p.x = -10; if (p.x < -10) p.x = W + 10;
+        if (kind === 'petal') {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a * 2); ctx.scale(1, .55 + .45 * Math.sin(p.a * 3));
+          ctx.fillStyle = `rgba(240,240,240,${.55 * p.s + .2})`; ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .62, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        } else {
+          ctx.fillStyle = `rgba(255,255,255,${(kind === 'mist' ? .25 : .5) * (.5 + .5 * Math.sin(p.a * 4)) * p.s})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+}
+</script>
+</body>
+</html>
