@@ -1,0 +1,123 @@
+.intro-scene-illustration {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 0.75px 0.4px at 1.5px 2px, #ad876355, transparent),
+    radial-gradient(ellipse 0.75px 0.4px at 6.5px 6px, #ad876355, transparent),
+    radial-gradient(ellipse at 63% 29%, #fffbee 0, #f3e9d7 68%, #e8d6b9 100%);
+  background-size: 9px 7px, 9px 7px, 100% 100%;
+}
+
+.intro-scene-illustration .il-book {
+  left: 21px;
+  top: 288px;
+  width: 348px;
+  height: 265px;
+  perspective: 900px;
+  transform-origin: center;
+}
+
+.intro-scene-illustration .il-closed,
+.intro-scene-illustration .il-page {
+  position: absolute;
+  top: 0;
+  left: 174px;
+  width: 176px;
+  height: 260px;
+  transform-origin: left center;
+}
+
+.intro-scene-illustration .il-closed {
+  transform: translateX(-87px) rotate(-8deg);
+  z-index: 3;
+  transform-style: preserve-3d;
+}
+
+.intro-scene-illustration .il-front,
+.intro-scene-illustration .il-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.intro-scene-illustration .il-front {
+  filter: drop-shadow(5px 15px 13px #60413855);
+}
+
+.intro-scene-illustration .il-back {
+  transform: rotateY(180deg);
+  border: 2px solid #8d542f;
+  border-radius: 9px;
+  background: #f4d28c;
+  box-shadow: inset 0 0 0 7px #deb66f;
+}
+
+.intro-scene-illustration .il-closed .display {
+  position: absolute;
+  top: 72px;
+  left: 19px;
+  right: 12px;
+  text-align: center;
+  font-size: 35px;
+  line-height: .94;
+  transform: rotate(-2deg);
+}
+
+.intro-scene-illustration .il-spread {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(4px 13px 9px #60413848);
+}
+
+.intro-scene-illustration .il-page {
+  border: 1px solid #ae8e6a;
+  border-radius: 1px 9px 9px 1px;
+  background: linear-gradient(90deg, #d5ba93 0, #fff8e9 14%, #fffaf0 91%, #e7d4b5);
+  box-shadow: 2px 3px #d1b390;
+}
+
+.intro-scene-illustration .il-spread .display {
+  position: absolute;
+  left: 26px;
+  top: 62px;
+  width: 126px;
+  text-align: center;
+  font-size: 29px;
+  line-height: .92;
+  color: #5c3550;
+  transform: rotate(-6deg);
+}
+
+.intro-scene-illustration .il-matte {
+  left: 175px;
+  top: 44px;
+  width: 172px;
+  height: 172px;
+  overflow: hidden;
+}
+
+.intro-scene-illustration .il-matte .mascot {
+  position: absolute;
+  inset: 0;
+}
+
+.intro-scene-illustration .il-pencil {
+  filter: grayscale(1) contrast(1.25) sepia(.2);
+}
+
+.intro-scene-illustration .il-outline {
+  filter: url(#graphite);
+}
+
+.intro-scene-illustration .il-strokes {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.intro-scene-illustration .il-live {
+  left: 34px;
+  top: 281px;
+  width: 322px;
+  height: 322px;
+  transform-origin: center 80%;
+  filter: drop-shadow(1px 12px 8px #65486646);
+}
