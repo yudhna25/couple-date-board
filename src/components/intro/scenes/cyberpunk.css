@@ -1,0 +1,227 @@
+.intro-scene-cyberpunk {
+  --cy-night: #0c1220;
+  --cy-unit: min(calc(100vw / 390), calc(100vh / 844));
+  --cy-grid-line: color-mix(in srgb, var(--water) 21%, transparent);
+  background:
+    linear-gradient(var(--cy-grid-line), var(--cy-grid-line)) center calc(50% + 204 * var(--cy-unit)) / 100% 1px no-repeat,
+    linear-gradient(var(--cy-grid-line), var(--cy-grid-line)) center calc(50% + 241 * var(--cy-unit)) / 100% 1px no-repeat,
+    linear-gradient(var(--cy-grid-line), var(--cy-grid-line)) center calc(50% + 285 * var(--cy-unit)) / 100% 1px no-repeat,
+    linear-gradient(var(--cy-grid-line), var(--cy-grid-line)) center calc(50% + 344 * var(--cy-unit)) / 100% 1px no-repeat,
+    linear-gradient(var(--cy-grid-line), var(--cy-grid-line)) center calc(50% + 416 * var(--cy-unit)) / 100% 1px no-repeat,
+    repeating-conic-gradient(at 50% calc(-58 * var(--cy-unit)), transparent 0deg 11deg, var(--cy-grid-line) 11deg 11.2deg)
+      center bottom / 100% calc(50% - 174 * var(--cy-unit)) no-repeat,
+    radial-gradient(ellipse at 50% 57%, #25324c 0, transparent 60%) var(--cy-night);
+}
+
+.intro-scene-cyberpunk .cy-grid {
+  background: radial-gradient(ellipse at 50% 57%, #25324c 0, transparent 60%), var(--cy-night);
+}
+
+.intro-scene-cyberpunk .cy-hud {
+  inset: 30px 22px auto;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #536782;
+  padding: 0 3px 9px;
+  color: #c4e1ef;
+}
+
+.intro-scene-cyberpunk .cy-hud b {
+  color: var(--sun);
+}
+
+.intro-scene-cyberpunk .cy-terminal {
+  left: 26px;
+  top: 115px;
+  width: 338px;
+  color: var(--sun);
+  font: 24px/1.4 var(--font-sans);
+}
+
+.intro-scene-cyberpunk .cy-terminal::before {
+  content: 'DATEBOARD / BOOT';
+  display: block;
+  font: bold 13px/2 var(--font-sans);
+  letter-spacing: .15em;
+  border-bottom: 1px solid #638d966b;
+  margin-bottom: 14px;
+}
+
+.intro-scene-cyberpunk .cy-line {
+  width: max-content;
+  white-space: nowrap;
+}
+
+.intro-scene-cyberpunk .cy-cards {
+  left: 23px;
+  top: 278px;
+  display: flex;
+  gap: 10px;
+}
+
+.intro-scene-cyberpunk .cy-id-slot {
+  position: relative;
+  color: var(--cy-id);
+}
+
+.intro-scene-cyberpunk .cy-boot-scan {
+  inset: 0 0 auto;
+  height: 24px;
+  background: linear-gradient(transparent, #6de8ee41);
+  border-bottom: 1px solid #aaffff;
+  box-shadow: 0 5px 12px -5px var(--water);
+  pointer-events: none;
+}
+
+.intro-scene-cyberpunk .cy-card {
+  position: relative;
+  width: 166px;
+  height: 262px;
+  padding: 12px;
+  color: var(--cy-id);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  border: 1px solid var(--cy-id);
+  background: linear-gradient(160deg, #23334d 0%, var(--bg) 65%);
+}
+
+.intro-scene-cyberpunk .cy-card::before,
+.intro-scene-cyberpunk .cy-card::after {
+  position: absolute;
+  content: '';
+  width: 18px;
+  height: 1px;
+  top: 5px;
+  left: -3px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+.intro-scene-cyberpunk .cy-card::after {
+  top: auto;
+  left: auto;
+  right: -3px;
+  bottom: 5px;
+}
+
+.intro-scene-cyberpunk .cy-card .label {
+  margin: 0 0 9px;
+  font-size: 10px;
+  letter-spacing: .1em;
+  display: flex;
+  justify-content: space-between;
+}
+
+.intro-scene-cyberpunk .cy-portrait {
+  position: relative;
+  height: 162px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--cy-id) 30%, var(--bg)), #101a2c);
+  border-block: 1px solid color-mix(in srgb, var(--cy-id) 44%, transparent);
+}
+
+.intro-scene-cyberpunk .cy-portrait img {
+  position: absolute;
+  inset: -17px -19px;
+  width: 178px;
+  height: 196px;
+}
+
+.intro-scene-cyberpunk .cy-portrait::after,
+.intro-scene-cyberpunk .cy-love-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #0b142644 0 1px, transparent 1px 4px);
+}
+
+.intro-scene-cyberpunk .cy-portrait::after {
+  content: '';
+}
+
+.intro-scene-cyberpunk .cy-scan {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 15px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--cy-id) 30%, transparent));
+  border-bottom: 1px solid var(--cy-id);
+}
+
+.intro-scene-cyberpunk .cy-name {
+  display: block;
+  font: 700 22px/.95 var(--font-display);
+  margin-top: 12px;
+  color: var(--ink);
+}
+
+.intro-scene-cyberpunk .cy-name + small {
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+
+.intro-scene-cyberpunk .cy-match {
+  left: 35px;
+  top: 565px;
+  width: 320px;
+  border-block: 1px solid #59758b;
+  padding: 9px 0 11px;
+  color: #c7eef5;
+}
+
+.intro-scene-cyberpunk .cy-match strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.intro-scene-cyberpunk .cy-meter {
+  display: block;
+  height: 10px;
+  background: #2c4157;
+  margin-top: 9px;
+}
+
+.intro-scene-cyberpunk .cy-meter i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: repeating-linear-gradient(90deg, var(--sun) 0 13px, var(--bg) 13px 16px);
+}
+
+.intro-scene-cyberpunk .cy-love {
+  left: 33px;
+  top: 238px;
+  width: 324px;
+  height: 356px;
+  color: var(--sun);
+  overflow: hidden;
+}
+
+.intro-scene-cyberpunk .cy-love img {
+  position: absolute;
+  inset: 25px 1px;
+  width: 322px;
+  height: 316px;
+}
+
+.intro-scene-cyberpunk .cy-love .label {
+  position: absolute;
+  bottom: 11px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #e8fdff;
+}
+
+.intro-scene-cyberpunk .cy-platform {
+  transform: translateY(174px);
+}
+
+.intro-scene-cyberpunk .cy-slice {
+  height: 10px;
+  background: #74edf1;
+  mix-blend-mode: screen;
+}

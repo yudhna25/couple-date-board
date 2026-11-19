@@ -1,0 +1,157 @@
+.intro-scene-retro {
+  --re-wall-shadow: #3e2926;
+  --re-unit: min(calc(100vw / 390), calc(100vh / 844));
+  --re-stripe: color-mix(in srgb, var(--sun) 15%, transparent);
+  background-image:
+    linear-gradient(90deg,
+      transparent calc(7.5 * var(--re-unit)),
+      var(--re-stripe) calc(7.5 * var(--re-unit)) calc(8.5 * var(--re-unit)),
+      transparent calc(8.5 * var(--re-unit)) calc(9.5 * var(--re-unit)),
+      var(--re-stripe) calc(9.5 * var(--re-unit)) calc(10.5 * var(--re-unit)),
+      transparent calc(10.5 * var(--re-unit)) calc(25.5 * var(--re-unit)),
+      var(--re-stripe) calc(25.5 * var(--re-unit)) calc(26.5 * var(--re-unit)),
+      transparent calc(26.5 * var(--re-unit))),
+    radial-gradient(ellipse at 48% 25%, #a66b49 0, #694435 46%, var(--re-wall-shadow) 100%);
+  background-size: calc(46 * var(--re-unit)) 100%, 100% 100%;
+  background-position: calc(50% + 12 * var(--re-unit)) top, center;
+}
+
+.intro-scene-retro .re-vcr {
+  left: 22px;
+  top: 401px;
+  width: 346px;
+  height: 242px;
+  perspective: 800px;
+}
+
+.intro-scene-retro .re-vhs {
+  position: absolute;
+  left: 75px;
+  top: 96px;
+  width: 198px;
+  height: 118px;
+  transform-origin: center top;
+}
+
+.intro-scene-retro .re-vhs b {
+  position: absolute;
+  top: 71px;
+  left: 24px;
+  font: 400 16px var(--font-display);
+  color: var(--ink);
+}
+
+.intro-scene-retro .re-tv {
+  left: 17px;
+  top: 206px;
+  width: 356px;
+  height: 411px;
+}
+
+.intro-scene-retro .re-glass {
+  position: absolute;
+  inset: 19px 20px 48px;
+  overflow: hidden;
+  border-radius: 30px/32px;
+  background: #121b2a;
+  isolation: isolate;
+}
+
+.intro-scene-retro .re-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, transparent 58%, #151c2e8a), repeating-linear-gradient(0deg, #190f201d 0 1px, transparent 1px 3px);
+}
+
+.intro-scene-retro .re-signal {
+  background: #234f85;
+}
+
+.intro-scene-retro .re-powered {
+  background: radial-gradient(ellipse at center, #40637a, #233f58 68%, #162737);
+}
+
+.intro-scene-retro .re-beam {
+  left: 40px;
+  right: 40px;
+  top: calc(50% - 2px);
+  height: 4px;
+  border-radius: 4px;
+  background: #fff4cd;
+  box-shadow: 0 0 12px 2px #a9e7ff;
+}
+
+.intro-scene-retro .re-osd {
+  left: 16px;
+  right: 16px;
+  top: 20px;
+  display: flex;
+  justify-content: space-between;
+  color: #fff9e9;
+  font: 23px/1 var(--font-sans);
+  text-shadow: 2px 2px #17254c;
+  z-index: 2;
+}
+
+.intro-scene-retro .re-track {
+  inset: auto 0 0;
+  height: 35px;
+  background: repeating-linear-gradient(0deg, transparent 0 2px, #d9f7f987 2px 3px, transparent 3px 5px, #182c63 5px 8px);
+  mix-blend-mode: screen;
+}
+
+.intro-scene-retro .re-title text {
+  font: 400 44px var(--font-display);
+  letter-spacing: -.04em;
+  paint-order: stroke;
+}
+
+.intro-scene-retro .re-mixtape {
+  left: 46px;
+  top: 299px;
+  width: 298px;
+  height: 205px;
+  z-index: 3;
+  isolation: isolate;
+  filter: drop-shadow(2px 14px 13px #38251b92);
+}
+
+.intro-scene-retro .re-mixtape .label {
+  position: absolute;
+  left: 19px;
+  top: 16px;
+  font-size: 12px;
+  color: var(--bg);
+}
+
+.intro-scene-retro .re-mixtape img {
+  position: absolute;
+  left: 95px;
+  top: 7px;
+  width: 183px;
+  height: 143px;
+}
+
+.intro-scene-retro .re-mixtape b {
+  position: absolute;
+  left: 25px;
+  top: 48px;
+  color: #613221;
+  font: 400 24px/.94 var(--font-display);
+  letter-spacing: -.035em;
+}
+
+.intro-scene-retro .re-jitter {
+  left: 49px;
+  top: 249px;
+  display: flex;
+  gap: 12px;
+  color: var(--card);
+  text-shadow: 2px 2px var(--hot);
+  font: 25px var(--font-sans);
+  z-index: 4;
+}

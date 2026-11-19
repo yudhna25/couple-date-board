@@ -1,0 +1,52 @@
+.intro-scene-lollipop {
+  background:
+    radial-gradient(circle at 31% 24%, var(--card), transparent 52%),
+    radial-gradient(circle, #ba32651b 1.5px, transparent 2px) 0 0 / 24px 24px,
+    var(--bg);
+}
+
+.intro-scene-lollipop .lo-machine {
+  left: 57px;
+  top: 187px;
+  width: 276px;
+  height: 444px;
+  transform-origin: 50% 93%;
+}
+
+.intro-scene-lollipop .lo-knob {
+  left: 106px;
+  top: 305px;
+  width: 64px;
+  height: 64px;
+}
+
+.intro-scene-lollipop .lo-capsule {
+  left: 148px;
+  top: 644px;
+  width: 98px;
+  height: 76px;
+  transform-origin: 50% 70%;
+}
+
+.intro-scene-lollipop .lo-cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+}
+
+.intro-scene-lollipop .lo-love {
+  left: 40px;
+  top: 342px;
+  width: 310px;
+  height: 331px;
+  transform-origin: 50% 85%;
+  filter: drop-shadow(0 12px 8px #aa5e8a45);
+}
+
+.intro-scene-lollipop .lo-piece {
+  border-radius: 8px;
+  background: var(--lo-piece-color);
+  box-shadow: inset -1px -1px 0 #693c6029;
+}
