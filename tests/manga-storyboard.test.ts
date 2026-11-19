@@ -75,10 +75,16 @@ describe('manga storyboard', () => {
     ['Hát karaoke', '', 'main', null, 'music'],
     ['Đi bơi', '', 'main', null, 'active'],
     ['Cho em', 'Bảo tàng', 'move', null, 'museum'],
-    ['Mua hạt giống', '', 'main', null, 'museum'],
+    ['Mua hạt giống', '', 'main', null, 'emotion'],
     ['Bói bài', '', 'chill', null, 'park'],
-    ['Đi bói', '', 'main', null, 'museum'],
+    ['Đi bói', '', 'main', null, 'emotion'],
     ['Chờ đêm ở công viên', '', 'main', null, 'park'],
+    // Chat spelling stretches letters; the stage still names its activity.
+    ['Xem phimm', 'Chưa bíc nhenn :3', 'main', null, 'cinema'],
+    ['Đi cà phêee', '', 'chill', null, 'cafe'],
+    ['Hát karaokeee', '', 'main', null, 'music'],
+    ['Đi dạooo', '', 'chill', null, 'park'],
+    ['Đi ăn lẩuuu', '', 'food', null, 'hotpot-bbq'],
   ] as const)('classifies Vietnamese title %s with venue %s', (title, locationName, vibe, dateVibe, set) => {
     expect(classifyStage({ title, locationName, vibe }, dateVibe, animeManifest)).toBe(set);
   });
@@ -365,7 +371,8 @@ describe('Anime panel manifest', () => {
     expect(library.sets.filter(({ dateVibes }) => dateVibes !== null).map(({ id, dateVibes }) => [id, dateVibes]))
       .toEqual([['romance', ['spicy_30']]]);
     const defaults = Object.fromEntries(library.sets.flatMap(({ id, stageVibes }) => stageVibes.map((vibe) => [vibe, id])));
-    expect(defaults).toEqual({ food: 'meal', move: 'ride', main: 'museum', chill: 'park', surprise: 'anniversary' });
+    // A main stage that names no activity shows the couple (emotion), never a museum.
+    expect(defaults).toEqual({ food: 'meal', move: 'ride', chill: 'park', surprise: 'anniversary' });
     for (const set of library.sets) {
       expect(set.keywords.every((keyword) => keyword === normalise(keyword))).toBe(true);
     }

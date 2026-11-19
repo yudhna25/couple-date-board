@@ -84,13 +84,18 @@ const accentedPhrases = new Map([
   [' di dao ', / (?:đi dạo|di dao) /],
 ]);
 
+/** Chat spelling stretches letters (“phimm”, “cà phêee”), so both sides drop repeated letters before matching. */
+function squeeze(value: string): string {
+  return value.replace(/(\p{L})\1+/gu, '$1');
+}
+
 function keywordMatch(value: string, sets: readonly PanelSet[], dateVibe: DateVibe) {
-  const text = words(normalise(value));
-  const original = words(value.toLowerCase().normalize('NFC'));
+  const text = squeeze(words(normalise(value)));
+  const original = squeeze(words(value.toLowerCase().normalize('NFC')));
   let best: { id: string; broad: boolean; position: number; length: number } | undefined;
   for (const set of sets) {
     for (const keyword of set.keywords) {
-      const phrase = words(normalise(keyword));
+      const phrase = squeeze(words(normalise(keyword)));
       if (phrase === '  ') continue;
       const accented = accentedPhrases.get(phrase);
       const at = accented ? original.search(accented) : text.indexOf(phrase);
