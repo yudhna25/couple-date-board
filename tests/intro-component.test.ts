@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { registerHeroHandoff } from '@/lib/hero-handoff';
-import { INTRO_BEATS, flightSeconds, introDuration } from '@/components/intro/sequence';
+import { introDuration } from '@/components/intro/sequence';
+import { SCENE_LOADERS } from '@/components/intro/scenes';
+import type { IntroScene } from '@/components/intro/scenes/types';
 
 const hooks = vi.hoisted(() => ({
   lastRan: false,
@@ -56,6 +58,7 @@ import { Intro } from '@/components/intro/Intro';
 type FakeAnimation = {
   keyframes: Keyframe[];
   options: KeyframeAnimationOptions;
+  effect: { setKeyframes: (keyframes: Keyframe[]) => void };
   cancelled: boolean;
   cancel: ReturnType<typeof vi.fn>;
   finish: ReturnType<typeof vi.fn>;
@@ -82,6 +85,15 @@ class FakeNode extends EventTarget {
   dataset: Record<string, string> = {};
   attrs: Record<string, string> = {};
   animations: FakeAnimation[] = [];
+  innerHTMLAssignments = 0;
+  private markup = '';
+  get innerHTML() {
+    return this.markup;
+  }
+  set innerHTML(value: string) {
+    this.markup = value;
+    this.innerHTMLAssignments++;
+  }
   focus = vi.fn();
   remove = vi.fn(() => {
     this.isConnected = false;
@@ -123,6 +135,7 @@ class FakeNode extends EventTarget {
     const anim: FakeAnimation = {
       keyframes,
       options,
+      effect: { setKeyframes: (frames) => { anim.keyframes = frames; } },
       cancelled: false,
       onfinish: null,
       cancel: vi.fn(() => {
@@ -182,7 +195,6 @@ function renderOnce(replay: boolean): React.ReactElement<Record<string, any>> | 
   }) as React.ReactElement<Record<string, any>> | null;
 
   let wordIdx = 0;
-  let particleIdx = 0;
   function visit(node: React.ReactNode) {
     if (!React.isValidElement(node)) {
       if (Array.isArray(node)) node.forEach(visit);
@@ -196,7 +208,6 @@ function renderOnce(replay: boolean): React.ReactElement<Record<string, any>> | 
         else el.props.ref.current = rootNode;
       } else {
         if (key.includes('intro-word')) key = `intro-word-${wordIdx++}`;
-        if (key.includes('intro-particle')) key = `intro-particle-${particleIdx++}`;
         const target = getNode(key);
         if (typeof el.props.ref === 'function') el.props.ref(target);
         else el.props.ref.current = target;
@@ -293,11 +304,26 @@ function setupHeroTarget(opts?: { silkReady?: boolean }) {
   };
 }
 
+function renderedElements(tree: React.ReactNode): React.ReactElement<Record<string, any>>[] {
+  const elements: React.ReactElement<Record<string, any>>[] = [];
+  React.Children.forEach(tree, (node) => {
+    if (!React.isValidElement<Record<string, any>>(node)) return;
+    elements.push(node);
+    elements.push(...renderedElements(node.props.children));
+  });
+  return elements;
+}
+
 async function prepIntro() {
-  // Flush microtasks (fonts + decode) and the two prep animation frames
+  await vi.dynamicImportSettled();
+  // Flush the font and decode promises before firing the playback timer.
   await Promise.resolve();
   await Promise.resolve();
   await vi.advanceTimersByTimeAsync(0);
+}
+
+function spyOnIllustrationLoader() {
+  return vi.spyOn(SCENE_LOADERS as { illustration: () => Promise<IntroScene> }, 'illustration');
 }
 
 beforeEach(() => {
@@ -355,6 +381,7 @@ afterEach(() => {
   for (const slot of hooks.slots) slot?.cleanup?.();
   cleanHero?.();
   cleanHero = undefined;
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -391,7 +418,7 @@ describe('Intro component', () => {
     expect(renderIntro()).toBeNull();
   });
 
-  it('completes a full run with a hero target: onReveal at 3.47 s, land at flight end, ribbon 0 -> 1, onComplete at introDuration', async () => {
+  it('reveals at 4370 ms, lands at 5450 ms, and completes with the ribbon at 6900 ms', async () => {
     const hero = setupHeroTarget();
     const tree = renderIntro();
     expect(tree).not.toBeNull();
@@ -399,28 +426,26 @@ describe('Intro component', () => {
 
     await prepIntro();
 
-    const desktop = false;
-    const flightEndMs = Math.round((INTRO_BEATS.land + flightSeconds(desktop)) * 1000);
-    const totalMs = Math.round(introDuration({ desktop, ribbon: true }) * 1000);
-
-    await vi.advanceTimersByTimeAsync(3469);
+    await vi.advanceTimersByTimeAsync(4369);
     expect(onReveal).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1);
     expect(onReveal).toHaveBeenCalledOnce();
     expect(doc.documentElement.dataset.intro).toBe('reveal');
 
+    await vi.advanceTimersByTimeAsync(5449 - 4370);
     expect(hero.land).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(flightEndMs - 3470);
+    await vi.advanceTimersByTimeAsync(1);
     expect(hero.land).toHaveBeenCalledOnce();
 
-    // Advance into ribbon pull (starts at 5000 ms)
-    await vi.advanceTimersByTimeAsync(5000 - flightEndMs + 200);
-    const midCalls = hero.reveal.mock.calls.map((c) => c[0] as number);
-    expect(midCalls.some((v) => v >= 0 && v < 1)).toBe(true);
+    await vi.advanceTimersByTimeAsync(6100 - 5450);
+    expect(hero.getCurrentReveal()).toBeGreaterThan(0);
+    expect(hero.getCurrentReveal()).toBeLessThan(1);
+
+    await vi.advanceTimersByTimeAsync(6899 - 6100);
     expect(onComplete).not.toHaveBeenCalled();
 
-    await vi.advanceTimersByTimeAsync(totalMs - 5200);
+    await vi.advanceTimersByTimeAsync(1);
     expect(onReveal).toHaveBeenCalledOnce();
     expect(onComplete).toHaveBeenCalledOnce();
     expect(hero.getCurrentReveal()).toBe(1);
@@ -432,12 +457,12 @@ describe('Intro component', () => {
     renderIntro();
     await prepIntro();
 
-    await vi.advanceTimersByTimeAsync(Math.round(INTRO_BEATS.land * 1000) + 10);
+    await vi.advanceTimersByTimeAsync(4210);
     const title = getNode('display-title sign-title intro-title');
     const fall = title.animations.at(-1)!;
     expect(fall.keyframes.at(-1)).toMatchObject({ opacity: 0 });
 
-    await vi.advanceTimersByTimeAsync(5200 - Math.round(INTRO_BEATS.land * 1000) - 10);
+    await vi.advanceTimersByTimeAsync(6100 - 4210);
     expect(hero.ribbon.children).toHaveLength(1);
     const rider = hero.ribbon.children[0];
     expect(rider.className).toContain('intro-rider');
@@ -457,28 +482,145 @@ describe('Intro component', () => {
     expect(win.innerWidth).toBe(375);
     renderIntro();
     await prepIntro();
-    await vi.advanceTimersByTimeAsync(5200);
+    await vi.advanceTimersByTimeAsync(6100);
     expect(hero.ribbon.children).toHaveLength(1);
     expect(stageNode.children).toHaveLength(0);
     expect(hero.ribbon.children[0].className).not.toContain('is-front');
   });
 
-  it('completes a full run without a hero target: no lease calls, onReveal at 3.47 s, onComplete at guest introDuration', async () => {
+  it('reveals at 4370 ms and completes at 5450 ms without a hero target', async () => {
     const tree = renderIntro();
     expect(tree).not.toBeNull();
     await prepIntro();
 
-    const totalMs = Math.round(introDuration({ desktop: false, ribbon: false }) * 1000);
-    expect(totalMs).toBe(4550);
-
-    await vi.advanceTimersByTimeAsync(3470);
+    await vi.advanceTimersByTimeAsync(4370);
     expect(onReveal).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5449 - 4370);
     expect(onComplete).not.toHaveBeenCalled();
 
-    await vi.advanceTimersByTimeAsync(totalMs - 3470);
+    await vi.advanceTimersByTimeAsync(1);
     expect(onComplete).toHaveBeenCalledOnce();
     expect(onReveal).toHaveBeenCalledOnce();
     expect(renderIntro()).toBeNull();
+  });
+
+  it('mounts the Illustration scene in an aria-hidden canvas without the retired characters and particles', async () => {
+    const elements = renderedElements(renderIntro());
+    await prepIntro();
+
+    expect(getNode('intro-scene-canvas').innerHTML).toContain('Chuyện');
+    expect(elements.find((el) => el.props.className === 'intro-scene intro-scene-illustration')?.props['aria-hidden']).toBe('true');
+    expect(elements.some((el) => /\bintro-(char|particle)\b/.test(el.props.className ?? ''))).toBe(false);
+  });
+
+  it('plays the Illustration tracks and board arrival, and fades the scene at take-off', async () => {
+    renderIntro();
+    await prepIntro();
+
+    expect(getNode('.il-closed').animations.map((anim) => anim.options.delay)).toEqual([500, 3570]);
+    expect(getNode('.il-strokes').animations[0]?.options.delay).toBe(1320);
+    expect(getNode('intro-board-dip').animations[0]?.options.delay).toBe(3910);
+    const scene = getNode('intro-scene intro-scene-illustration');
+    await vi.advanceTimersByTimeAsync(4199);
+    expect(scene.animations).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(scene.animations).toHaveLength(1);
+    expect(scene.animations[0].keyframes.map((frame) => frame.opacity)).toEqual([1, 0]);
+    expect(scene.animations[0].options.duration).toBe(560);
+  });
+
+  it('finishes at the 2500 ms deadline when the scene chunk never arrives', async () => {
+    const loader = spyOnIllustrationLoader().mockImplementation(() => new Promise(() => {}));
+    renderIntro();
+
+    await vi.advanceTimersByTimeAsync(2499);
+    expect(loader).toHaveBeenCalledOnce();
+    expect(onComplete).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(getNode('intro-scene-canvas').innerHTML).toBe('');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('finishes immediately when the scene chunk rejects', async () => {
+    spyOnIllustrationLoader().mockRejectedValue(new Error('chunk unavailable'));
+    renderIntro();
+    await prepIntro();
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('finishes immediately for a scene world without a registered loader', async () => {
+    const loader = SCENE_LOADERS.illustration;
+    delete SCENE_LOADERS.illustration;
+    try {
+      renderIntro();
+      await prepIntro();
+      expect(onReveal).toHaveBeenCalledOnce();
+      expect(onComplete).toHaveBeenCalledOnce();
+      expect(getNode('intro-scene-canvas').innerHTMLAssignments).toBe(0);
+    } finally {
+      SCENE_LOADERS.illustration = loader;
+    }
+  });
+
+  it('never mounts a scene chunk that arrives after a tap skips the intro', async () => {
+    const { scene } = await import('@/components/intro/scenes/illustration');
+    const chunk = Promise.withResolvers<IntroScene>();
+    const loader = spyOnIllustrationLoader().mockReturnValue(chunk.promise);
+    const tree = renderIntro();
+    const canvas = getNode('intro-scene-canvas');
+
+    tree?.props.onClick();
+    chunk.resolve(scene);
+    await prepIntro();
+
+    expect(loader).toHaveBeenCalledOnce();
+    expect(canvas.innerHTMLAssignments).toBe(0);
+    expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cancels all animations and stops ticking when skipped at 1500 ms', async () => {
+    const { scene } = await import('@/components/intro/scenes/illustration');
+    const tick = vi.fn();
+    spyOnIllustrationLoader().mockResolvedValue({ ...scene, tick });
+    const tree = renderIntro();
+    await prepIntro();
+
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(tick).toHaveBeenCalled();
+    const count = tick.mock.calls.length;
+    tree?.props.onClick();
+    expect(allAnimations.length).toBeGreaterThan(0);
+    expect(allAnimations.every((anim) => anim.cancelled)).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tick).toHaveBeenCalledTimes(count);
+  });
+
+  it('replays a cached scene from the beginning in a fresh canvas, mounting once', async () => {
+    renderIntro();
+    await prepIntro();
+    await vi.advanceTimersByTimeAsync(5450);
+    expect(renderIntro()).toBeNull();
+    const firstCanvas = getNode('intro-scene-canvas');
+    expect(firstCanvas.innerHTMLAssignments).toBe(1);
+
+    hooks.slots = [];
+    nodes = new Map();
+    rootNode = new FakeNode();
+    onComplete.mockClear();
+    renderIntro(true);
+    await prepIntro();
+    const replayCanvas = getNode('intro-scene-canvas');
+    expect(replayCanvas).not.toBe(firstCanvas);
+    expect(replayCanvas.innerHTMLAssignments).toBe(1);
+    expect(replayCanvas.innerHTML).toBe(firstCanvas.innerHTML);
+    expect(getNode('.il-closed').animations.map((anim) => anim.options.delay)).toEqual([500, 3570]);
+    expect(onComplete).not.toHaveBeenCalled();
   });
 
   it.each([0.2, 1.5, 3.1, 3.8, 5.4])(
@@ -530,29 +672,57 @@ describe('Intro component', () => {
     },
   );
 
-  it('stays on the guest path with no lease when the hero registers late at 3.1 s (after toss)', async () => {
+  it('stays on the guest path when the hero registers at 3950 ms after board arrival starts', async () => {
     renderIntro();
     await prepIntro();
 
-    await vi.advanceTimersByTimeAsync(3100);
+    await vi.advanceTimersByTimeAsync(3950);
     const hero = setupHeroTarget();
 
-    const guestTotalMs = Math.round(introDuration({ desktop: false, ribbon: false }) * 1000);
-    await vi.advanceTimersByTimeAsync(guestTotalMs - 3100);
+    await vi.advanceTimersByTimeAsync(5449 - 3950);
 
     expect(hero.hold).not.toHaveBeenCalled();
     expect(hero.land).not.toHaveBeenCalled();
     expect(hero.reveal).not.toHaveBeenCalled();
     expect(onReveal).toHaveBeenCalledOnce();
+    expect(onComplete).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
-  it('ends as a skip when a resize event fires at 2 s', async () => {
+  it('keeps the board in its slot when a hero registers before board arrival', async () => {
+    renderIntro();
+    await prepIntro();
+    await vi.advanceTimersByTimeAsync(3800);
+    const hero = setupHeroTarget();
+    expect(hero.hold).toHaveBeenCalledOnce();
+
+    const boardX = getNode('intro-board-x');
+    const boardY = getNode('intro-board-y');
+    const fittedScale = 375 / 390;
+    const fittedY = (812 - 844 * fittedScale) / 2;
+    expect(parseFloat(boardX.style.width) * Number(boardY.style.scale)).toBeCloseTo(316 * fittedScale);
+    const dy = parseFloat(boardY.style.translate.split(' ')[1]);
+    const centerY = parseFloat(boardX.style.top) + parseFloat(boardX.style.height) / 2 + dy;
+    expect(centerY).toBeCloseTo(fittedY + (320 + 170 / 2) * fittedScale);
+
+    const arrival = getNode('intro-board-dip').animations[0];
+    expect(arrival.options.delay).toBe(3910);
+    expect(arrival.keyframes[0].transform).toContain(`translateY(${30 * (315 / 316)}px)`);
+
+    await vi.advanceTimersByTimeAsync(4200 - 3800);
+    const takeOff = boardY.animations[0].keyframes[0];
+    expect(Number(takeOff.scale)).toBeCloseTo(Number(boardY.style.scale), 3);
+    await vi.advanceTimersByTimeAsync(1250);
+    expect(hero.land).toHaveBeenCalledOnce();
+  });
+
+  it.each([0.2, 1.5, 3.1, 3.8, 5.4])('ends as a skip when a resize event fires at %s s', async (resizeSec) => {
     const hero = setupHeroTarget();
     renderIntro();
     await prepIntro();
 
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(Math.round(resizeSec * 1000));
     expect(onComplete).not.toHaveBeenCalled();
 
     win.innerWidth = 812;
@@ -570,8 +740,7 @@ describe('Intro component', () => {
     renderIntro();
     await prepIntro();
 
-    // Advance into Beat 6 (5.3 s)
-    await vi.advanceTimersByTimeAsync(5300);
+    await vi.advanceTimersByTimeAsync(6200);
     expect(onComplete).not.toHaveBeenCalled();
 
     hero.triggerSilkFallback();
@@ -584,16 +753,22 @@ describe('Intro component', () => {
   });
 
   it('waits when mounted while hidden, plays when shown, and ends when hidden mid-intro', async () => {
+    const loader = spyOnIllustrationLoader();
     doc.hidden = true;
     renderIntro();
 
+    await prepIntro();
     await vi.advanceTimersByTimeAsync(8000);
+    expect(loader).toHaveBeenCalledOnce();
+    expect(getNode('intro-scene-canvas').innerHTMLAssignments).toBe(0);
     expect(onReveal).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
 
     doc.hidden = false;
     doc.dispatchEvent(new Event('visibilitychange'));
     await prepIntro();
+    expect(loader).toHaveBeenCalledOnce();
+    expect(getNode('intro-scene-canvas').innerHTMLAssignments).toBe(1);
 
     await vi.advanceTimersByTimeAsync(1200);
     expect(onComplete).not.toHaveBeenCalled();
@@ -673,7 +848,7 @@ describe('Intro component', () => {
       const flightsBefore = getNode('intro-board-x').animations.length;
       await vi.advanceTimersByTimeAsync(4200);
       expect(getNode('intro-board-x').animations.length).toBeGreaterThan(flightsBefore);
-      const total = Math.round(introDuration({ desktop: false, ribbon: false, script: 'manga' }) * 1000);
+      const total = Math.round(introDuration({ desktop: false, ribbon: false }) * 1000);
       await vi.advanceTimersByTimeAsync(total - 4210 + 50);
       expect(onComplete).toHaveBeenCalledOnce();
     });

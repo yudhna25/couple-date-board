@@ -4,6 +4,7 @@ import type { WorldPack } from '../types';
 // Mọi chỗ có chữ "SỬA" bên dưới là chỗ bạn nên thay.
 export const __CAMEL__World: WorldPack = {
   silk: { kind: 'satin', base: '--hot', edge: '--border', sheen: 0.45 },
+  introScript: 'scene',
   // SỬA: chữ ký intro của style (thiếu trường nào sẽ lấy mặc định của Illustration).
   intro: {
     board: 'pop',

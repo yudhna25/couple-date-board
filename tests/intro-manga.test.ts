@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { introBeats } from '@/components/intro/sequence';
+import { INTRO_BEATS } from '@/components/intro/sequence';
 import { MANGA_SCRIPT, panelActs } from '@/components/intro/manga/script';
 import { MANGA_SFX_GLYPHS } from '@/components/intro/manga/glyphs';
 import { getIntroSignature } from '@/worlds';
@@ -10,7 +10,7 @@ describe('manga intro script', () => {
   it('plays four panels back to back, ending where the board lands', () => {
     expect(MANGA_SCRIPT.map((e) => e.panel)).toEqual([1, 2, 3, 4]);
     expect(MANGA_SCRIPT.map((e) => [e.at, e.until])).toEqual([[0, 1.0], [1.0, 2.0], [2.0, 3.0], [3.0, 4.2]]);
-    expect(MANGA_SCRIPT.at(-1)!.until).toBe(introBeats('manga').land);
+    expect(MANGA_SCRIPT.at(-1)!.until).toBe(INTRO_BEATS.land);
     for (let i = 1; i < MANGA_SCRIPT.length; i++) expect(MANGA_SCRIPT[i].at).toBe(MANGA_SCRIPT[i - 1].until);
   });
 

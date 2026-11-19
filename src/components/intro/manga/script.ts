@@ -23,7 +23,7 @@ export interface MangaPanelEntry {
   sfx: MangaLine[];
 }
 
-/** Spec §4.1 (script v2): four panels, then the board flies at introBeats('manga').land. */
+/** Spec §4.1 (script v2): four panels, then the board flies at INTRO_BEATS.land. */
 export const MANGA_SCRIPT: readonly MangaPanelEntry[] = [
   {
     panel: 1,

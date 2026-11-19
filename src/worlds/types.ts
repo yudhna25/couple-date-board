@@ -12,21 +12,18 @@ export const ARTWORLD_TOKEN_KEYS: readonly WorldToken[] = [
   '--world-display-tracking', '--world-display-transform', '--font-display', '--font-sans',
 ];
 
-export type IntroParticleKind = 'heart' | 'petal' | 'spark' | 'note' | 'candy' | 'coin';
-
 export interface IntroSignature {
   board: 'pop' | 'slam' | 'glitch' | 'crt' | 'bubble' | 'drop';
   enter: 'hop' | 'dash' | 'blink' | 'roll' | 'bounce' | 'step';
   toss: 'spring' | 'impact' | 'pulse' | 'double' | 'jelly' | 'step';
   run: 'glide' | 'sprint' | 'hover' | 'skate' | 'skip' | 'sprite';
-  particle: IntroParticleKind;
+  particle: 'heart' | 'petal' | 'spark' | 'note' | 'candy' | 'coin';
   overshoot: number;
   squash: number;
   steps: number;
 }
 
-export type Fit = { scale?: number; dx?: number; dy?: number };
-export type IntroFit = { girl?: Fit; boy?: Fit; pair?: Fit };
+export type IntroScript = 'manga' | 'scene';
 
 export type SilkMaterial = {
   kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel';
@@ -41,9 +38,7 @@ export type SilkMaterial = {
 export interface WorldPack {
   silk: SilkMaterial;
   intro?: Partial<IntroSignature>;
-  introFit?: IntroFit;
-  /** Opt into a world's own intro script instead of the shared acts. */
-  introScript?: 'manga';
+  introScript: IntroScript;
   id: string;
   label: string;
   description: string;

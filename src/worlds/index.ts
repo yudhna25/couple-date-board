@@ -6,10 +6,10 @@ import { retroWorld } from './retro/world';
 import { lollipopWorld } from './lollipop/world';
 import { pixelWorld } from './pixel/world';
 // @world-imports
-import type { IntroFit, IntroParticleKind, IntroSignature, WorldPack } from './types';
+import type { IntroSignature, WorldPack } from './types';
 
 export { DEFAULT_INTRO };
-export type { IntroFit, IntroParticleKind, IntroSignature, WorldPack };
+export type { IntroSignature, WorldPack };
 
 const INTRO_BOARDS = new Set<IntroSignature['board']>(['pop', 'slam', 'glitch', 'crt', 'bubble', 'drop']);
 const INTRO_ENTERS = new Set<IntroSignature['enter']>(['hop', 'dash', 'blink', 'roll', 'bounce', 'step']);
