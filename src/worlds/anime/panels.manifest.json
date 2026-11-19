@@ -89,7 +89,24 @@
       ],
       "dateVibes": null,
       "shots": {
-        "wide": [],
+        "wide": [
+          {
+            "src": "meal/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.33, 0.42],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [
           {
             "src": "meal/insert-food.webp",
@@ -367,8 +384,40 @@
             ]
           }
         ],
-        "insert": [],
-        "close": [],
+        "insert": [
+          {
+            "src": "cinema/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "cinema/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -384,7 +433,24 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
+        "wide": [
+          {
+            "src": "museum/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.4, 0.42],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
         "insert": [
           {
             "src": "museum/insert-tickets.webp",
@@ -403,7 +469,23 @@
             ]
           }
         ],
-        "close": [],
+        "close": [
+          {
+            "src": "museum/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": [
           {
             "src": "museum/tall-1.webp",
@@ -542,7 +624,23 @@
             ]
           }
         ],
-        "close": [],
+        "close": [
+          {
+            "src": "park/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -667,7 +765,23 @@
             ]
           }
         ],
-        "close": [],
+        "close": [
+          {
+            "src": "ride/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -754,9 +868,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "stay/wide-1.webp",
+            "mobileCaption": [0.025, 0.035, 0.33, 0.36],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "stay/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "stay/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -774,9 +937,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "music/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.4, 0.33],
+            "w": 1152,
+            "h": 768,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "music/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "music/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -794,9 +1006,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "play/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.5, 0.3],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "play/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "play/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -812,9 +1073,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "photo/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.34, 0.44],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "photo/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "photo/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -833,9 +1143,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "active/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.42, 0.26],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "active/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "active/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -852,9 +1211,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "home/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.44, 0.35],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "home/insert-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "home/close-1.webp",
+            "w": 896,
+            "h": 896,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -870,9 +1278,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "spa/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.32, 0.4],
+            "w": 768,
+            "h": 512,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "spa/insert-1.webp",
+            "w": 640,
+            "h": 640,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "spa/close-1.webp",
+            "w": 768,
+            "h": 768,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },
@@ -960,9 +1417,58 @@
       "stageVibes": [],
       "dateVibes": null,
       "shots": {
-        "wide": [],
-        "insert": [],
-        "close": [],
+        "wide": [
+          {
+            "src": "festival/wide-1.webp",
+            "mobileCaption": [0.025, 0.03, 0.32, 0.38],
+            "w": 960,
+            "h": 640,
+            "focus": [
+              0.6,
+              0.7
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.35
+            ]
+          }
+        ],
+        "insert": [
+          {
+            "src": "festival/insert-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.5,
+              0.5
+            ],
+            "safe": [
+              0,
+              0,
+              0.4,
+              0.3
+            ]
+          }
+        ],
+        "close": [
+          {
+            "src": "festival/close-1.webp",
+            "w": 1024,
+            "h": 1024,
+            "focus": [
+              0.65,
+              0.45
+            ],
+            "safe": [
+              0,
+              0,
+              0.3,
+              1
+            ]
+          }
+        ],
         "tall": []
       }
     },

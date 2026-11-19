@@ -236,7 +236,7 @@ describe('manga storyboard', () => {
 
   it('keeps the complete seven-stage desktop direction', () => {
     const desktop = directScenes({ ...sampleDay, mobile: false });
-    expect(createHash('sha256').update(JSON.stringify(desktop)).digest('hex')).toMatchInlineSnapshot(`"c5489f5cbb404f618e9da254137e648b85c9df41321239fc0354eff1f4087b80"`);
+    expect(createHash('sha256').update(JSON.stringify(desktop)).digest('hex')).toMatchInlineSnapshot(`"3b3e2744eb4b3f006429f722f6308ae310a17b8160eef405c05b74dc793197ce"`);
   });
 
   it('keeps the reviewed opener when a past phone scene only has wide art for its detail', () => {

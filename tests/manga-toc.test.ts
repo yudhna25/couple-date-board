@@ -119,7 +119,9 @@ describe('manga-toc pure helpers', () => {
       vibe: 'relax',
       stages: [makeStage('d-stay', 'Đi karaoke', '2026-12-14T19:00:00+07:00', '2026-12-14T21:00:00+07:00', 'main')],
     };
-    const fallbackThumb = pickTocThumbnail(emptyPoolSet, false, manifest);
+    expect(pickTocThumbnail(emptyPoolSet, false, manifest)?.src).toMatch(/^\/worlds\/anime\/panels\/music\/.+\.webp$/);
+    const noMusicArt = { ...manifest, sets: manifest.sets.map((set) => set.id === 'music' ? { ...set, shots: { wide: [], insert: [], close: [], tall: [] } } : set) };
+    const fallbackThumb = pickTocThumbnail(emptyPoolSet, false, noMusicArt);
     expect(fallbackThumb).not.toBeNull();
     expect(fallbackThumb?.src).toMatch(/^\/worlds\/anime\/panels\/emotion\/.+\.webp$/);
   });
