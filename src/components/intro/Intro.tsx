@@ -27,7 +27,7 @@ import {
 import { mangaPanels } from './manga/MangaPanels';
 import { flightAct, runPose, type Act } from './acts';
 import { loadScene } from './scenes';
-import { partnerNames, sceneFit, sceneOffset, slotToViewport } from './scenes/stage';
+import { partnerNames, sceneFit, sceneOffset, sceneVars, slotToViewport } from './scenes/stage';
 import { sceneAct, type IntroScene } from './scenes/types';
 
 export interface IntroProps {
@@ -903,7 +903,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       {manga ? mangaPanels({ root: mangaRootRef, panels: mangaPanelRefs, arts: mangaArtRefs, borders: mangaBorderRefs, lines: mangaLineRefs }) : null}
 
       {pack.introScript === 'scene' && (
-        <div ref={sceneRootRef} className={`intro-scene intro-scene-${world}`} aria-hidden="true">
+        <div ref={sceneRootRef} className={`intro-scene intro-scene-${world}`} style={sceneVars(pack) as React.CSSProperties} aria-hidden="true">
           <div ref={sceneCanvasRef} className="intro-scene-canvas" />
         </div>
       )}

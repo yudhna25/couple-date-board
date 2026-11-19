@@ -4,6 +4,8 @@ import { registerHeroHandoff } from '@/lib/hero-handoff';
 import { introDuration } from '@/components/intro/sequence';
 import { SCENE_LOADERS } from '@/components/intro/scenes';
 import type { IntroScene } from '@/components/intro/scenes/types';
+import { sceneVars } from '@/components/intro/scenes/stage';
+import { getWorldPack } from '@/worlds';
 
 const hooks = vi.hoisted(() => ({
   lastRan: false,
@@ -511,6 +513,12 @@ describe('Intro component', () => {
     expect(getNode('intro-scene-canvas').innerHTML).toContain('Chuyện');
     expect(elements.find((el) => el.props.className === 'intro-scene intro-scene-illustration')?.props['aria-hidden']).toBe('true');
     expect(elements.some((el) => /\bintro-(char|particle)\b/.test(el.props.className ?? ''))).toBe(false);
+  });
+
+  it('scopes the scene to its world\'s own colours and fonts whatever palette and font pair the couple chose', () => {
+    const elements = renderedElements(renderIntro());
+    const root = elements.find((el) => el.props.className === 'intro-scene intro-scene-illustration');
+    expect(root?.props.style).toEqual(sceneVars(getWorldPack('illustration')));
   });
 
   it('plays the Illustration tracks and board arrival, and fades the scene at take-off', async () => {

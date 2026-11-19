@@ -1,4 +1,17 @@
 import type { Box, IntroStage } from '@/lib/intro-stage';
+import type { WorldPack } from '@/worlds/types';
+
+/**
+ * A scene paints its own world, whatever palette and font pair the couple picked for the app: the presets are
+ * shared light/dark palettes and would break a night scene. Only the accent (--hot) stays theirs, as in Anime.
+ */
+export function sceneVars(pack: WorldPack): Record<string, string> {
+  const { '--hot': _accent, ...colours } = pack.colors;
+  const fonts = Object.fromEntries(
+    (['--font-display', '--font-sans'] as const).flatMap((key) => (pack.tokens?.[key] ? [[key, pack.tokens[key]!]] : [])),
+  );
+  return { ...colours, ...fonts };
+}
 
 export const SCENE_W = 390;
 export const SCENE_H = 844;

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { loadScene, SCENE_LOADERS } from '@/components/intro/scenes';
-import { partnerNames, sceneFit, sceneOffset, slotToViewport } from '@/components/intro/scenes/stage';
+import { partnerNames, sceneFit, sceneOffset, sceneVars, slotToViewport } from '@/components/intro/scenes/stage';
+import { WORLD_PACKS } from '@/worlds';
 import { CUT, STEP, sceneAct, type IntroScene, type SceneTrack } from '@/components/intro/scenes/types';
 
 const viewports = [
@@ -80,6 +81,20 @@ it('resolves function keyframes for the matched element index', () => {
     .toEqual([{ transform: 'translateX(20px)' }]);
   expect(frames).toHaveBeenCalledWith(2);
 });
+
+it.each(WORLD_PACKS.filter((pack) => pack.introScript === 'scene'))(
+  'paints the $id scene in its own colours and fonts, keeping only the couple\'s accent',
+  (pack) => {
+    const vars = sceneVars(pack);
+    const { '--hot': _accent, ...colours } = pack.colors;
+    expect(vars).toMatchObject(colours);
+    expect(vars).not.toHaveProperty('--hot');
+    expect(vars['--font-display']).toBe(pack.tokens?.['--font-display']);
+    expect(vars['--font-sans']).toBe(pack.tokens?.['--font-sans']);
+    expect(vars['--font-display']).toBeTruthy();
+    expect(vars['--font-sans']).toBeTruthy();
+  },
+);
 
 it.each(['anime', 'toString'])('resolves to null without a loader for %j', async (world) => {
   await expect(loadScene(world)).resolves.toBeNull();
