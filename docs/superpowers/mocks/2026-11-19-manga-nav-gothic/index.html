@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navbar, thanh tiến độ & Gothic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;800;900&family=Noto+Serif+JP:wght@700;900&family=Grenze+Gotisch:wght@500;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Cormorant+SC:wght@600;700&family=Cormorant+Unicase:wght@600;700&family=Mea+Culpa&family=Alegreya:wght@400;600;700&family=Texturina:wght@600;800&family=Pinyon+Script&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --desk: #E9E4DA; --desk-ink: #1E1A1C; --desk-muted: #5A4F53;
+  --paper: #FCFBF8; --ink: #121012; --hot: #B3243A; --pencil: #4F86D0;
+  --serif: 'Noto Serif', Georgia, serif; --sans: 'Be Vietnam Pro', system-ui, sans-serif; --jp: 'Noto Serif JP', serif;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--desk); color: var(--desk-ink); font: 400 15px/1.6 var(--sans); }
+::selection { background: var(--hot); color: var(--paper); }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 48px 20px 96px; }
+h1 { font: 900 clamp(30px, 4.4vw, 50px)/1.08 var(--serif); margin: 0 0 14px; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font: 800 clamp(23px, 2.8vw, 32px)/1.15 var(--serif); margin: 88px 0 10px; text-wrap: balance; }
+h3 { font: 800 19px/1.25 var(--serif); margin: 0 0 6px; }
+.lede { max-width: 70ch; color: var(--desk-muted); margin: 0; }
+.lede b { color: var(--desk-ink); }
+.row { display: flex; flex-wrap: wrap; gap: 36px 28px; margin-top: 32px; align-items: flex-start; }
+.opt { width: 360px; max-width: 100%; }
+.opt p { margin: 12px 0 0; color: var(--desk-muted); font-size: 14px; }
+.opt p b { color: var(--desk-ink); }
+.pick { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1.5px solid var(--hot); color: var(--hot); font: 700 12px/1.6 var(--sans); border-radius: 99px; vertical-align: 3px; }
+.phone { position: relative; width: 360px; max-width: 100%; border: 7px solid #1B191C; border-radius: 34px; overflow: hidden; background: var(--paper); box-shadow: 0 18px 40px -18px #1b191c66; }
+.phone.short { height: 330px; }
+.phone.tall { height: 720px; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #12101255 transparent; }
+.ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- manga context panel above the navbars ---------- */
+.ctx { position: absolute; inset: 12px 12px auto; height: 200px; border: 2.5px solid var(--ink); overflow: hidden; }
+.ctx img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 60%; display: block; }
+.cap { position: absolute; left: 10px; top: 10px; background: var(--paper); border: 1.5px solid var(--ink); padding: 5px 9px 6px; font: 600 11px/1.35 var(--sans); color: var(--ink); max-width: 72%; }
+.cap b { display: block; font: 900 15px/1.2 var(--serif); }
+.num { display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1.3px solid currentColor; border-radius: 50%; font: 800 10px/1 var(--sans); margin-right: 4px; vertical-align: 1px; }
+
+/* ---------- Navbar A: one brush rule, ensō on the active tab ---------- */
+.nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; }
+.it { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 0; border: 0; background: none; color: var(--ink); font: 600 11px/1.15 var(--sans); }
+.it .slot { position: relative; display: grid; place-items: center; width: 44px; height: 32px; }
+.navA { padding: 12px 4px 22px; background: var(--paper); }
+.navA .brush { position: absolute; left: 0; top: -5px; width: 100%; height: 10px; fill: var(--ink); }
+.navA .enso { position: absolute; left: -1px; top: -7px; width: 46px; height: 46px; fill: none; stroke: var(--hot); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 120; stroke-dashoffset: 120; transform: rotate(-14deg); }
+.navA .on .enso { stroke-dashoffset: 0; transition: stroke-dashoffset .38s cubic-bezier(.16,1,.3,1); }
+.navA .on { font-weight: 800; }
+.navA .on .ico { stroke-width: 2.3; }
+
+/* ---------- Navbar B: the volume's obi band ---------- */
+.navB { padding: 10px 4px 22px; background: var(--hot); color: var(--paper); border-top: 2.5px solid var(--ink); }
+.navB::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: color-mix(in srgb, var(--paper) 70%, transparent); }
+.navB .it { color: var(--paper); }
+.navB .bal { position: absolute; inset: -4px -6px -6px; width: 56px; height: 42px; opacity: 0; transform: scale(.6); transition: opacity .12s, transform .3s cubic-bezier(.34,1.6,.5,1); }
+.navB .bal path { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.navB .on .bal { opacity: 1; transform: none; }
+.navB .on .ico { color: var(--ink); stroke-width: 2.2; position: relative; }
+.navB .ico { position: relative; }
+.navB .on { font-weight: 800; }
+
+/* ---------- Navbar C: a speech-balloon dock that "speaks" from the active tab ---------- */
+.navC { left: 10px; right: 10px; bottom: 14px; height: 66px; padding: 0 10px; }
+.navC .shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.navC .shape.tone { transform: translate(4px, 5px); }
+.navC .shape.tone path { fill: url(#dots); }
+.navC .shape .face { fill: var(--paper); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.navC .it { position: relative; min-height: 66px; }
+.navC .blob { position: absolute; inset: -1px; width: 46px; height: 34px; fill: var(--ink); opacity: 0; transform: scale(.5) rotate(-8deg); transition: opacity .1s, transform .28s cubic-bezier(.34,1.6,.5,1); }
+.navC .on .blob { opacity: 1; transform: none; }
+.navC .on .ico { color: var(--paper); stroke-width: 2.1; }
+.navC .ico { position: relative; }
+.navC .on { font-weight: 800; }
+.navC .tail { position: absolute; top: -12px; width: 22px; height: 16px; transition: left .32s cubic-bezier(.16,1,.3,1); }
+.navC .tail path:first-child { fill: var(--paper); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.navC .tail path:last-child { stroke: var(--paper); stroke-width: 4.5; }
+
+/* ---------- Progress rail ---------- */
+.day { padding: 14px 12px 40px 46px; position: relative; }
+.day.nomargin { padding-left: 12px; padding-top: 0; }
+.dayhead { border: 1.5px solid var(--ink); padding: 6px 10px; font: 800 13px/1.3 var(--serif); margin-bottom: 18px; background: var(--paper); }
+.dayhead span { font: 700 10px var(--jp); margin-left: 6px; }
+.stg { position: relative; margin-bottom: 20px; }
+.page { border: 2.5px solid var(--ink); background: var(--paper); padding: 6px; display: grid; gap: 6px; }
+.pnl { position: relative; border: 2px solid var(--ink); overflow: hidden; height: 150px; }
+.pnl img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pnl.split { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border: 0; height: 120px; }
+.pnl.split > div { border: 2px solid var(--ink); overflow: hidden; }
+.pnl.split img { height: 100%; }
+.stg.draft .page { border-color: var(--pencil); border-style: dashed; }
+.stg.draft .pnl, .stg.draft .pnl.split > div { border-color: var(--pencil); }
+.stg.draft img { filter: grayscale(1) contrast(.55) brightness(1.18) sepia(.25) hue-rotate(175deg) saturate(1.6); opacity: .8; }
+.stg.draft .cap { border-color: var(--pencil); color: #2D5C9C; }
+.stg.draft .cap b { color: #2D5C9C; }
+.hanko { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 30px; height: 30px; color: var(--hot); background: var(--paper); border: 2px solid currentColor; border-radius: 49% 46% 50% 48%; font: 900 15px/1 var(--jp); transform: rotate(-8deg); }
+.rail { position: absolute; left: 21px; top: 0; width: 6px; pointer-events: none; z-index: 2; }
+.rail .todo { position: absolute; left: 2px; width: 2px; background: repeating-linear-gradient(to bottom, var(--pencil) 0 6px, transparent 6px 11px); }
+.rail .inked { position: absolute; left: 0; width: 6px; background: var(--ink); clip-path: polygon(30% 0, 70% 0, 82% 100%, 18% 100%); transform-origin: top; animation: railGrow .9s cubic-bezier(.16,1,.3,1) both; }
+@keyframes railGrow { from { transform: scaleY(0); } }
+.node { position: absolute; left: -11px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font: 900 12px/1 var(--sans); }
+.node.done { color: var(--hot); background: var(--paper); border: 2px solid currentColor; border-radius: 49% 46% 50% 48%; font: 900 13px/1 var(--jp); transform: rotate(-8deg); }
+.node.live { width: 34px; height: 34px; left: -14px; color: var(--paper); background: var(--ink); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); font-size: 15px; }
+.node.next { color: var(--pencil); background: var(--paper); border: 1.6px dashed currentColor; }
+.ima { position: absolute; left: -18px; width: 54px; transform: rotate(-12deg); pointer-events: none; }
+/* sticky ruler (R2) */
+.ruler { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 2.5px solid var(--ink); padding: 12px 18px 10px; }
+.ruler .line { position: relative; height: 34px; }
+.ruler .line::before { content: ''; position: absolute; left: 12px; right: 12px; top: 16px; height: 2px; background: repeating-linear-gradient(to right, var(--pencil) 0 6px, transparent 6px 11px); }
+.ruler .line::after { content: ''; position: absolute; left: 12px; top: 15px; height: 4px; width: var(--fill); background: var(--ink); }
+.ruler .node { top: 3px; left: auto; z-index: 1; }
+.ruler .node.live { top: 0; }
+.ruler .lbl { display: flex; justify-content: space-between; font: 700 11px/1.3 var(--sans); margin-top: 4px; }
+.ruler .lbl b { font: 900 13px var(--serif); }
+
+/* ---------- Gothic boards ---------- */
+.gboard { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 28px 40px; margin-top: 40px; padding: 28px; border-radius: 22px; background: #F5F1EA; }
+@media (max-width: 860px) { .gboard { grid-template-columns: 1fr; padding: 18px 0; background: none; } }
+.gboard .notes h3 { font-size: 26px; margin-bottom: 4px; }
+.gboard .feel { margin: 0 0 18px; color: var(--desk-muted); max-width: 62ch; }
+.sw { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px; }
+.sw span { display: grid; align-content: end; width: 92px; height: 64px; padding: 6px 7px; border-radius: 10px; font: 600 10.5px/1.25 var(--sans); }
+dl { margin: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px 16px; font-size: 14px; }
+dt { font-weight: 800; }
+dd { margin: 0; color: #3b3337; }
+dd ol { margin: 0; padding-left: 18px; }
+.spec { display: grid; gap: 2px; margin-bottom: 18px; padding: 14px 16px; border-radius: 12px; }
+
+/* G1 — candlelit cathedral */
+.g1 { --night: #0E0B10; --nave: #1D1519; --ox: #5E1424; --wine: #8E2E40; --gold: #D9B46A; --parch: #EFE3CC; --saph: #2F4F8F; --em: #2E6B4F; color: var(--parch); background: radial-gradient(120% 60% at 50% 18%, #2a1b22 0%, var(--night) 62%); }
+.g1 .stone { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 58px), repeating-linear-gradient(0deg, #ffffff04 0 1px, transparent 1px 30px); }
+.g1 .top { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font: 700 12px/1 'Cormorant SC', serif; letter-spacing: .18em; color: var(--gold); }
+.g1 .rose { position: absolute; left: 50%; top: 46px; width: 250px; height: 250px; margin-left: -125px; filter: drop-shadow(0 0 22px #b0485a55); animation: glow 5s ease-in-out infinite alternate; }
+@keyframes glow { to { filter: drop-shadow(0 0 34px #d9b46a66); } }
+.g1 .chain { position: absolute; top: 0; width: 3px; height: 236px; background: repeating-linear-gradient(to bottom, #8d8a8f 0 6px, #3b383d 6px 7px, transparent 7px 9px); border-radius: 2px; }
+.g1 .board { position: absolute; left: 40px; right: 40px; top: 228px; padding: 54px 18px 22px; text-align: center; color: var(--parch); background: linear-gradient(160deg, #6d1a2c, var(--ox) 55%, #3d0c17); border: 1.5px solid var(--gold); border-radius: 140px 140px 10px 10px / 70px 70px 10px 10px; box-shadow: inset 0 0 0 5px var(--ox), inset 0 0 0 6.5px #d9b46a99, 0 22px 30px -16px #000; }
+.g1 .board small { font: 700 12px/1 'Cormorant SC', serif; letter-spacing: .14em; color: var(--gold); }
+.g1 .board h4 { margin: 8px 0 4px; font: 700 37px/1 'Grenze Gotisch', serif; color: #F1D58E; text-shadow: 0 1px 0 #2a0710; }
+.g1 .board p { margin: 0; font: italic 500 17px/1.3 'Cormorant Garamond', serif; }
+.g1 .candles { position: absolute; left: 0; right: 0; top: 420px; display: flex; justify-content: center; gap: 16px; }
+.candle { position: relative; width: 12px; height: 34px; border-radius: 3px 3px 2px 2px; background: linear-gradient(90deg, #d8ccb4, #f6efe0 45%, #c8b99c); }
+.candle:nth-child(2) { height: 44px; }
+.candle i { position: absolute; left: 50%; bottom: 100%; width: 10px; height: 18px; margin-left: -5px; border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%; background: radial-gradient(60% 55% at 50% 70%, #fff6d8 0 25%, #ffc65a 45%, #e8682a00 75%); transform-origin: 50% 90%; animation: flick 1.6s ease-in-out infinite alternate; }
+.candle i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px; border-radius: 50%; background: radial-gradient(#ffc65a33, transparent 65%); }
+.candle.out i { background: none; animation: none; }
+.candle.out i::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 1.5px; height: 7px; background: #2a2224; }
+.candle.out i::after { display: none; }
+@keyframes flick { 0% { transform: scale(1, 1) skewX(-2deg); } 50% { transform: scale(.94, 1.08) skewX(3deg); } 100% { transform: scale(1.04, .95) skewX(-1deg); } }
+.g1 .stage { position: absolute; left: 22px; right: 22px; top: 488px; padding: 30px 16px 14px 62px; color: #2A1A1E; background: var(--parch); border-radius: 120px 120px 6px 6px / 26px 26px 6px 6px; box-shadow: inset 0 0 0 1px #b9975c, inset 0 0 0 4px var(--parch), inset 0 0 0 5px #b9975c88; }
+.g1 .stage .cap1 { position: absolute; left: 16px; top: 22px; font: 800 42px/1 'Grenze Gotisch', serif; color: var(--ox); }
+.g1 .stage b { display: block; font: 700 19px/1.15 'Cormorant Garamond', serif; }
+.g1 .stage span { font: 500 13px/1.4 'Cormorant Garamond', serif; }
+.g1 .gnav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; padding: 12px 4px 20px; background: #120D11; border-top: 1px solid #d9b46a66; }
+.g1 .gnav .it { color: #cdbfa6; font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600; }
+.g1 .gnav .on { color: var(--gold); }
+.g1 .gnav .on .slot::before { content: ''; position: absolute; inset: -6px -2px -10px; background: radial-gradient(50% 50% at 50% 70%, #ffc65a40, transparent 70%); }
+.g1 .gnav .orn { position: absolute; left: 50%; top: -7px; width: 40px; margin-left: -20px; height: 12px; }
+
+/* G2 — moonlit whimsigoth */
+.g2 { --mid: #151638; --plum: #3B1F4A; --ame: #6E4C8F; --moon: #F3E9D2; --gold: #C8A15A; --em: #3E8A72; --ruby: #A8344F; color: var(--moon); background: linear-gradient(#151638, #2a1844 70%, #3B1F4A); }
+.g2 .stars { position: absolute; inset: 0; background-image: radial-gradient(1.2px 1.2px at 30px 40px, #fff9 50%, transparent), radial-gradient(1px 1px at 120px 90px, #fff8 50%, transparent), radial-gradient(1.4px 1.4px at 260px 60px, #fffb 50%, transparent), radial-gradient(1px 1px at 200px 150px, #fff7 50%, transparent), radial-gradient(1.2px 1.2px at 80px 200px, #fff8 50%, transparent), radial-gradient(1px 1px at 310px 230px, #fff6 50%, transparent); animation: twinkle 3.4s ease-in-out infinite alternate; }
+@keyframes twinkle { to { opacity: .45; } }
+.g2 .moon { position: absolute; right: 26px; top: 26px; width: 120px; height: 120px; filter: drop-shadow(0 0 26px #f3e9d255); }
+.g2 .bat { position: absolute; width: 30px; fill: #0c0b1e; animation: flap 2.6s ease-in-out infinite; }
+@keyframes flap { 50% { transform: translateY(-6px) scaleY(.82); } }
+.g2 .rib { position: absolute; top: 120px; width: 2px; height: 104px; background: var(--gold); }
+.g2 .board { position: absolute; left: 34px; right: 34px; top: 222px; padding: 22px 18px 18px; text-align: center; background: var(--plum); border: 1.5px solid var(--gold); border-radius: 18px; box-shadow: inset 0 0 0 6px var(--plum), inset 0 0 0 7px #c8a15a88, 0 18px 30px -14px #000a; }
+.g2 .board h4 { margin: 0; font: 700 30px/1.05 'Cormorant Unicase', serif; letter-spacing: .02em; }
+.g2 .board .names { font: 400 36px/1.1 'Mea Culpa', cursive; color: var(--gold); }
+.g2 .board p { margin: 4px 0 0; font: 400 14px/1.3 'Alegreya', serif; color: #d9cfe6; }
+.g2 .phases { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.g2 .phases svg { width: 20px; height: 20px; }
+.g2 .tarot { position: absolute; left: 96px; right: 96px; top: 446px; height: 172px; padding: 10px; text-align: center; color: var(--moon); background: #241a3c; border: 1.5px solid var(--gold); border-radius: 12px; box-shadow: inset 0 0 0 5px #241a3c, inset 0 0 0 6px #c8a15a88; }
+.g2 .tarot .rn { font: 700 16px/1 'Cormorant Unicase', serif; color: var(--gold); }
+.g2 .tarot svg { width: 58px; height: 58px; margin: 8px auto 4px; display: block; }
+.g2 .tarot b { display: block; font: 700 17px/1.1 'Cormorant Unicase', serif; }
+.g2 .tarot span { font: 400 12px/1.3 'Alegreya', serif; color: #cfc2e0; }
+.g2 .gnav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; padding: 14px 4px 20px; background: #110f2b; border-top: 1px solid #c8a15a55; }
+.g2 .gnav .it { color: #b9b0cf; font-family: 'Alegreya', serif; font-size: 12px; }
+.g2 .gnav .on { color: var(--moon); font-weight: 700; }
+.g2 .gnav .on .slot::before { content: ''; position: absolute; top: -9px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: -3px 0 0 0 var(--gold); }
+
+/* G3 — lace & roses */
+.g3 { --cream: #F4EEE6; --lace: #121014; --rose: #8A1C2B; --dust: #C98B97; --silver: #A9A6AE; color: var(--lace); background: var(--cream); }
+.g3 .damask { position: absolute; inset: 0; opacity: .5; background: radial-gradient(circle at 50% 50%, transparent 7px, #8a1c2b0c 7.5px 8.5px, transparent 9px) 0 0 / 36px 36px, linear-gradient(45deg, transparent 49.4%, #12101408 50%, transparent 50.6%) 0 0 / 18px 18px; }
+.g3 .lacetop { position: absolute; left: 0; right: 0; top: 0; height: 34px; background: var(--lace); }
+.g3 .lacetop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; background: radial-gradient(circle at 9px 0, var(--lace) 8px, transparent 8.5px) 0 0 / 18px 12px repeat-x; }
+.g3 .lacetop::before { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 6px; background: radial-gradient(circle, var(--cream) 1.6px, transparent 2px) 0 0 / 9px 6px repeat-x; opacity: .7; }
+.g3 .rib { position: absolute; top: 34px; left: 50%; width: 2px; height: 70px; background: var(--lace); }
+.g3 .bow { position: absolute; left: 50%; top: 92px; width: 86px; margin-left: -43px; }
+.g3 .cameo { position: absolute; left: 50%; top: 118px; width: 250px; height: 300px; margin-left: -125px; border-radius: 50%; background: var(--lace); box-shadow: 0 0 0 4px var(--cream), 0 0 0 6px var(--silver), 0 20px 30px -16px #0006; display: grid; place-items: center; }
+.g3 .cameo > div { width: 216px; height: 266px; border-radius: 50%; background: var(--cream); border: 1.5px solid var(--silver); display: grid; align-content: center; text-align: center; padding: 0 8px; }
+.g3 .cameo small { font: 600 13px/1 'EB Garamond', serif; letter-spacing: .2em; color: var(--rose); }
+.g3 .cameo h4 { margin: 8px 0 2px; font: 800 25px/1.05 'Texturina', serif; white-space: nowrap; }
+.g3 .cameo .names { font: 400 29px/1.15 'Pinyon Script', cursive; color: var(--rose); white-space: nowrap; }
+.g3 .cameo p { margin: 6px 0 0; font: 500 14px/1.3 'EB Garamond', serif; color: #4a3f45; }
+.g3 .roses { position: absolute; left: 50%; top: 396px; width: 120px; margin-left: -60px; }
+.g3 .stage { position: absolute; left: 22px; right: 22px; top: 470px; padding: 14px 16px 22px 58px; background: #fffaf3; border: 1.5px solid var(--lace); }
+.g3 .stage::after { content: ''; position: absolute; left: -1.5px; right: -1.5px; top: 100%; height: 10px; background: radial-gradient(circle at 7px 0, var(--lace) 6px, transparent 6.5px) 0 0 / 14px 10px repeat-x; }
+.g3 .stage .ros { position: absolute; left: 14px; top: 14px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--lace); color: var(--cream); font: 600 15px/1 'EB Garamond', serif; box-shadow: 0 0 0 2px #fffaf3, 0 0 0 3px var(--lace); }
+.g3 .stage b { display: block; font: 600 19px/1.15 'EB Garamond', serif; }
+.g3 .stage span { font: 400 13px/1.4 'EB Garamond', serif; color: #4a3f45; }
+.g3 .gnav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; padding: 14px 4px 20px; background: var(--lace); }
+.g3 .gnav .it { color: #e9e1d6; font-family: 'EB Garamond', serif; font-size: 13px; }
+.g3 .gnav .on { color: #fff; font-weight: 600; }
+.g3 .gnav .on .slot::after { content: ''; position: absolute; bottom: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50% 50% 50% 0; background: var(--rose); transform: rotate(-45deg); }
+
+.verdict { margin-top: 56px; padding: 24px 26px; border: 2px solid var(--desk-ink); border-radius: 18px; background: var(--paper); max-width: 860px; }
+.verdict p { margin: 8px 0 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#121012"/></pattern>
+  </defs>
+  <symbol id="tab-now" viewBox="0 0 24 24"><path d="M12 3.2c4.9-.2 8.9 3.8 8.8 8.7-.1 4.9-4 8.8-8.9 8.9C7 20.9 3.1 16.9 3.2 12 3.3 7.1 7.2 3.4 12 3.2z"/><path d="M12 7.3q.2 2.6-.1 4.9 1.8 1.1 3.6 2.2"/></symbol>
+  <symbol id="tab-calendar" viewBox="0 0 24 24"><path d="M4.2 6q7.9-.6 15.7.1.4 6.8-.1 13.7-7.8.5-15.6-.1-.4-6.9 0-13.7z"/><path d="M4.3 10.1q7.8-.4 15.5.2M8.1 3.6q-.1 1.8.1 3.7M15.9 3.6q.1 1.9-.1 3.7"/></symbol>
+  <symbol id="tab-scrapbook" viewBox="0 0 24 24"><path d="M5.1 3.4q6-.5 11.9.2q1.3 1.1 2.4 2.6q.4 7.3-.2 14.5-7 .5-14.1-.2-.4-8.6 0-17.1z"/><path d="M8.6 3.6q.3 8.6-.1 17.2M11.6 15.8q1.2-1.6 2.6-2.8 1 .9 1.8 2 1-.8 2-1.7"/></symbol>
+  <symbol id="tab-couple" viewBox="0 0 24 24"><path d="M12 19.8C9 17.6 4.1 13.9 3.6 9.6 3.2 6.3 5.4 4.2 7.9 4.3c1.8.1 3.2 1.2 4.1 2.8.9-1.7 2.4-2.8 4.3-2.8 2.5.1 4.4 2.3 4 5.4-.6 4.3-5.4 7.9-8.3 10.1z"/></symbol>
+  <symbol id="tab-theme" viewBox="0 0 24 24"><path d="M12 3.4c5-.1 8.8 3.4 8.6 7.6-.1 2.5-2 3.6-4 3.5-1.6-.1-2.6.8-2.1 2.4.6 1.9-.6 3.4-2.6 3.3C7.1 20.1 3.4 16.4 3.4 12 3.4 7.3 7.1 3.5 12 3.4z"/><path d="M7.7 11.2q.1-.2.2 0M10.6 7.6q.1-.2.2 0M15.1 8.1q.1-.2.2 0"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Navbar manga, thanh tiến độ, và 3 hướng Gothic</h1>
+  <p class="lede">Mock để Jue chọn. Các thanh điều hướng bấm được, thử đổi tab để cảm nhận. Thanh tiến độ cuộn được bên trong khung điện thoại. Lỗi tranh (vé bảo tàng ở chặng xem phim) <b>đã sửa xong</b>, nên chặng ② ở đây hiện đúng tranh rạp phim.</p>
+
+  <h2>Thanh điều hướng manga</h2>
+  <p class="lede">Bỏ 5 ô kẻ khung. Cả ba kiểu đều là một dải liền, chỉ đánh dấu tab đang mở bằng một nét vẽ tay của manga thật.</p>
+  <div class="row">
+    <div class="opt">
+      <div class="phone short">
+        <div class="ctx"><img src="../../../../public/worlds/anime/panels/cinema/wide-1.webp" alt=""><div class="cap"><span class="num">2</span>08:15 – 11:45<b>Xem phimm</b>@ Chưa bíc nhenn :3</div></div>
+        <nav class="nav navA" data-nav>
+          <svg class="brush" viewBox="0 0 360 10" preserveAspectRatio="none"><path d="M0 5.6C50 4.4 110 3.6 180 3.3 250 3.6 310 4.3 360 5.4V6.1C310 6.6 250 7.4 180 7.6 110 7.3 50 6.7 0 6.3Z"/></svg>
+          <button class="it on"><span class="slot"><svg class="enso" viewBox="0 0 46 46"><path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24"/></svg><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+          <button class="it"><span class="slot"><svg class="enso" viewBox="0 0 46 46"><path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24"/></svg><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+          <button class="it"><span class="slot"><svg class="enso" viewBox="0 0 46 46"><path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24"/></svg><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+          <button class="it"><span class="slot"><svg class="enso" viewBox="0 0 46 46"><path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24"/></svg><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+          <button class="it"><span class="slot"><svg class="enso" viewBox="0 0 46 46"><path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24"/></svg><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+        </nav>
+      </div>
+      <h3>A · Nét cọ <span class="pick">Tôi chọn</span></h3>
+      <p>Mép trên là <b>một nét cọ mực</b>, dày giữa và thon hai đầu, thay cho đường kẻ đôi. Tab đang mở có <b>vòng khoanh tay bằng mực đỏ</b>, vẽ ra trong 0,4 giây khi bấm. Đây là kiểu yên tĩnh và giống trang in nhất.</p>
+    </div>
+
+    <div class="opt">
+      <div class="phone short">
+        <div class="ctx"><img src="../../../../public/worlds/anime/panels/cinema/wide-1.webp" alt=""><div class="cap"><span class="num">2</span>08:15 – 11:45<b>Xem phimm</b>@ Chưa bíc nhenn :3</div></div>
+        <nav class="nav navB" data-nav>
+          <button class="it on"><span class="slot"><svg class="bal" viewBox="0 0 56 42"><path d="M28 3C14 3 4 9.5 4 18s9 14.5 21 15l-4 7 10-7c13-.6 21-7 21-15S42 3 28 3z"/></svg><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+          <button class="it"><span class="slot"><svg class="bal" viewBox="0 0 56 42"><path d="M28 3C14 3 4 9.5 4 18s9 14.5 21 15l-4 7 10-7c13-.6 21-7 21-15S42 3 28 3z"/></svg><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+          <button class="it"><span class="slot"><svg class="bal" viewBox="0 0 56 42"><path d="M28 3C14 3 4 9.5 4 18s9 14.5 21 15l-4 7 10-7c13-.6 21-7 21-15S42 3 28 3z"/></svg><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+          <button class="it"><span class="slot"><svg class="bal" viewBox="0 0 56 42"><path d="M28 3C14 3 4 9.5 4 18s9 14.5 21 15l-4 7 10-7c13-.6 21-7 21-15S42 3 28 3z"/></svg><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+          <button class="it"><span class="slot"><svg class="bal" viewBox="0 0 56 42"><path d="M28 3C14 3 4 9.5 4 18s9 14.5 21 15l-4 7 10-7c13-.6 21-7 21-15S42 3 28 3z"/></svg><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+        </nav>
+      </div>
+      <h3>B · Đai sách (obi)</h3>
+      <p>Thanh điều hướng thành <b>dải đai giấy màu bọc ngoài cuốn manga</b>, tô bằng màu nhấn của hai bạn. Tab đang mở nằm trong một <b>bong bóng thoại trắng</b>. Kiểu này nổi bật nhất, nhưng màu nhấn quá nhạt thì phải tự sẫm lại để chữ vẫn đọc được.</p>
+    </div>
+
+    <div class="opt">
+      <div class="phone short">
+        <div class="ctx"><img src="../../../../public/worlds/anime/panels/cinema/wide-1.webp" alt=""><div class="cap"><span class="num">2</span>08:15 – 11:45<b>Xem phimm</b>@ Chưa bíc nhenn :3</div></div>
+        <nav class="nav navC" data-nav data-tail>
+          <svg class="shape tone" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M4 6C30 3.2 70 3 96 5.6 99.5 30 99.6 70 96.2 93.8 70 97.6 30 97.8 3.8 94.2 .4 70 .5 30 4 6Z"/></svg><svg class="shape" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="face" d="M4 6C30 3.2 70 3 96 5.6 99.5 30 99.6 70 96.2 93.8 70 97.6 30 97.8 3.8 94.2 .4 70 .5 30 4 6Z"/></svg>
+          <svg class="tail" viewBox="0 0 22 16"><path d="M2 15.5 13 1 18 15.5"/><path d="M3.5 15.5h13"/></svg>
+          <button class="it on"><span class="slot"><svg class="blob" viewBox="0 0 46 34"><path d="M5 9C9 1 36 0 42 6c5 6 4 18-1 23-7 6-28 5-35 0C1 25 1 14 5 9z"/></svg><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+          <button class="it"><span class="slot"><svg class="blob" viewBox="0 0 46 34"><path d="M5 9C9 1 36 0 42 6c5 6 4 18-1 23-7 6-28 5-35 0C1 25 1 14 5 9z"/></svg><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+          <button class="it"><span class="slot"><svg class="blob" viewBox="0 0 46 34"><path d="M5 9C9 1 36 0 42 6c5 6 4 18-1 23-7 6-28 5-35 0C1 25 1 14 5 9z"/></svg><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+          <button class="it"><span class="slot"><svg class="blob" viewBox="0 0 46 34"><path d="M5 9C9 1 36 0 42 6c5 6 4 18-1 23-7 6-28 5-35 0C1 25 1 14 5 9z"/></svg><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+          <button class="it"><span class="slot"><svg class="blob" viewBox="0 0 46 34"><path d="M5 9C9 1 36 0 42 6c5 6 4 18-1 23-7 6-28 5-35 0C1 25 1 14 5 9z"/></svg><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+        </nav>
+      </div>
+      <h3>C · Bóng thoại</h3>
+      <p>Cả thanh là <b>một bong bóng thoại nổi</b>, viền mực vẽ tay, phía dưới có bóng chấm tram. Tab đang mở là <b>một vệt mực đen</b>, và <b>đuôi bong bóng</b> trượt theo tab đó. Kiểu này vui nhất, nhưng che mất một dải nội dung ở đáy trang.</p>
+    </div>
+  </div>
+
+  <h2>Thanh tiến độ trong trang chặng</h2>
+  <p class="lede">Giữ thứ tự tranh như bây giờ, thêm lại thanh tiến độ như ở các world khác. Mỗi trạng thái vẽ theo đúng ngữ pháp manga: chặng xong đóng <b>dấu 済</b>, chặng đang diễn ra tô <b>mực đen kèm いま!!</b>, chặng sắp tới để <b>nét chì xanh nháp (下書き)</b>.</p>
+  <div class="row">
+    <div class="opt">
+      <div class="phone tall"><div class="scroll">
+        <div class="day" data-day>
+          <div class="rail" data-rail><div class="todo"></div><div class="inked"></div></div>
+          <div class="dayhead">Lịch trình hôm nay — 5 chặng<span lang="ja">本日の予定</span></div>
+          <div class="stg" data-state="done"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/ride/sc-move-wide.webp" alt=""><div class="cap"><span class="num">1</span>07:00 – 08:00<b>Đón em và đi thôiii</b>@ Bcons Greenview</div><span class="hanko" lang="ja">済</span></div></div></div>
+          <div class="stg" data-state="done"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/cinema/wide-1.webp" alt="" style="object-position:60% 70%"><div class="cap"><span class="num">2</span>08:15 – 11:45<b>Xem phimm</b>@ Chưa bíc nhenn :3</div><span class="hanko" lang="ja">済</span></div></div></div>
+          <div class="stg" data-state="live" data-progress=".45"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/meal/insert-food.webp" alt=""><div class="cap"><span class="num">3</span>12:00 – 13:30<b>Ăn trưaaaa</b>@ Beefsteak</div></div><div class="pnl split"><div><img src="../../../../public/worlds/anime/panels/meal/close-1.webp" alt=""></div><div><img src="../../../../public/worlds/anime/panels/emotion/close-laugh.webp" alt=""></div></div></div></div>
+          <div class="stg draft" data-state="next"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/cafe/wide-1.webp" alt=""><div class="cap"><span class="num">4</span>13:45 – 15:15<b>Cà phê chiều</b>@ Chidori</div></div></div></div>
+          <div class="stg draft" data-state="next"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/park/sc-chill-back.webp" alt=""><div class="cap"><span class="num">5</span>15:30 – 17:00<b>Đi dạooo</b>@ Công viên Sala</div></div></div></div>
+        </div>
+      </div></div>
+      <h3>R1 · Ray mực ở lề trang <span class="pick">Tôi chọn</span></h3>
+      <p>Giống hệt vị trí thanh tiến độ ở các world khác: <b>một đường ray dọc ở lề trái</b>. Đoạn đã đi là <b>nét mực đậm</b>, dừng giữa chặng đang diễn ra đúng theo giờ hiện tại (ở đây 45%). Đoạn còn lại là chì xanh đứt nét. Mock tô chì xanh cả tranh chặng chưa tới để thấy rõ trạng thái; bản thật có thể chỉ đổi màu viền.</p>
+    </div>
+
+    <div class="opt">
+      <div class="phone tall"><div class="scroll">
+        <div class="ruler" style="--fill: 52%">
+          <div class="line">
+            <span class="node done" style="left:0" lang="ja">済</span>
+            <span class="node done" style="left:calc(25% - 7px)" lang="ja">済</span>
+            <span class="node live" style="left:calc(50% - 17px)">3</span>
+            <span class="node next" style="left:calc(75% - 14px)">4</span>
+            <span class="node next" style="left:calc(100% - 28px)">5</span>
+          </div>
+          <div class="lbl"><span>Chặng 3/5 · <b>Ăn trưaaaa</b></span><span>còn 50 phút</span></div>
+        </div>
+        <div class="day nomargin">
+          <div class="dayhead" style="margin-top:14px">Lịch trình hôm nay — 5 chặng<span lang="ja">本日の予定</span></div>
+          <div class="stg"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/ride/sc-move-wide.webp" alt=""><div class="cap"><span class="num">1</span>07:00 – 08:00<b>Đón em và đi thôiii</b>@ Bcons Greenview</div><span class="hanko" lang="ja">済</span></div></div></div>
+          <div class="stg"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/cinema/wide-1.webp" alt="" style="object-position:60% 70%"><div class="cap"><span class="num">2</span>08:15 – 11:45<b>Xem phimm</b>@ Chưa bíc nhenn :3</div><span class="hanko" lang="ja">済</span></div></div></div>
+          <div class="stg"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/meal/insert-food.webp" alt=""><div class="cap"><span class="num">3</span>12:00 – 13:30<b>Ăn trưaaaa</b>@ Beefsteak</div></div></div></div>
+          <div class="stg draft"><div class="page"><div class="pnl"><img src="../../../../public/worlds/anime/panels/cafe/wide-1.webp" alt=""><div class="cap"><span class="num">4</span>13:45 – 15:15<b>Cà phê chiều</b>@ Chidori</div></div></div></div>
+        </div>
+      </div></div>
+      <h3>R2 · Thước kẻ dính đầu trang</h3>
+      <p>Một <b>thước ngang dính trên cùng</b> khi cuộn, bấm số chặng là nhảy tới chặng đó. Gọn và luôn thấy được, nhưng khác vị trí của các world khác, và chiếm thêm một dải ngang trên màn hình nhỏ.</p>
+    </div>
+  </div>
+
+  <h2>Gothic world — 3 hướng</h2>
+  <p class="lede">Tham khảo xu hướng gothic, whimsigothic và gothic romance năm 2026: vòm nhọn, cửa sổ hoa hồng, kính màu, ánh nến, nhung, ren, trăng và dơi. Tất cả font ở đây đều <b>đã kiểm tra có đủ dấu tiếng Việt</b> trên Google Fonts. Gothic dễ trượt sang biểu tượng tôn giáo hoặc huyền bí, nên mock <b>tránh thánh giá và ngôi sao năm cánh</b>; chỉ dùng kiến trúc, hoa, trăng và nến. Mascot Minthư & Jue sẽ cần vẽ mới theo từng hướng; mock chưa có tranh.</p>
+
+  <section class="gboard">
+    <div class="phone tall g1">
+      <div class="stone"></div>
+      <div class="top">minthuw ♥ jue</div>
+      <svg class="rose" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="glass1"><stop offset="0" stop-color="#F1D58E"/><stop offset=".55" stop-color="#B0485A"/><stop offset="1" stop-color="#2F4F8F"/></radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="96" fill="#140e12" stroke="#5c4a3e" stroke-width="3"/>
+        <circle cx="100" cy="100" r="88" fill="url(#glass1)" opacity=".42"/>
+        <g fill="none" stroke="#140e12" stroke-width="3.2">
+          <circle cx="100" cy="100" r="22"/><circle cx="100" cy="100" r="88"/>
+          <g id="petal"><path d="M100 78 C 88 60, 90 30, 100 14 C 110 30, 112 60, 100 78"/></g>
+          <use href="#petal" transform="rotate(30 100 100)"/><use href="#petal" transform="rotate(60 100 100)"/><use href="#petal" transform="rotate(90 100 100)"/><use href="#petal" transform="rotate(120 100 100)"/><use href="#petal" transform="rotate(150 100 100)"/><use href="#petal" transform="rotate(180 100 100)"/><use href="#petal" transform="rotate(210 100 100)"/><use href="#petal" transform="rotate(240 100 100)"/><use href="#petal" transform="rotate(270 100 100)"/><use href="#petal" transform="rotate(300 100 100)"/><use href="#petal" transform="rotate(330 100 100)"/>
+        </g>
+        <g fill="#2F4F8F" opacity=".55"><circle cx="100" cy="100" r="9"/></g>
+      </svg>
+      <span class="chain" style="left:84px"></span><span class="chain" style="right:84px"></span>
+      <div class="board"><small>Chủ Nhật · 23 tháng 11</small><h4>Chủ Nhật tui iu</h4><p>Còn 2 ngày 4 giờ nữa</p></div>
+      <div class="candles"><span class="candle"><i></i></span><span class="candle"><i></i></span><span class="candle out"><i></i></span><span class="candle out"><i></i></span></div>
+      <div class="stage"><span class="cap1">I</span><b>Đón em và đi thôiii</b><span>07:00 – 08:00 · Bcons Greenview</span></div>
+      <nav class="gnav" data-nav>
+        <svg class="orn" viewBox="0 0 40 12"><path d="M0 6h14M26 6h14M20 1l5 5-5 5-5-5z" fill="#120D11" stroke="#D9B46A" stroke-width="1"/></svg>
+        <button class="it on"><span class="slot"><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+      </nav>
+    </div>
+    <div class="notes">
+      <h3>G1 · Thánh đường nến <span class="pick">Tôi chọn</span></h3>
+      <p class="feel">Gothic romance cổ điển: đêm trong nhà thờ đá, ánh sáng xuyên qua cửa sổ hoa hồng, nhung đỏ rượu và nến vàng. Sang và kịch tính nhất, và khác hẳn 6 world hiện có.</p>
+      <div class="sw">
+        <span style="background:#0E0B10;color:#EFE3CC">Đêm<br>#0E0B10</span>
+        <span style="background:#5E1424;color:#EFE3CC">Nhung huyết dụ<br>#5E1424</span>
+        <span style="background:#8E2E40;color:#EFE3CC">Rượu vang<br>#8E2E40</span>
+        <span style="background:#D9B46A;color:#1D1519">Vàng nến<br>#D9B46A</span>
+        <span style="background:#EFE3CC;color:#1D1519">Giấy da<br>#EFE3CC</span>
+        <span style="background:#2F4F8F;color:#EFE3CC">Kính lam<br>#2F4F8F</span>
+      </div>
+      <div class="spec" style="background:#1D1519;color:#EFE3CC">
+        <span style="font:700 30px/1.1 'Grenze Gotisch',serif;color:#F1D58E">Chủ Nhật tui iu · Đà Lạt</span>
+        <span style="font:500 17px/1.4 'Cormorant Garamond',serif">Đón em lúc bảy giờ, nhớ mặc áo đen nhé — Grenze Gotisch + Cormorant Garamond</span>
+      </div>
+      <dl>
+        <dt>Họa tiết</dt><dd>Vòm nhọn, cửa sổ hoa hồng, kính màu, xích sắt rèn, nến, sáp niêm phong, hoa hồng khô, vân đá.</dd>
+        <dt>Bảng treo</dt><dd>Tấm nhung huyết dụ đỉnh vòm nhọn, viền vàng kép, treo bằng <b>hai sợi xích sắt</b> từ giá rèn.</dd>
+        <dt>Thanh tiến độ</dt><dd><b>Hàng nến</b>: chặng xong là nến đã thắp, chặng đang diễn ra là nến bập bùng sáng nhất, chặng sắp tới là nến chưa thắp.</dd>
+        <dt>Intro (5 nhịp)</dt><dd><ol><li>Màn đêm, một que diêm bật sáng.</li><li>Nến thắp lan dần dọc lối đi giữa hai hàng cột.</li><li>Cửa sổ hoa hồng sáng lên từ tâm ra ngoài, ánh kính màu đổ xuống sàn.</li><li>Minthư & Jue đứng dưới ánh kính, tay trong tay.</li><li>Bảng treo hạ xuống theo xích, rồi bay lên như các world khác.</li></ol></dd>
+        <dt>Mascot</dt><dd>Minthư váy nhung đỏ rượu cổ ren; Jue áo khoác dài đen, sơ mi cổ đứng, giữ kính. Dáng thanh lịch, không hoá trang ma quỷ.</dd>
+        <dt>Lưu ý</dt><dd>Chữ gothic chỉ dùng cho tiêu đề lớn; nội dung dài dùng Cormorant để dễ đọc trên điện thoại.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="gboard">
+    <div class="phone tall g2">
+      <div class="stars"></div>
+      <svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="cres"><rect width="100" height="100" fill="#fff"/><circle cx="66" cy="38" r="40" fill="#000"/></mask></defs><circle cx="50" cy="50" r="42" fill="#F3E9D2" mask="url(#cres)"/></svg>
+      <svg class="bat" style="left:40px;top:120px" viewBox="0 0 40 18"><path d="M20 6c-1-3-3-3-3-1-4-3-9-4-17 1 5 0 8 2 9 6 2-2 5-2 7 1 1-2 3-3 4-3s3 1 4 3c2-3 5-3 7-1 1-4 4-6 9-6-8-5-13-4-17-1 0-2-2-2-3 1z"/></svg>
+      <svg class="bat" style="left:150px;top:70px;width:22px;animation-delay:.6s" viewBox="0 0 40 18"><path d="M20 6c-1-3-3-3-3-1-4-3-9-4-17 1 5 0 8 2 9 6 2-2 5-2 7 1 1-2 3-3 4-3s3 1 4 3c2-3 5-3 7-1 1-4 4-6 9-6-8-5-13-4-17-1 0-2-2-2-3 1z"/></svg>
+      <span class="rib" style="left:110px"></span><span class="rib" style="right:110px"></span>
+      <div class="board">
+        <h4>Chủ Nhật tui iu</h4>
+        <div class="names">Minthư &amp; Jue</div>
+        <p>Còn 2 ngày 4 giờ nữa</p>
+        <div class="phases" aria-label="Tiến độ: 2 trên 5 chặng">
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#F3E9D2"/></svg>
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#F3E9D2"/></svg>
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#F3E9D2" stroke-width="1.2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="#F3E9D2"/></svg>
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#c8a15a" stroke-width="1.2" stroke-dasharray="2 2.4"/></svg>
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#c8a15a" stroke-width="1.2" stroke-dasharray="2 2.4"/></svg>
+        </div>
+      </div>
+      <div class="tarot"><div class="rn">III</div><svg viewBox="0 0 70 70"><circle cx="35" cy="35" r="30" fill="none" stroke="#C8A15A" stroke-width="1"/><path d="M22 44c6 6 20 6 26 0" fill="none" stroke="#F3E9D2" stroke-width="2" stroke-linecap="round"/><circle cx="35" cy="26" r="9" fill="#F3E9D2"/><circle cx="39" cy="23" r="8" fill="#241a3c"/><path d="M50 18l1.5 3 3 .5-2.3 2 .6 3.2-2.8-1.6-2.8 1.6.6-3.2-2.3-2 3-.5z" fill="#C8A15A"/></svg><b>Ăn trưaaaa</b><span>12:00 – 13:30 · Beefsteak</span></div>
+      <nav class="gnav" data-nav>
+        <button class="it on"><span class="slot"><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+      </nav>
+    </div>
+    <div class="notes">
+      <h3>G2 · Đêm trăng (whimsigoth)</h3>
+      <p class="feel">Gothic tinh nghịch: trời đêm tím than, trăng lưỡi liềm, dơi nhỏ, lá bài tarot viền vàng. Mềm và đáng yêu hơn G1, hợp tông hẹn hò vui, nhưng gần chất "dễ thương" của Lollipop.</p>
+      <div class="sw">
+        <span style="background:#151638;color:#F3E9D2">Nửa đêm<br>#151638</span>
+        <span style="background:#3B1F4A;color:#F3E9D2">Mận chín<br>#3B1F4A</span>
+        <span style="background:#6E4C8F;color:#F3E9D2">Thạch anh tím<br>#6E4C8F</span>
+        <span style="background:#C8A15A;color:#151638">Vàng cổ<br>#C8A15A</span>
+        <span style="background:#F3E9D2;color:#151638">Trăng<br>#F3E9D2</span>
+        <span style="background:#3E8A72;color:#F3E9D2">Lục bảo<br>#3E8A72</span>
+      </div>
+      <div class="spec" style="background:#241a3c;color:#F3E9D2">
+        <span style="font:700 28px/1.1 'Cormorant Unicase',serif">Chủ Nhật tui iu · Đà Lạt</span>
+        <span style="font:400 34px/1.1 'Mea Culpa',cursive;color:#C8A15A">Minthư &amp; Jue</span>
+        <span style="font:400 15px/1.4 'Alegreya',serif">Đón em lúc bảy giờ, nhớ mặc áo đen nhé — Cormorant Unicase + Mea Culpa + Alegreya</span>
+      </div>
+      <dl>
+        <dt>Họa tiết</dt><dd>Trăng lưỡi liềm, sao, dơi nhỏ, lá bài tarot, bản đồ chòm sao, khung vòm, cành cây xoắn.</dd>
+        <dt>Bảng treo</dt><dd>Tấm thiệp tím mận viền vàng góc sao, treo bằng <b>hai dải ruy-băng thả từ mũi trăng</b>.</dd>
+        <dt>Thanh tiến độ</dt><dd><b>Tuần trăng</b>: chặng xong là trăng tròn, chặng đang diễn ra là bán nguyệt, chặng sắp tới là vòng nét đứt.</dd>
+        <dt>Intro (5 nhịp)</dt><dd><ol><li>Trời đêm, sao lần lượt bật sáng.</li><li>Đàn dơi bay qua, xếp thành hình trái tim.</li><li>Trăng lưỡi liềm nhô lên.</li><li>Hai lá bài tarot lật ra: Minthư và Jue.</li><li>Bảng treo thả xuống từ mũi trăng, rồi bay lên.</li></ol></dd>
+        <dt>Mascot</dt><dd>Áo choàng có mũ, kẹp tóc hình trăng, mèo đen nhỏ đi cùng. Dáng chibi nhẹ.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="gboard">
+    <div class="phone tall g3">
+      <div class="damask"></div>
+      <div class="lacetop"></div>
+      <span class="rib"></span>
+      <svg class="bow" viewBox="0 0 86 40" aria-hidden="true"><path d="M43 18C34 6 12 0 6 8c-5 7 4 18 37 12M43 18c9-12 31-18 37-10 5 7-4 18-37 12" fill="#121014"/><path d="M40 20l-14 18M46 20l14 18" stroke="#121014" stroke-width="5" stroke-linecap="round"/><circle cx="43" cy="19" r="5" fill="#8A1C2B"/></svg>
+      <div class="cameo"><div><small>CHỦ NHẬT · 23.11</small><h4>Chủ Nhật tui iu</h4><div class="names">Minthư &amp; Jue</div><p>Còn 2 ngày 4 giờ nữa</p></div></div>
+      <svg class="roses" viewBox="0 0 120 40" aria-hidden="true"><g fill="#8A1C2B"><circle cx="40" cy="20" r="13"/><circle cx="80" cy="20" r="13"/><circle cx="60" cy="16" r="15"/></g><g fill="none" stroke="#3d0a12" stroke-width="1.4" stroke-linecap="round"><path d="M60 16c-4-2-1-8 4-6 6 3 2 12-6 10-8-2-6-15 4-15M40 20c-3-2 0-6 3-5 4 2 1 9-4 7-6-2-4-11 3-10M80 20c3-2 0-6-3-5-4 2-1 9 4 7 6-2 4-11-3-10"/></g><path d="M20 26c6-2 10 0 14 2M100 26c-6-2-10 0-14 2" stroke="#2e3a2a" stroke-width="2" fill="none"/></svg>
+      <div class="stage"><span class="ros">I</span><b>Đón em và đi thôiii</b><span>07:00 – 08:00 · Bcons Greenview</span></div>
+      <nav class="gnav" data-nav>
+        <button class="it on"><span class="slot"><svg class="ico"><use href="#tab-now"/></svg></span>Hiện tại</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-calendar"/></svg></span>Lịch hẹn</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-scrapbook"/></svg></span>Scrapbook</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-couple"/></svg></span>Đôi mình</button>
+        <button class="it"><span class="slot"><svg class="ico"><use href="#tab-theme"/></svg></span>Giao diện</button>
+      </nav>
+    </div>
+    <div class="notes">
+      <h3>G3 · Ren &amp; hoa hồng</h3>
+      <p class="feel">Gothic sáng màu, gần gothic lolita và thời Victoria: nền kem, ren đen, khung cameo, nơ satin, hoa hồng đỏ thẫm. Dễ đọc nhất khi đứng ngoài nắng, vẫn đậm chất gothic.</p>
+      <div class="sw">
+        <span style="background:#F4EEE6;color:#121014;box-shadow:inset 0 0 0 1px #d8cfc4">Kem ren<br>#F4EEE6</span>
+        <span style="background:#121014;color:#F4EEE6">Ren đen<br>#121014</span>
+        <span style="background:#8A1C2B;color:#F4EEE6">Hồng thẫm<br>#8A1C2B</span>
+        <span style="background:#C98B97;color:#121014">Hồng khô<br>#C98B97</span>
+        <span style="background:#A9A6AE;color:#121014">Bạc<br>#A9A6AE</span>
+      </div>
+      <div class="spec" style="background:#fffaf3;color:#121014;box-shadow:inset 0 0 0 1px #d8cfc4">
+        <span style="font:800 28px/1.1 'Texturina',serif">Chủ Nhật tui iu · Đà Lạt</span>
+        <span style="font:400 34px/1.1 'Pinyon Script',cursive;color:#8A1C2B">Minthư &amp; Jue</span>
+        <span style="font:400 15px/1.4 'EB Garamond',serif">Đón em lúc bảy giờ, nhớ mặc áo đen nhé — Texturina + Pinyon Script + EB Garamond</span>
+      </div>
+      <dl>
+        <dt>Họa tiết</dt><dd>Mép ren vỏ sò, khung cameo bầu dục, nơ satin, hoa hồng, hoa văn gấm, viền hạt bạc.</dd>
+        <dt>Bảng treo</dt><dd><b>Khung cameo bầu dục</b> viền nhung đen, treo bằng dải satin thắt nơ, có chùm hồng ở chân.</dd>
+        <dt>Thanh tiến độ</dt><dd><b>Chuỗi hạt ngọc trai</b> dọc lề: chặng xong là hạt đã xâu, chặng đang diễn ra là nụ hồng đỏ.</dd>
+        <dt>Intro (5 nhịp)</dt><dd><ol><li>Dải ren đen kéo ngang màn hình.</li><li>Nụ hồng nở từng cánh.</li><li>Khung cameo xoay ra, lộ dáng Minthư & Jue.</li><li>Nơ satin tự thắt lại.</li><li>Bảng treo bay lên.</li></ol></dd>
+        <dt>Mascot</dt><dd>Minthư váy lolita đen kem nhiều tầng ren; Jue gi-lê, nơ cổ, găng tay trắng.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <div class="verdict">
+    <h3>Đề xuất của tôi</h3>
+    <p><b>Navbar A (Nét cọ)</b> và <b>thanh tiến độ R1 (ray mực ở lề)</b> là hai kiểu khớp nhất với trang manga hiện tại và với vị trí thanh tiến độ ở các world khác.</p>
+    <p><b>Gothic: chọn G1 Thánh đường nến</b>, mượn thêm hoa hồng của G3 cho phần lãng mạn. G1 là hướng gothic rõ nhất, sang nhất, và không trùng chất với world nào hiện có. Gothic là world mới nên sẽ đi lại quy trình đầy đủ: spec, rồi plan, rồi Codex vẽ 12 dáng mascot và làm intro riêng. Chưa đụng tới code cho tới khi bạn duyệt.</p>
+  </div>
+</div>
+
+<script>
+// Tabs switch inside each mock; the balloon tail follows the active tab.
+for (const nav of document.querySelectorAll('[data-nav]')) {
+  const tail = nav.querySelector('.tail');
+  const place = () => {
+    const on = nav.querySelector('.it.on');
+    if (tail && on) tail.style.left = `${on.offsetLeft + on.offsetWidth / 2 - 11}px`;
+  };
+  nav.addEventListener('click', (event) => {
+    const it = event.target.closest('.it');
+    if (!it) return;
+    nav.querySelectorAll('.it').forEach((b) => b.classList.toggle('on', b === it));
+    place();
+  });
+  place();
+  addEventListener('resize', place);
+}
+// Rail: ink down to the live stage's current time, blue pencil after.
+for (const day of document.querySelectorAll('[data-day]')) {
+  const rail = day.querySelector('[data-rail]');
+  const stages = [...day.querySelectorAll('.stg')];
+  const draw = () => {
+    rail.querySelectorAll('.node, .ima').forEach((n) => n.remove());
+    const first = stages[0].offsetTop + 18, last = stages.at(-1).offsetTop + 18;
+    let inkTo = first;
+    stages.forEach((stg, i) => {
+      const y = stg.offsetTop + 18;
+      const state = stg.dataset.state;
+      const node = document.createElement('span');
+      node.className = `node ${state}`;
+      node.style.top = `${y - (state === 'live' ? 17 : 14)}px`;
+      node.textContent = state === 'done' ? '済' : String(i + 1);
+      if (state === 'done') node.lang = 'ja';
+      rail.append(node);
+      if (state === 'done') inkTo = y;
+      if (state === 'live') {
+        inkTo = y + (stg.offsetHeight - 18) * Number(stg.dataset.progress || 0);
+        const ima = document.createElement('img');
+        ima.className = 'ima'; ima.alt = ''; ima.src = '../../../../public/worlds/anime/sfx/ima.webp';
+        ima.style.top = `${y - 58}px`;
+        rail.append(ima);
+      }
+    });
+    const inked = rail.querySelector('.inked'), todo = rail.querySelector('.todo');
+    inked.style.top = `${first}px`; inked.style.height = `${inkTo - first}px`;
+    todo.style.top = `${inkTo}px`; todo.style.height = `${last - inkTo}px`;
+  };
+  addEventListener('load', draw);
+  addEventListener('resize', draw);
+}
+</script>
+</body>
+</html>
