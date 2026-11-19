@@ -10,6 +10,7 @@ import { SCENE_H, SCENE_W } from '@/components/intro/scenes/stage';
 import { CUT, sceneAct, type IntroScene } from '@/components/intro/scenes/types';
 import { resolveArtAsset } from '@/lib/art-worlds';
 import type { ArtStyle } from '@/types/domain';
+import { WORLD_PACKS } from '@/worlds';
 
 const SCENES = [
   ['illustration', illustration],
@@ -88,6 +89,21 @@ it('starts the Illustration board at 3910 ms and scales its translations', () =>
 
 it('loads the Illustration scene by world', async () => {
   await expect(loadScene('illustration')).resolves.toBe(illustration);
+});
+
+it.each(WORLD_PACKS.filter((pack) => pack.introScript === 'scene').map((pack) => pack.id))(
+  'loads the %s scene through the registry, and it keeps the scene contract',
+  async (id) => {
+    const scene = await loadScene(id);
+    expect(scene, `${id} has no scene loader`).not.toBeNull();
+    expectSceneInvariants(id as keyof typeof BOARD_START, scene!);
+  },
+);
+
+it('tints the Lollipop candy dots with the couple\'s accent', () => {
+  const css = readFileSync('src/components/intro/scenes/lollipop.css', 'utf8');
+  expect(css).toMatch(/radial-gradient\(circle, color-mix\(in srgb, var\(--hot\)/);
+  expect(css).not.toMatch(/#ba3265/i);
 });
 
 describe('Pixel scene', () => {

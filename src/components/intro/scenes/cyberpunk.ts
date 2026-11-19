@@ -47,10 +47,13 @@ export const scene: IntroScene = {
   slot: { x: 37, y: 320, w: 316, h: 170 },
   mount(canvas, ctx) {
     canvas.innerHTML = cyberScene(ctx);
+    scene.names?.(canvas, ctx.names);
+  },
+  names(canvas, names) {
     const girl = canvas.querySelector('[data-name="girl"]');
     const boy = canvas.querySelector('[data-name="boy"]');
-    if (girl) girl.textContent = ctx.names?.[0] ?? '';
-    if (boy) boy.textContent = ctx.names?.[1] ?? '';
+    if (girl) girl.textContent = names?.[0] ?? '';
+    if (boy) boy.textContent = names?.[1] ?? '';
   },
   tracks: [
     track('.cy-line.cue', 90, 330, [

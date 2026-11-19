@@ -151,6 +151,7 @@ class FakeNode extends EventTarget {
   }
   children: FakeNode[] = [];
   className = '';
+  textContent: string | null = null;
   appendChild(child: FakeNode) {
     this.children.push(child);
     return child;
@@ -187,11 +188,13 @@ function renderIntro(replay = false): React.ReactElement<Record<string, any>> | 
   return tree;
 }
 
+let ribbonText = 'Thương nhau mỗi ngày';
+
 function renderOnce(replay: boolean): React.ReactElement<Record<string, any>> | null {
   hooks.cursor = 0;
   const tree = Intro({
     replay,
-    ribbonText: 'Thương nhau mỗi ngày',
+    ribbonText,
     onReveal,
     onComplete,
   }) as React.ReactElement<Record<string, any>> | null;
@@ -330,6 +333,7 @@ function spyOnIllustrationLoader() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  ribbonText = 'Thương nhau mỗi ngày';
   hooks.cursor = 0;
   hooks.slots = [];
   hooks.effects = [];
@@ -535,6 +539,33 @@ describe('Intro component', () => {
     expect(scene.animations).toHaveLength(1);
     expect(scene.animations[0].keyframes.map((frame) => frame.opacity)).toEqual([1, 0]);
     expect(scene.animations[0].options.duration).toBe(560);
+  });
+
+  it('lands the board before it takes off, even when its arrival started late', async () => {
+    renderIntro();
+    await prepIntro();
+    const arrival = getNode('intro-board-dip').animations[0];
+    await vi.advanceTimersByTimeAsync(4199);
+    expect(arrival.finish).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(arrival.finish).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the Cyberpunk card names in step with the ribbon text the couple saved', async () => {
+    doc.documentElement.setAttribute('data-art-style', 'cyberpunk');
+    ribbonText = 'minthuw ♥ jue  ✦  OUR DATE BOARD';
+    renderIntro();
+    // The saved theme lands while the scene chunk is still loading.
+    ribbonText = 'An ♥ Bình  ✦  OUR DATE BOARD';
+    renderIntro();
+    await prepIntro();
+    expect(getNode('[data-name="girl"]').textContent).toBe('An');
+    expect(getNode('[data-name="boy"]').textContent).toBe('Bình');
+
+    ribbonText = 'Thương nhau mỗi ngày';
+    renderIntro();
+    expect(getNode('[data-name="girl"]').textContent).toBe('');
+    expect(getNode('[data-name="boy"]').textContent).toBe('');
   });
 
   it('finishes at the 2500 ms deadline when the scene chunk never arrives', async () => {

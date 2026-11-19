@@ -1,7 +1,7 @@
 .intro-scene-lollipop {
   background:
     radial-gradient(circle at 31% 24%, var(--card), transparent 52%),
-    radial-gradient(circle, #ba32651b 1.5px, transparent 2px) 0 0 / 24px 24px,
+    radial-gradient(circle, color-mix(in srgb, var(--hot) 11%, transparent) 1.5px, transparent 2px) 0 0 / 24px 24px,
     var(--bg);
 }
 

@@ -153,6 +153,10 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const manga = pack.introScript === 'manga';
   const SignFrame = WORLD_UI[world]?.frames?.sign;
   const pill = introPill(ribbonText);
+  // The saved ribbon text can arrive after the intro started (cold load); the scene reads the latest one.
+  const pillRef = useRef(pill);
+  pillRef.current = pill;
+  const mountedSceneRef = useRef<IntroScene | null>(null);
 
   useLayoutEffect(() => {
     const fireReveal = () => {
@@ -200,6 +204,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     let started = false;
     let tossStarted = false;
     let scene: IntroScene | null = null;
+    let boardArrival: (Animation | null)[] = [];
     let preparingScene = false;
     const canvas = sceneCanvasRef.current;
     let lease: HeroHandoffLease | null = null;
@@ -490,6 +495,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         }
         const boardTracks = scene.board(stage.board.w / scene.slot.w);
         const boardAnimations = boardTracks.map((track) => runAct(boardDipRef.current, sceneAct(track, 0)));
+        boardArrival = boardAnimations;
         const boardStartMs = Math.min(...boardTracks.map((track) => track.at));
         if (!lease) {
           unsubHero = subscribeHeroHandoff(() => {
@@ -530,6 +536,11 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
 
       // The board flies to the real hero sign or off-screen, with a 560 ms backdrop fade.
       scheduleTimer(() => {
+        // Animations start on the next frame, timers now: on a busy phone the arrival can still owe its last
+        // step at take-off, so land it first and the flight always leaves from the slot.
+        for (const arrival of boardArrival) {
+          try { arrival?.finish(); } catch { /* an arrival that cannot finish just keeps its last frame */ }
+        }
         stage = computeStage(toSignBox(lease?.signRect));
         const flight = flightAct(sig, stage);
         runAct(boardXRef.current, flight.x);
@@ -753,9 +764,10 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         if (!scene) {
           loadedScene.mount(canvas, {
             src: (pose) => resolveArtAsset(world, pose).src,
-            names: partnerNames(pill),
+            names: partnerNames(pillRef.current),
           });
           scene = loadedScene;
+          mountedSceneRef.current = loadedScene;
         }
         images.push(...canvas.querySelectorAll('img'));
       }
@@ -849,6 +861,11 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       }
     };
   }, [replay, mounted]);
+
+  useLayoutEffect(() => {
+    const canvas = sceneCanvasRef.current;
+    if (canvas) mountedSceneRef.current?.names?.(canvas, partnerNames(pill));
+  }, [pill]);
 
   if (done) return null;
 

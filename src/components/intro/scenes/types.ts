@@ -25,6 +25,8 @@ export interface IntroScene {
   tracks: readonly SceneTrack[];
   board(k: number): SceneTrack[];
   tick?(canvas: HTMLElement, ms: number): void;
+  /** Writes the couple's names into a mounted scene (as text), again whenever the ribbon text changes. */
+  names?(canvas: HTMLElement, names: [string, string] | null): void;
 }
 
 export function sceneAct(track: SceneTrack, index: number): Act {
