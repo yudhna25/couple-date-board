@@ -4,7 +4,7 @@ import { Kakimoji, type KakimojiName } from '@/components/manga/Kakimoji';
 import { MangaInk } from '@/components/manga/MangaInk';
 import { MangaPhoto } from '@/components/manga/MangaPhoto';
 import { formatVnTime } from '@/lib/time';
-import { CAPTION_OPENER_POSITION, DIAGONAL_CUT, PHONE_DIAGONAL_CUT, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
+import { CAPTION_OPENER_POSITION, DIAGONAL_CUT, PHONE_DIAGONAL_CUT, mangaStageProgress, mangaStageTimes, sceneLetteringRect, type CutEdge } from '@/lib/manga-scene-layout';
 import { kakimojiForVibe } from '@/lib/timeline-panels';
 import { scheduleLayout, type LayoutJob } from '@/lib/layout-batch';
 import type { Panel, Scene, Slot } from '@/lib/manga-storyboard';
@@ -113,7 +113,11 @@ function ScenePanel({ panel, lettering, seed, cutEdge, captionOpener, phone, let
   ) : frame;
 }
 
-export function MangaScene({ scene, stage, index, nowMs, lettering: vibeLettering, ...todoProps }: StageCardProps & { scene: Scene; lettering?: KakimojiName }) {
+export function MangaScene({ scene, nextState, stage, index, nowMs, lettering: vibeLettering, ...todoProps }: StageCardProps & {
+  scene: Scene;
+  nextState?: Scene['state'];
+  lettering?: KakimojiName;
+}) {
   const { state, rows } = scene;
   const phone = rows[0]?.split.startsWith('phone-');
   const times = mangaStageTimes(stage);
@@ -121,6 +125,7 @@ export function MangaScene({ scene, stage, index, nowMs, lettering: vibeLetterin
   const duration = times ? times.endMs - times.startMs : 0;
   const remainingMs = live ? Math.min(duration, Math.max(0, times.endMs - nowMs)) : 0;
   const remainingPct = live ? Math.round(remainingMs / duration * 100) : 0;
+  const railPct = state === 'past' ? 100 : live ? mangaStageProgress(times, nowMs) * 100 : 0;
   const minutes = Math.ceil(remainingMs / 60_000);
   const hours = Math.floor(minutes / 60);
   const timeLeft = [hours && `${hours} giờ`, minutes % 60 && `${minutes % 60} phút`].filter(Boolean).join(' ');
@@ -142,6 +147,14 @@ export function MangaScene({ scene, stage, index, nowMs, lettering: vibeLetterin
   return (
     <article className="manga-scene" data-state={state} data-phone={phone || undefined}
       style={{ '--scene-cut': `${phone ? PHONE_DIAGONAL_CUT : DIAGONAL_CUT}px` } as CSSProperties}>
+      <div className="manga-scene-rail" aria-hidden="true" data-next-state={nextState}
+        style={{ '--rail-progress': `${railPct}%` } as CSSProperties}>
+        {state !== 'upcoming' && <span className="manga-rail-ink" />}
+        <span className="manga-rail-node" lang={state === 'past' ? 'ja' : undefined}>
+          {state === 'past' ? '済' : index + 1}
+        </span>
+        {state === 'live' && <Kakimoji name="ima" rotate={-12} className="manga-rail-ima" />}
+      </div>
       {state === 'past' && (
         <div className="manga-scene-stamp" aria-hidden="true">
           <span className="manga-panel-hanko" lang="ja" aria-hidden="true">済</span>

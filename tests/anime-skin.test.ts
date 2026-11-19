@@ -7,7 +7,7 @@ import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
 import { Sheet } from '@/components/Sheet';
 import { WORLD_UI } from '@/worlds/ui';
 import { animeWorld } from '@/worlds/anime/world';
-import { resolveThemeVariables } from '@/lib/theme';
+import { contrastRatio, resolveThemeVariables } from '@/lib/theme';
 import { ARTWORLD_TOKEN_KEYS } from '@/worlds/types';
 import type { ArtStyle } from '@/types/domain';
 
@@ -44,7 +44,10 @@ const SURFACES = ['.tactile-btn', '.chip', '.tool-btn', 'input', 'select', 'text
 const rules = () => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
 
 it('frames every component group in hand-drawn ink while preserving field states', () => {
-  expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|data:image|border-color\s*:/i);
+  const pencilTokens = /^  --pencil(?:-ink)?: #[0-9a-f]{6};$/gim;
+  const pencilInk = css.match(/--pencil-ink: (#[0-9a-f]{6});/i)?.[1] ?? '';
+  expect(css.replace(pencilTokens, '')).not.toMatch(/#[0-9a-f]{3,8}\b|data:image|border-color\s*:/i);
+  expect(contrastRatio(pencilInk, animeWorld.colors['--bg'])).toBeGreaterThanOrEqual(4.5);
   const borderImages = [...css.matchAll(/border-image:\s*([^;]+);/g)].map((m) => m[1]);
   for (const value of borderImages) expect(value).toMatch(/^url\('\/worlds\/anime\/ink\/(card|button|field|bubble|tab)\.svg'\)/);
   for (const selector of SURFACES) {

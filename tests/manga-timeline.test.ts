@@ -88,6 +88,49 @@ describe('Anime day', () => {
     expect(html.match(/data-split="full"/g)).toHaveLength(2);
   });
 
+  it('prints a decorative margin rail with completed, elapsed and upcoming stages across the leaves', () => {
+    const stages = [
+      stage('Đón em', 'move', 8),
+      { ...stage('Ăn trưa', 'food', 12), endAt: '2026-11-18T13:30:00+07:00' },
+      stage('Đi dạo', 'chill', 14),
+    ];
+    const railsAt = (minute: number) => {
+      const html = timeline({ date: { ...date, stages }, nowMs: Date.parse(at(12)) + minute * 60_000 });
+      return html.split('class="manga-day-leaf"').slice(1).map((leaf) =>
+        leaf.match(/<div class="manga-scene-rail" aria-hidden="true"[^>]*>[\s\S]*?<\/div>/g) ?? []);
+    };
+    const progress = (rail: string) => Number(rail.match(/--rail-progress:([\d.]+)%/)?.[1]);
+
+    const rails = railsAt(40);
+    expect(rails.map((leaf) => leaf.length)).toEqual([1, 2]);
+    const [[past], [live, upcoming]] = rails;
+    expect(past).toContain('class="manga-rail-node" lang="ja">済</span>');
+    expect(past).toContain('class="manga-rail-ink"');
+    expect(progress(past)).toBe(100);
+    expect(live).toContain('class="manga-rail-node">2</span>');
+    expect(live).toContain('sfx/ima.webp');
+    expect(live).toContain('class="manga-rail-ink"');
+    expect(progress(live)).toBeCloseTo(44.44, 2);
+    expect(progress(railsAt(45)[1][0])).toBe(50);
+    expect(upcoming).toContain('class="manga-rail-node">3</span>');
+    expect(upcoming).not.toContain('class="manga-rail-ink"');
+  });
+
+  it('ends the rail early only on a desktop leaf, so the phone page keeps one unbroken rail', () => {
+    const tail = '.manga-scene:last-child > .manga-scene-rail';
+    const spreads = [...skin.matchAll(/@media \(min-width: 900px\) \{/g)].map(({ index: start }) => {
+      let depth = 0;
+      for (let i = skin.indexOf('{', start); i < skin.length; i++) {
+        if (skin[i] === '{') depth++;
+        if (skin[i] === '}' && --depth === 0) return [start, i];
+      }
+      return [start, skin.length];
+    });
+    const uses = [...skin.matchAll(/\.manga-scene:last-child > \.manga-scene-rail/g)].map(({ index }) => index);
+    expect(uses.length, tail).toBeGreaterThan(0);
+    for (const use of uses) expect(spreads.some(([start, end]) => use > start && use < end), `${tail} at ${use}`).toBe(true);
+  });
+
   it.each([
     { startAt: undefined }, { endAt: undefined },
     { startAt: 'không rõ' }, { endAt: 'không rõ' },

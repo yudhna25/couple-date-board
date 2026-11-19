@@ -138,6 +138,11 @@ export function NavigationShell({
       {anime ? [notifications, partnerSwitch] : [partnerSwitch, notifications]}
 
       <nav className="tabbar" aria-label="Điều hướng chính">
+        {anime && (
+          <svg className="manga-tabbar-brush" viewBox="0 0 360 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M0 5.6C50 4.4 110 3.6 180 3.3 250 3.6 310 4.3 360 5.4V6.1C310 6.6 250 7.4 180 7.6 110 7.3 50 6.7 0 6.3Z" />
+          </svg>
+        )}
         <div ref={navRef} className="tabbar-track" onKeyDown={handleKeyDown}>
           {!anime && <span ref={pillRef} className="tabbar-pill" aria-hidden="true" />}
           {TAB_ITEMS.map((item) => {
@@ -155,7 +160,16 @@ export function NavigationShell({
                 onClick={() => onSelectTab(item.key)}
                 title={item.label}
               >
-                <Icon name={TAB_ICONS[item.key]} size={22} />
+                {anime ? (
+                  <span className="manga-tabbar-icon">
+                    <Icon name={TAB_ICONS[item.key]} size={22} />
+                    {isActive && (
+                      <svg className="manga-tabbar-enso" viewBox="0 0 46 46" aria-hidden="true" focusable="false">
+                        <path d="M35 10C27 3 11 5 7 18c-4 13 8 23 20 21 11-2 16-13 11-24" pathLength="1" />
+                      </svg>
+                    )}
+                  </span>
+                ) : <Icon name={TAB_ICONS[item.key]} size={22} />}
                 <span className="tabbar-label">{item.shortLabel}</span>
               </button>
             );

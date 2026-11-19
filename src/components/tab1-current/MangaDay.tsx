@@ -120,7 +120,7 @@ export function MangaDay({ date, coupleDates = [], eventLogs = EMPTY_EVENT_LOGS,
                 const index = (page === 0 ? 0 : midpoint) + offset;
                 const stage = stages[index];
                 return (
-                  <MangaScene key={stage.id} scene={scene} stage={stage} index={index} lettering={lettering[index]}
+                  <MangaScene key={stage.id} scene={scene} nextState={scenes[index + 1]?.state} stage={stage} index={index} lettering={lettering[index]}
                     dateId={date.id} expanded={Boolean(expandedStageIds[stage.id])} {...interaction} />
                 );
               })}

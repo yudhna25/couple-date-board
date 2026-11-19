@@ -60,6 +60,25 @@ it('marks only the selected Anime panel as current and omits the sliding pill', 
   expect(html.match(/tabindex="-1"/g)).toHaveLength(4);
 });
 
+it('prints one decorative brush rule and puts the only ensō on the current Anime tab', () => {
+  for (const viewer of ['partner_a', 'partner_b'] as const) {
+    const nav = navigation('anime', viewer).match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const buttons = [...nav.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([button]) => button);
+
+    expect(nav.match(/class="manga-tabbar-enso"/g) ?? []).toHaveLength(1);
+    expect(buttons.find((button) => button.includes('aria-current="page"'))).toMatch(/<svg class="manga-tabbar-enso"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+    expect(nav.match(/class="manga-tabbar-brush"/g) ?? []).toHaveLength(1);
+    expect(nav).toMatch(/<svg class="manga-tabbar-brush"[^>]*preserveAspectRatio="none"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+    expect(nav).not.toContain('tabbar-pill');
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) {
+      expect(button.match(/<(?:div|span)\b[^>]*>/g)).toEqual([
+        '<span class="manga-tabbar-icon">', '<span class="tabbar-label">',
+      ]);
+    }
+  }
+});
+
 it('keeps one named Anime create control with a decorative serrated plus', () => {
   const buttons = [...navigation('anime', 'partner_a').matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)];
   const create = buttons.filter(([html]) => html.includes('Tạo lịch hẹn'));

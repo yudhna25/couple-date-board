@@ -13,6 +13,12 @@ export function mangaStageTimes(stage: Pick<DateStage, 'startAt' | 'endAt'>) {
   return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? { startMs, endMs } : null;
 }
 
+export function mangaStageProgress(times: ReturnType<typeof mangaStageTimes>, nowMs: number) {
+  if (!times || !Number.isFinite(nowMs)) return 0;
+  const { startMs, endMs } = times;
+  return Math.max(0, Math.min(1, (nowMs - startMs) / (endMs - startMs)));
+}
+
 /** Project a director slot into the visible part of an object-fit: cover frame. */
 export function sceneLetteringRect(
   slot: SlotRect | null,
