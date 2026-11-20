@@ -32,6 +32,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | **Giao diện đủ, tranh gọn**: cả 5 tab làm riêng kiểu gothic, có intro riêng, khoảng 20 bức tranh. Phần nào cũng phải làm kỹ. | 20/11 |
 | **Cách dựng A**: như manga, mỗi tab thêm một nhánh gothic, các phần riêng nằm trong thư mục riêng; world manga gần như không bị đụng tới | 20/11 |
 | Không chép tài sản của game (cây vàng khổng lồ, kiếm cắm trong lửa, dòng chữ hay giao diện của game, nhân vật game). Không thập giá, không rune, không ký hiệu tôn giáo. | 19/11 |
+| Duyệt spec này, kèm yêu cầu: thêm hover, micro animation và micro interaction riêng cho gothic; trải nghiệm phải gây ấn tượng mạnh nhất (mục 7) | 20/11 |
 
 ## 3. Claude quyết (Jue đổi được khi duyệt spec hoặc mock)
 
@@ -69,7 +70,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | Hoạ tiết | Hoa hồng và gai vẽ bằng SVG: dấu ngắt có hoa hồng giữa hai đường kẻ, cành gai làm thanh tiến độ, vòng gai quanh ngày. Không có hoa văn khác ngoài hồng và gai. |
 | Tranh | Đặt dưới lớp bóng tối: đen ở mép trên, trong ở giữa, đen dần xuống dưới. Chữ luôn nằm trên vùng đã tối. |
 | Hạt | Cánh hồng trắng rơi chậm và grain phim rất nhẹ. Cả hai tắt khi người dùng bật giảm chuyển động. |
-| Chuyển động | Chậm và nặng: hiện ra bằng mờ dần cộng phóng nhẹ (1,04 → 1), không nảy. |
+| Chuyển động | Chậm và nặng: hiện ra từ nhoè thành nét, gai mọc, hoa nở, không nảy. Chi tiết ở mục 7. |
 | Bo góc, đổ bóng | Bo góc 0. Không đổ bóng mờ dưới khối. Chỉ có quầng sáng nhẹ quanh chặng hiện tại và hoa hồng đang sáng. |
 
 ### 4.1 Font (đều có đủ dấu tiếng Việt)
@@ -183,7 +184,163 @@ Một dòng chữ lớn hiện trên một dải đen ngang màn hình, kiểu t
 - Được đọc cho trình đọc màn hình (`aria-live="polite"`).
 - Khi bật giảm chuyển động, dòng chữ hiện tĩnh như một toast.
 
-## 7. Tranh (khoảng 20 bức)
+## 7. Chuyển động và tương tác
+
+Jue dặn (20/11): gothic phải có hover, micro animation và micro interaction **của riêng nó**, và trải nghiệm phải gây ấn tượng mạnh nhất. Toàn bộ mục này là đề xuất của Claude. Jue duyệt bằng cách bấm thử trong mock bản 2, nơi mọi hiệu ứng dưới đây chạy thật.
+
+### 7.1 Ý chính
+
+Cả world dùng chung **một chất liệu chuyển động: ánh sáng trong bóng tối, gai mọc, hoa nở**.
+- **Hiện ra như mực vừa thấm hoặc ánh nến vừa soi tới:** từ nhoè thành nét (mờ 6 px → 0) kèm sáng dần. Không trượt bay vào.
+- **Gai mọc thành nét:** đường gai tự vẽ từ đầu này sang đầu kia.
+- **Hoa nở từng lớp cánh.** Việc đã xong thì hoa nở, thứ bị xoá thì hoa héo, thứ được lấy lại thì hoa nở lại.
+- **Nặng và chậm:** vào chậm ra nhanh, không nảy, không đàn hồi. Khi vào dùng `cubic-bezier(0.16, 1, 0.3, 1)`, khi ra dùng `cubic-bezier(0.7, 0, 0.84, 0)`.
+
+| Nhịp | Thời lượng | Dùng cho |
+| --- | --- | --- |
+| Phản hồi tức thì | 100–160 ms | nhấn nút, tick việc |
+| Đổi trạng thái | 200–350 ms | đổi tab, mở chặng, mở sheet |
+| Khoảnh khắc lớn | 600–1400 ms | hoa nở khi xong chặng, tháo gai hẹn bí mật, PIN đúng. Banner mục 6 giữ khoảng 3 s. |
+
+**Quy tắc lặp lại:** những việc làm hàng chục lần mỗi ngày (đổi tab, tick, cuộn, mở sheet) xong trong tối đa 350 ms và không bao giờ bắt người dùng chờ. Khoảnh khắc lớn chỉ đến khi có chuyện lớn, và mỗi chuyện chỉ một lần trên mỗi máy.
+
+### 7.2 Điện thoại trước, chuột sau
+
+- **Hiệu ứng rê chuột luôn có bản chạm:** nhấn giữ cho thấy đúng hiệu ứng đó, nhả ra thì tắt.
+- Phần chỉ dành cho chuột nằm trong `@media (hover: hover) and (pointer: fine)`, để điện thoại không bị "kẹt" trạng thái rê.
+- **Phần tử đang được rê không tự dịch chuyển,** chỉ phần bên trong nó chuyển động. Nhờ vậy nó không trượt khỏi con trỏ và nhấp nháy.
+- **Rung nhẹ trên Android** (`navigator.vibrate`) khi tick, hoa nở, gửi ôm và nhập PIN sai. iPhone không cho web rung, nên trên iPhone đơn giản là không rung.
+
+### 7.3 Đèn soi: dấu ấn riêng của world
+
+Tranh trang chủ chìm trong bóng tối hơn một chút. Một vùng sáng như ánh nến làm nổi các nét trắng của bản khắc ở chỗ nó đi qua.
+- **Máy tính:** vùng sáng đi theo con trỏ, trễ nhẹ như ngọn nến được cầm theo.
+- **Điện thoại:** nhấn giữ trên tranh thì vùng sáng nằm dưới ngón tay và đi theo ngón tay. Khi không chạm, vùng sáng tự trôi rất chậm giữa vầng trăng và hai bạn (một vòng 14 s) và chập chờn như nến.
+- **Ngoài vùng sáng,** tranh tối đi khoảng 35 %, đủ để vẫn thấy rõ cảnh. Chữ luôn nằm trên vùng đã tối.
+- **Cách làm:** một lớp đen có lỗ sáng hình tròn, di chuyển bằng `transform`, nên bản thân bức tranh không phải vẽ lại.
+- Đèn ngừng khi tab bị ẩn. Khi bật giảm chuyển động, đèn đứng yên giữa tranh.
+
+### 7.4 Từng phần
+
+**Khung app**
+- **Thanh tab:**
+  - Rê chuột: một nét gạch mảnh mọc từ giữa ra dưới nhãn, icon sáng lên.
+  - Bấm: hình thoi màu điểm trượt từ tab cũ sang tab mới (300 ms), nét icon của tab mới tự vẽ lại (260 ms).
+  - Chuyển trang: nội dung tab mới hiện từ nhoè thành nét (280 ms), tab cũ mờ đi nhanh hơn (160 ms).
+- **Nút "+":**
+  - Rê chuột: vòng gai xoay rất chậm (một vòng 14 s), hoa hồng sáng lên.
+  - Nhấn: vòng gai siết lại (thu còn 0,9) và hoa hé nở. Nhả tay thì sheet tạo hẹn mở ra.
+- **Cuộn:**
+  - Tranh trang chủ trôi chậm hơn chữ (0,6 lần), tạo chiều sâu.
+  - Dấu ngắt hoa hồng: lần đầu cuộn tới, hai đường kẻ mọc ra hai bên.
+
+**Trang chủ**
+- **Tấm bảng treo:** giữ lò xo, kéo và carousel như hiện tại. Hai dây treo là hai nhánh gai. Khi kéo mạnh rồi thả, 1–3 cánh hồng rụng khỏi dây.
+- **Chạm đúp vào bảng:** thay mưa tim nhiều màu bằng chùm cánh hồng trắng bung ra, ở giữa có một trái tim màu điểm. Quy tắc này áp dụng cho mọi chỗ đang bắn tim (`burstHearts`) khi ở world gothic.
+- **Đèn soi:** như mục 7.3.
+- **Đếm ngược:** khi số đổi, số cũ nhoè và mờ đi, số mới hiện từ nhoè thành nét.
+- **"Xem hành trình":** rê chuột thì gạch chân mọc từ trái sang. Bấm thì gạch chân sáng lên rồi trang cuộn xuống hành trình.
+- **Cánh hồng rơi:** chạm vào một cánh đang rơi thì cánh lật một vòng rồi tan thành bụi trắng. Đây là một bí mật nhỏ để khám phá, không có tác dụng gì khác.
+
+**Hành trình**
+- **Lần đầu mở:** cành gai tự vẽ từ trên xuống qua các chặng. Hoa và nụ hiện theo cành, tổng cộng tối đa 900 ms.
+- **Hoa của chặng đang diễn ra "thở":** quầng sáng màu điểm phồng và xẹp trong 4 s. Ngừng khi khuất màn hình.
+- **Rê chuột hoặc nhấn giữ một chặng:** dải sáng ngang hiện lên, hoa của chặng đó sáng thêm, câu lore rõ hơn.
+- **Chạm mở chặng:** nội dung mở ra theo chiều cao (300 ms), đoạn cành của chặng đậm lên.
+- **Tick việc cần làm:**
+  - Ô tick là một vòng gai nhỏ. Khi tick, một nụ hồng hiện ra giữa vòng (140 ms) và một nét mực gạch ngang chữ từ trái sang (220 ms).
+  - Bỏ tick thì chạy ngược lại.
+- **Chặng vừa xong:**
+  - Đúng lúc banner "Một đoá hồng đã nở" (mục 6) hiện, nụ của chặng đó **nở** từng lớp cánh (900 ms) và vài cánh bay ra. Đoạn cành tới chặng kế tiếp mọc tiếp, và nụ kế tiếp sáng màu điểm.
+  - Khi banner không hiện (ví dụ mở app muộn hơn 30 phút), hoa đã nở sẵn, không chạy lại.
+
+**Lịch hẹn**
+- **Danh sách:** các chương hiện lần lượt, mỗi chương cách nhau 40 ms. Chỉ 6 dòng đầu chạy lần lượt, các dòng sau hiện cùng lúc.
+- **Rê chuột hoặc nhấn giữ một chương:** đường kẻ phía trên sáng dần từ giữa ra, nụ đầu dòng hé nở, số chương sáng lên.
+- **Hẹn bí mật còn khoá:** rê chuột hoặc nhấn giữ thì dây gai siết lại, rung nhẹ 2 px, và hiện câu "Gai giữ lời hứa thay bạn." Không lộ thêm gì.
+- **Hẹn bí mật vừa tới giờ mở khoá (`revealAt`):** lần đầu người xem thấy nó đã mở, **dây gai tháo ra**:
+  - từng vòng gai tự xoá nét theo chiều ngược lại;
+  - đoá hồng đen nở thành hồng trắng;
+  - tên buổi hẹn hiện từ nhoè thành nét;
+  - tổng cộng 1,2 s, mỗi buổi hẹn chỉ một lần trên mỗi máy.
+- **Xoá buổi hẹn:**
+  - Hoa héo: cánh tối lại và rụng, dòng mờ đi (450 ms).
+  - Thanh hoàn tác là một nhánh gai cháy dần như bấc nến, đúng 5 phút đếm ngược.
+  - Bấm "Hoàn tác" thì hoa nở lại, thay cho mưa tim.
+- **Tạo buổi hẹn mới:** thay mưa tim bằng cảnh tấm bảng mới hạ xuống trên hai nhánh gai, cánh hồng rơi theo (như cuối intro), kèm toast như hiện tại.
+
+**Scrapbook**
+- **Bìa sách:**
+  - Rê chuột: bìa nghiêng nhẹ theo con trỏ (tối đa 6°) và một vệt sáng lướt qua hoa văn trắng.
+  - Điện thoại: nhấn giữ thì vệt sáng lướt qua một lần.
+- **Mở sách:** bìa lật mở, trang đầu hiện ra từ bóng tối.
+- **Lật trang:** giữ cơ chế của `BookViewer`. Gothic đổi bóng gáy sách thành bóng mực đậm, và mép trang đang lật có viền trắng mảnh.
+- **Chạm đúp vào trang:** chùm cánh hồng và tim màu điểm, như ở bảng treo.
+- **Chấm điểm xong** (mục 6): một đoá hồng hạ xuống trang và dẹt lại như bị ép vào sách, rồi banner "Ký ức đã được ép vào trang sách" hiện.
+
+**Đôi mình**
+- **Các con số** (ngày yêu nhau, số buổi hẹn): lần đầu hiện thì đếm lên trong 900 ms, chữ số đều nhau.
+- **Trái tim màu điểm giữa hai tên** đập chậm, mỗi nhịp 1,2 s. Ngừng khi khuất màn hình.
+- **Gửi ôm:** thay tim bay bằng một nhánh gai mọc theo đường cong từ tên người gửi sang tên người nhận. Cuối nhánh nở một đoá hồng, vài cánh hồng bay theo đường đó.
+- **Chọc yêu:** một cánh hồng bật ra từ chỗ chạm, xoay tròn rồi bay đi.
+
+**Giao diện**
+- **Chọn world gothic:** khung gai tự vẽ quanh thẻ.
+- **Chọn điểm màu:** vòng gai tự vẽ quanh ô màu. Mọi chỗ dùng màu điểm đổi sang màu mới mượt trong 300 ms.
+- **Màu tự pha bị nâng sáng:** ô màu sáng dần lên tới màu đã nâng, kèm dòng giải thích.
+
+**Phần dùng chung**
+- **Sheet:**
+  - Mở: trồi lên trong 320 ms, đường kẻ mép trên mọc từ giữa ra hai bên, tiêu đề hiện từ nhoè thành nét.
+  - Đóng: 200 ms, không có hiệu ứng gì thêm.
+- **Ô nhập:**
+  - Khi focus, đường gạch dưới sáng lên chạy từ trái sang, cuối đường có một nụ hồng nhỏ.
+  - Con trỏ gõ và vùng bôi đen màu trắng.
+- **Nút chính:**
+  - Rê chuột: hai đường kẻ ngắn dài ra, hình thoi xoay 90°.
+  - Nhấn: chữ loé sáng 120 ms.
+  - Đang xử lý: hình thoi xoay chậm và chữ đổi thành "Đang lưu…".
+- **Nút phụ và liên kết:** gạch chân mọc từ trái sang khi rê chuột.
+- **Toast:** dải đen trồi lên, hai đường kẻ mọc từ giữa ra.
+- **Lỗi:** dòng lỗi rung ngang nhẹ một lần, có icon gai đi kèm chữ. Không dùng màu để báo lỗi.
+- **Màn PIN:**
+  - Bốn nụ hồng thay cho bốn chấm. Gõ một số thì một nụ hé ra.
+  - PIN đúng: bốn nụ nở lần lượt, nhánh gai giữa màn hình tách đôi như cánh cổng, và app hiện ra.
+  - PIN sai: các nụ rung ngang rồi khép lại, điện thoại Android rung.
+- **Loader:** nhánh gai tự vẽ, nụ hồng mọc dọc theo nhánh.
+- **Focus bằng bàn phím:** viền trắng 2 px kèm hình thoi nhỏ, không bao giờ bị ẩn.
+- **Phần trình duyệt tự vẽ:** vùng bôi đen là nền trắng chữ đen, con trỏ gõ màu trắng, thanh cuộn mảnh tối với tay cầm trắng mờ.
+
+### 7.5 Âm thanh (thử trong mock, mặc định tắt)
+
+- **Đề xuất:** một lớp âm thanh tuỳ chọn, bật hoặc tắt trong tab Giao diện ("Âm thanh"). Mặc định tắt.
+- **Nguồn âm thanh:** tự tạo bằng Web Audio, nên không cần file âm thanh và không vướng bản quyền.
+- **Các âm:**
+  - một tiếng chuông trầm khi banner hiện;
+  - tiếng giấy sột soạt khi lật trang;
+  - một tiếng leng keng nhỏ khi hoa nở;
+  - một tiếng "cộc" khẽ khi nhập PIN sai.
+- **Jue chốt** giữ hay bỏ sau khi nghe thử trong mock.
+
+### 7.6 Giảm chuyển động
+
+- **Bỏ mọi chuyển động theo không gian:** không trôi, xoay, mọc nét hay rung; không cánh hoa, grain hay đèn trôi.
+- **Giữ phản hồi bằng mờ và đổi sáng:**
+  - tick vẫn đổi trạng thái ngay;
+  - hoa nở thành một lần chuyển mờ từ nụ sang hoa (200 ms);
+  - gai của hẹn bí mật mờ đi thay vì tháo ra;
+  - banner hiện tĩnh như toast.
+- Âm thanh không phụ thuộc giảm chuyển động. Nó chỉ theo nút bật hoặc tắt.
+
+### 7.7 Hiệu năng
+
+- **Chỉ animate những thuộc tính rẻ:** `transform`, `opacity`, `clip-path`, `stroke-dashoffset`, và `filter: blur` trên phần tử nhỏ.
+- **Không animate `width`, `height`, `top`, `left`.** Riêng việc mở chặng dùng `grid-template-rows`.
+- **Vòng lặp ngừng khi không cần:** hoa thở, tim đập, cánh hồng và đèn đều ngừng khi khuất màn hình hoặc khi tab bị ẩn.
+- **Mục tiêu:** như mục 12, khi bật mọi hiệu ứng thì cuộn không khung hình nào quá 34 ms. Đo ở 375×812 với CPU chậm 4 lần.
+- **Công cụ:** GSAP đã có trong app (đang dùng cho tim và sách lật). Dùng GSAP cho các chuỗi nhiều bước, CSS cho trạng thái đơn giản. Không thêm thư viện mới.
+
+## 8. Tranh (khoảng 20 bức)
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
@@ -191,7 +348,7 @@ Một dòng chữ lớn hiện trên một dải đen ngang màn hình, kiểu t
 | Tranh trang chủ | 1 | Bản hoàn chỉnh của `c.jpg` (hành lang hồng gai, hai bạn khiêu vũ), dọc 1024×1536, chừa vùng tối trên và dưới cho chữ. |
 | Đầu trang hành trình | 1 | Bản hoàn chỉnh của `c-v.jpg` (đôi tay, vòng hồng gai), chừa giữa vòng cho ngày. |
 | Tranh theo kiểu chặng | 5 | Ăn uống, di chuyển, chính, thư giãn, bất ngờ. Khổ ngang, hai bạn trong cảnh gothic tương ứng. |
-| Tranh trang chủ trên máy tính | 1 | Khổ ngang cùng cảnh, nếu mock máy tính cần. Xem mục 9. |
+| Tranh trang chủ trên máy tính | 1 | Khổ ngang cùng cảnh, nếu mock máy tính cần. Xem mục 10. |
 
 **Quy tắc cho mọi bức tranh:**
 - Đen trắng tuyệt đối: không pixel nào có màu.
@@ -218,7 +375,7 @@ Một dòng chữ lớn hiện trên một dải đen ngang màn hình, kiểu t
    - không có pixel màu.
 5. Claude xem kỹ từng khuôn mặt, rồi mới cài.
 
-## 8. Intro gothic
+## 9. Intro gothic
 
 Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, theo khung chung của spec intro. Phần cuối giữ nguyên như các world khác: lúc 4,2 s tấm bảng bay về tấm biển thật trên trang chủ, lúc 5,9 s ruy-băng chạy.
 
@@ -233,7 +390,7 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
 - Gai, vòm và hoa đều vẽ bằng SVG. Ảnh duy nhất trong intro là mascot.
 - Khi bật giảm chuyển động: bỏ qua cả cảnh và vào thẳng trang chủ, như intro chung của mọi world đang làm. Không cần đường khởi động riêng cho gothic.
 
-## 9. Cách làm trong code (cách A)
+## 10. Cách làm trong code (cách A)
 
 - **Thư mục world:** `src/worlds/gothic/` gồm `world.ts`, `skin.css`, `ui.tsx`, `icons.tsx`, `frame.tsx`. Đăng ký vào `src/worlds/index.ts` và `src/worlds/ui.tsx` tại các dấu `@world-imports` và `@world-list`.
 - **`WorldPack`:**
@@ -252,6 +409,11 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
   - `hearts`
 
   Thành phần riêng của gothic nằm trong `src/components/gothic/`. Ở các file manga chỉ thêm đúng dòng rẽ nhánh.
+- **Chuyển động (mục 7):**
+  - Các hiệu ứng dùng chung nằm trong một file `src/components/gothic/motion.ts`: gai mọc, hoa nở, hoa héo, chùm cánh hồng, nhánh gai bay giữa hai điểm, hiện từ nhoè thành nét.
+  - Mỗi hiệu ứng tự kiểm tra giảm chuyển động và trả về một Promise khi xong, để chuỗi nhiều bước (banner kèm hoa nở) chờ nhau được.
+  - `hearts.ts` rẽ nhánh gothic sang chùm cánh hồng và nhánh gai.
+  - Âm thanh (nếu Jue giữ) nằm riêng trong `src/components/gothic/sound.ts`, chỉ chạy khi nút "Âm thanh" bật.
 - **Phạm vi CSS:** mọi quy tắc nằm trong `skin.css` và chỉ áp cho `:root[data-art-style='gothic']`.
 - **Tranh:**
   - mascot ở `public/chars/worlds/gothic/` kèm `assets.json`;
@@ -260,14 +422,14 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
   - Trang chủ đặt tranh dọc như một tấm bản khắc ở giữa, hai bên là nền đen có hoa văn gai rất mờ. Nếu mock cho thấy cách này yếu thì dùng tranh ngang.
   - Hành trình dùng một cột chữ rộng tối đa khoảng 640 px.
 
-## 10. Thứ tự làm và phân vai
+## 11. Thứ tự làm và phân vai
 
-1. **Mock bản 2 cho mọi màn hình:** trang chủ có tấm bảng treo, hành trình có tranh theo kiểu chặng, 4 tab còn lại, sheet và ô nhập, kịch bản intro. Mỗi màn hình có bản điện thoại và bản máy tính. Jue duyệt.
+1. **Mock bản 2 cho mọi màn hình:** trang chủ có tấm bảng treo, hành trình có tranh theo kiểu chặng, 4 tab còn lại, sheet và ô nhập, kịch bản intro. Mỗi màn hình có bản điện thoại và bản máy tính. Mọi hiệu ứng ở mục 7 chạy thật trong mock và bấm thử được trên điện thoại. Jue duyệt.
    - Các mock này **chưa có**. Claude làm chúng ngay sau khi Jue duyệt spec này, đặt ở `docs/superpowers/mocks/2026-11-20-gothic-v2/`.
    - Plan triển khai chỉ được viết sau khi Jue duyệt mock. Những gì Jue sửa trong mock sẽ được ghi thành một mục bổ sung của spec này.
 2. **Tranh:** tờ phác mascot (Jue duyệt), rồi 12 mascot hoàn chỉnh và 7–8 tranh cảnh. Claude kiểm tra, Jue duyệt.
 3. **Plan:** lập plan triển khai, rồi làm theo từng tab, mỗi phần có test trước.
-4. **Kiểm chứng toàn world:** mục 11.
+4. **Kiểm chứng toàn world:** mục 12.
 5. **Review cả nhánh.** Chỉ phát hành khi Jue xác nhận.
 
 **Phân vai** (như manga):
@@ -280,7 +442,7 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
 
 Codex và Gemini không bao giờ commit, push, reset, checkout hay stash.
 
-## 11. Kiểm chứng
+## 12. Kiểm chứng
 
 - **Unit test:**
   - world gothic đã được đăng ký;
@@ -290,26 +452,30 @@ Codex và Gemini không bao giờ commit, push, reset, checkout hay stash.
   - mỗi khoảnh khắc chỉ hiện một lần, đúng quy tắc khi mở app muộn (mục 6), và không bao giờ có hai dòng cùng lúc;
   - các tab gothic chứa đúng những buổi hẹn như các world khác, và buổi hẹn bí mật giấu đúng với đúng người xem;
   - đủ 25 icon;
-  - kiểm tra ảnh mascot.
+  - kiểm tra ảnh mascot;
+  - khi bật giảm chuyển động, mỗi hiệu ứng trong `motion.ts` kết thúc ngay ở trạng thái cuối mà không chuyển động theo không gian;
+  - dây gai tháo ra và hoa nở chỉ chạy một lần cho mỗi buổi hẹn, mỗi chặng, trên mỗi máy;
+  - âm thanh không phát khi nút "Âm thanh" tắt.
+- **Quay chuyển động:** quay từng hiệu ứng ở mục 7 hai lần, một lần thường và một lần bật giảm chuyển động. Xem từng khung hình; không chỉ xem một ảnh chụp.
 - **Chụp bằng Chromium ẩn** ở 375×812 và 1440×900:
   - cả 5 tab, mọi sheet, màn PIN;
   - intro, từng nhịp.
 
   Nghiệm thu: không còn chỗ nào của giao diện mặc định.
-- **Hiệu năng:** cuộn trang chủ và hành trình khi cánh hoa và grain đang chạy, không khung hình nào chậm quá 34 ms.
+- **Hiệu năng:** cuộn trang chủ và hành trình khi cánh hoa, grain, đèn soi và hoa thở đang chạy, không khung hình nào chậm quá 34 ms.
 - **Truy cập:** chữ đạt AA, thành phần giao diện đạt 3:1, viền focus thấy rõ, giảm chuyển động tắt hạt và grain.
 - **Tiếng Việt:** mọi font hiển thị đúng dấu trong các chuỗi mẫu.
 
-## 12. Ngoài phạm vi đợt này
+## 13. Ngoài phạm vi đợt này
 
 - Bộ tranh riêng cho từng hoạt động (quán ăn, rạp phim…) như manga. Có thể làm ở một đợt sau.
 - Thay đổi các world khác, trừ đúng dòng rẽ nhánh trong các file dùng chung.
 - Phát hành và push.
 
-## 13. Để người làm tự quyết
+## 14. Để người làm tự quyết
 
 - Cách tải font: `next/font` hay tự host trong `src/styles/fonts.css`.
 - Cách tổ chức CSS bên trong `skin.css`.
-- Cách vẽ cánh hoa và grain, miễn đạt mục 11.
+- Cách vẽ cánh hoa và grain, miễn đạt mục 12.
 - Chất liệu ruy-băng (`SilkMaterial`).
 - Phần còn lại của các kho câu lore, theo giọng của mock C.
