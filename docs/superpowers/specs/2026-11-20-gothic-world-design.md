@@ -33,6 +33,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | **Cách dựng A**: như manga, mỗi tab thêm một nhánh gothic, các phần riêng nằm trong thư mục riêng; world manga gần như không bị đụng tới | 20/11 |
 | Không chép tài sản của game (cây vàng khổng lồ, kiếm cắm trong lửa, dòng chữ hay giao diện của game, nhân vật game). Không thập giá, không rune, không ký hiệu tôn giáo. | 19/11 |
 | Duyệt spec này, kèm yêu cầu: thêm hover, micro animation và micro interaction riêng cho gothic; trải nghiệm phải gây ấn tượng mạnh nhất (mục 7) | 20/11 |
+| Duyệt mock bản 2 (`docs/superpowers/mocks/2026-11-20-gothic-v2/`). **Giữ âm thanh và làm thật hay**, vì đây cũng là một điểm nhấn của world (mục 7.5) | 20/11 |
 
 ## 3. Claude quyết (Jue đổi được khi duyệt spec hoặc mock)
 
@@ -311,7 +312,9 @@ Tranh trang chủ chìm trong bóng tối hơn một chút. Một vùng sáng nh
 - **Focus bằng bàn phím:** viền trắng 2 px kèm hình thoi nhỏ, không bao giờ bị ẩn.
 - **Phần trình duyệt tự vẽ:** vùng bôi đen là nền trắng chữ đen, con trỏ gõ màu trắng, thanh cuộn mảnh tối với tay cầm trắng mờ.
 
-### 7.5 Âm thanh (thử trong mock, mặc định tắt)
+### 7.5 Âm thanh (Jue chốt giữ, 20/11)
+
+Jue đã nghe thử trong mock và chốt giữ âm thanh, kèm yêu cầu "làm thật hay". Bản thiết kế âm thanh chi tiết (nguồn âm, từng âm cho từng khoảnh khắc, nhạc nền) sẽ được ghi thành mục bổ sung ngay dưới đây sau khi Jue chọn nguồn âm. Phần dưới là đề xuất ban đầu, vẫn đúng về nguyên tắc.
 
 - **Đề xuất:** một lớp âm thanh tuỳ chọn, bật hoặc tắt trong tab Giao diện ("Âm thanh"). Mặc định tắt.
 - **Nguồn âm thanh:** tự tạo bằng Web Audio, nên không cần file âm thanh và không vướng bản quyền.
@@ -320,7 +323,7 @@ Tranh trang chủ chìm trong bóng tối hơn một chút. Một vùng sáng nh
   - tiếng giấy sột soạt khi lật trang;
   - một tiếng leng keng nhỏ khi hoa nở;
   - một tiếng "cộc" khẽ khi nhập PIN sai.
-- **Jue chốt** giữ hay bỏ sau khi nghe thử trong mock.
+- **Jue đã chốt giữ** (20/11).
 
 ### 7.6 Giảm chuyển động
 
@@ -344,7 +347,7 @@ Tranh trang chủ chìm trong bóng tối hơn một chút. Một vùng sáng nh
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
-| Mascot Minthư và Jue | 12 | Theo 12 `ArtKey` hiện có, 640×640, nền trong suốt. Riêng `hug` vẽ thành tư thế valse: Jue đỡ Minthư đang xoay. |
+| Mascot Minthư và Jue | 12 | Theo 12 `ArtKey` hiện có, 640×640, nền trong suốt. Riêng `hug` vẽ thành tư thế valse: Jue đỡ Minthư đang xoay. Brief vẽ: `docs/superpowers/art/gothic-mascots-brief.md`. |
 | Tranh trang chủ | 1 | Bản hoàn chỉnh của `c.jpg` (hành lang hồng gai, hai bạn khiêu vũ), dọc 1024×1536, chừa vùng tối trên và dưới cho chữ. |
 | Đầu trang hành trình | 1 | Bản hoàn chỉnh của `c-v.jpg` (đôi tay, vòng hồng gai), chừa giữa vòng cho ngày. |
 | Tranh theo kiểu chặng | 5 | Ăn uống, di chuyển, chính, thư giãn, bất ngờ. Khổ ngang, hai bạn trong cảnh gothic tương ứng. |
