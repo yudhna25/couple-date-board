@@ -1310,7 +1310,7 @@ it('ends at once on tap, Escape, Enter or Space', async () => { /* like the shar
   3. Compose all eleven strands:
      - the seven scene strands launch down the nearest free warp thread;
      - the four bar strands start from the beam ends and the outer weights.
-  4. Time each strand with `timeRoute` (hop 0.45, curve 0.6). Children use `scheduleChildren` (speed 140, max 400, stagger 0.04, concurrent 8).
+  4. Time each strand with `timeRoute` (hop 0.45, curve 0.6). Children use `scheduleChildren` (speed 140, max 400, stagger 0.04; concurrent 12 on the five painting strands, 8 on the others: ruling 11).
   5. Build the weave. Pieces: 3 above the header bottom, 4 below the tab bar top, 1 inside the board rect, 2 below the names rule; the rest is 0.
   6. Run `renderer.layout` once, then on each frame `renderer.frame(t, loomClock(t))`.
   7. From 6.0 s on, call `lease.setRibbonWeave` with the clock's lanes (mapped to px along the ribbon), its form and its amp.
@@ -1387,3 +1387,4 @@ it('uploads every segment once, children flagged, times rising along each strand
 8. **The bar strands start at the loom, not down a warp thread.** At 8.55 s the loom is coming apart, so they leave from the beam's ends and the outer weights (spec §9).
 9. **`LOOM.end` is 10.2 s, not 10.0 s.** The bars' finale ends at 9.85 s, and the woven edge needs its 0.34 s to settle. Spec §9 says "about 10 s".
 10. **Text routes are traced at runtime from the rendered font.** No font-outline dependency is added; the same `centerlines` that traces the painting also traces the glyphs, so diacritics and any font the couple picks are covered.
+11. **Twelve children at once on the painting strands.** The painting's detail (stone joints, lace, every lock of hair) is about 8 000 px of child line per gate strand at 1440×900. With eight at once it does not fit the strand's window, even at 400 px/s, so the mains filled up with short hops. Twelve at once lets the mains stay on the architecture and the stems, with every detail a child.
