@@ -6,7 +6,7 @@
 >
 > **Codex never:**
 > - commits, pushes, resets, checks out or stashes;
-> - runs `npm run build`, or a Next server on the shared `.next`. For a running app it uses an isolated `distDir` server on port 3001, as in `.superpowers/sdd/2026-11-18-manga-page/f3b-dev.cjs`.
+> - runs `npm run build`, or a Next server on the shared `.next`. For a running app it uses an isolated `distDir` server on port 3001, as in `.superpowers/sdd/2026-11-19-world-intros/wi-dev.cjs` (copy it into `.superpowers/sdd/2026-11-21-gothic-world/` as `gw-dev.cjs` with its own distDir).
 >
 > It leaves its work uncommitted for review.
 

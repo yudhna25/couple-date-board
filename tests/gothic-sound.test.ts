@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GothicSoundEvent } from '@/components/gothic/sound';
+
+class FakeParam {
+  value = 0;
+  setValueAtTime = vi.fn();
+  linearRampToValueAtTime = vi.fn();
+  exponentialRampToValueAtTime = vi.fn();
+  setTargetAtTime = vi.fn();
+  cancelScheduledValues = vi.fn();
+}
+
+class FakeNode {
+  gain = new FakeParam();
+  frequency = new FakeParam();
+  Q = new FakeParam();
+  playbackRate = new FakeParam();
+  threshold = new FakeParam();
+  knee = new FakeParam();
+  ratio = new FakeParam();
+  attack = new FakeParam();
+  release = new FakeParam();
+  buffer?: unknown;
+  loop = false;
+  connect = vi.fn();
+  start = vi.fn();
+  stop = vi.fn();
+}
+
+class FakeAudioContext {
+  static instances: FakeAudioContext[] = [];
+  currentTime = 10;
+  sampleRate = 100;
+  state = 'suspended';
+  destination = new FakeNode();
+  sources: FakeNode[] = [];
+  compressors: FakeNode[] = [];
+  decoded = {};
+  constructor() { FakeAudioContext.instances.push(this); }
+  createGain() { return new FakeNode(); }
+  createBiquadFilter() { return new FakeNode(); }
+  createConvolver() { return new FakeNode(); }
+  createDynamicsCompressor() {
+    const node = new FakeNode();
+    this.compressors.push(node);
+    return node;
+  }
+  createBuffer(_channels: number, length: number) {
+    return { getChannelData: () => new Float32Array(length) };
+  }
+  createBufferSource() {
+    const source = new FakeNode();
+    this.sources.push(source);
+    return source;
+  }
+  createOscillator() { return this.createBufferSource(); }
+  decodeAudioData = vi.fn(async () => this.decoded);
+  resume = vi.fn(async () => { this.state = 'running'; });
+  suspend = vi.fn(async () => { this.state = 'suspended'; });
+}
+
+function stubBrowser() {
+  let now = 0;
+  const listeners = new Set<() => void>();
+  const data = new Map<string, string>();
+  const doc = {
+    hidden: false,
+    addEventListener(type: string, listener: () => void) {
+      if (type === 'visibilitychange') listeners.add(listener);
+    },
+  };
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => ({
+    ok: true, arrayBuffer: async () => new ArrayBuffer(0),
+  }));
+  const audioSession = { type: 'auto' };
+  vi.stubGlobal('navigator', { audioSession });
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('AudioContext', FakeAudioContext);
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('performance', { now: () => now });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  });
+  return {
+    audioSession, data, fetch,
+    advance(ms: number) { now += ms; },
+    setHidden(hidden: boolean) {
+      doc.hidden = hidden;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+const loadSound = () => import('@/components/gothic/sound');
+const ctx = () => FakeAudioContext.instances[0];
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  FakeAudioContext.instances = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('imports and stays silent without browser globals', async () => {
+  for (const name of ['window', 'document', 'AudioContext', 'localStorage']) {
+    vi.stubGlobal(name, undefined);
+  }
+  const { gothicSound, readSoundPrefs } = await loadSound();
+  expect(readSoundPrefs()).toEqual({ sound: true, music: false });
+  gothicSound.unlock();
+  expect(gothicSound.play('pinKey', 0)).toBeNull();
+});
+
+it('persists boolean preferences and defaults when storage is invalid or throws', async () => {
+  const { data } = stubBrowser();
+  const { readSoundPrefs, writeSoundPrefs } = await loadSound();
+  expect(readSoundPrefs()).toEqual({ sound: true, music: false });
+  writeSoundPrefs({ sound: false, music: true });
+  expect(data.get('gothic-sound-prefs')).toBe('{"sound":false,"music":true}');
+  expect(readSoundPrefs()).toEqual({ sound: false, music: true });
+  data.set('gothic-sound-prefs', '{"sound":false,"music":"on"}');
+  expect(readSoundPrefs()).toEqual({ sound: false, music: false });
+  const unavailable = () => { throw new Error('storage denied'); };
+  vi.stubGlobal('localStorage', { getItem: unavailable, setItem: unavailable });
+  expect(readSoundPrefs()).toEqual({ sound: true, music: false });
+  expect(() => writeSoundPrefs({ sound: false, music: false })).not.toThrow();
+});
+
+it('creates no audio graph and fetches no foley before the gesture or while disabled', async () => {
+  const { fetch } = stubBrowser();
+  const { gothicSound, writeSoundPrefs } = await loadSound();
+  gothicSound.setMusic(true);
+  expect(gothicSound.play('bloom')).toBeNull();
+  expect(FakeAudioContext.instances).toHaveLength(0);
+  gothicSound.setMusic(false);
+  writeSoundPrefs({ sound: false, music: false });
+  gothicSound.setEnabled(false);
+  gothicSound.unlock();
+  expect(gothicSound.play('bloom')).toBeNull();
+  expect(FakeAudioContext.instances).toHaveLength(0);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('preloads the ten approved foley files only after an enabled unlock', async () => {
+  const { fetch, audioSession } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  expect(fetch).not.toHaveBeenCalled();
+  gothicSound.unlock();
+  expect(audioSession.type).toBe('ambient');
+  expect(ctx().compressors).toHaveLength(1);
+  expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(
+    ['bookshut', 'cloth', 'creak', 'leaves', 'match', 'page', 'snuff', 'unfold', 'wick', 'wind']
+      .map((name) => `/sounds/gothic/${name}.mp3`),
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  gothicSound.unlock();
+  expect(fetch).toHaveBeenCalledTimes(10);
+  expect(ctx().decodeAudioData).toHaveBeenCalledTimes(10);
+});
+
+it('loads no foley when only music is enabled and cancels loads when sound is disabled', async () => {
+  const { fetch } = stubBrowser();
+  const { gothicSound, writeSoundPrefs } = await loadSound();
+  writeSoundPrefs({ sound: false, music: true });
+  gothicSound.unlock();
+  expect(ctx()).toBeDefined();
+  expect(fetch).not.toHaveBeenCalled();
+  gothicSound.setEnabled(true);
+  const signal = fetch.mock.calls[0][1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  gothicSound.setEnabled(false);
+  expect(signal?.aborted).toBe(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ctx().decodeAudioData).not.toHaveBeenCalled();
+});
+
+it('suspends the graph while hidden and resumes the waltz when visible', async () => {
+  const { setHidden } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  gothicSound.setMusic(true);
+  expect(ctx().sources.length).toBeGreaterThan(0);
+  setHidden(true);
+  expect(ctx().state).toBe('suspended');
+  const count = ctx().sources.length;
+  ctx().currentTime += 3;
+  gothicSound.play('bloom');
+  await vi.advanceTimersByTimeAsync(120);
+  expect(ctx().sources).toHaveLength(count);
+  setHidden(false);
+  expect(ctx().state).toBe('running');
+  await vi.advanceTimersByTimeAsync(120);
+  expect(ctx().sources.length).toBeGreaterThan(count);
+});
+
+it('stops scheduling the waltz after the fade-out', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  gothicSound.setMusic(true);
+  gothicSound.setMusic(false);
+  await vi.advanceTimersByTimeAsync(1500);
+  const count = ctx().sources.length;
+  ctx().currentTime += 3;
+  await vi.advanceTimersByTimeAsync(120);
+  expect(ctx().sources).toHaveLength(count);
+});
+
+it('is safe when AudioContext is missing or resume is rejected', async () => {
+  stubBrowser();
+  vi.stubGlobal('AudioContext', undefined);
+  const { gothicSound } = await loadSound();
+  expect(() => gothicSound.unlock()).not.toThrow();
+  expect(gothicSound.play('pinKey', 0)).toBeNull();
+  vi.stubGlobal('AudioContext', class extends FakeAudioContext {
+    resume = vi.fn().mockRejectedValue(new Error('autoplay blocked'));
+  });
+  expect(() => gothicSound.unlock()).not.toThrow();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ctx().state).toBe('suspended');
+});
+
+it('guards repeats of the same event for 60 ms from the first play', async () => {
+  const { advance } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  gothicSound.play('pinKey', 0);
+  const count = ctx().sources.length;
+  expect(count).toBeGreaterThan(0);
+  advance(59);
+  gothicSound.play('pinKey', 1);
+  expect(ctx().sources).toHaveLength(count);
+  advance(1);
+  gothicSound.play('pinKey', 1);
+  expect(ctx().sources.length).toBeGreaterThan(count);
+});
+
+it('stops the recorded wick at the scheduled audio time and stops a new wick when disabled', async () => {
+  const { advance } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  await vi.advanceTimersByTimeAsync(0);
+  gothicSound.play('del');
+  const [wick] = ctx().sources.filter((node) => node.loop);
+  expect(wick.start).toHaveBeenCalledWith(10.51);
+  gothicSound.play('undo');
+  expect(wick.stop.mock.calls[0][0]).toBeCloseTo(10.31);
+  advance(60);
+  gothicSound.play('del');
+  const newest = ctx().sources.filter((node) => node.loop).at(-1)!;
+  gothicSound.setEnabled(false);
+  expect(newest.stop.mock.calls[0][0]).toBeCloseTo(10.3);
+  expect(gothicSound.play('page')).toBeNull();
+});
+
+it('cancels a pending synthesised wick when switched off before it lights', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  gothicSound.play('del');
+  const count = ctx().sources.length;
+  gothicSound.setEnabled(false);
+  ctx().currentTime += 1;
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ctx().sources).toHaveLength(count);
+});
+
+it('runs every approved event through its fallback before the recordings arrive', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const events = [
+    'pinKey', 'pinOk', 'pinBad', 'error', 'banner', 'bloom', 'reveal', 'del', 'snuff', 'undo', 'create',
+    'bookOpen', 'page', 'press', 'creak', 'leaves', 'dbl', 'hug', 'poke', 'petal', 'tab', 'cloth', 'tick', 'swatch', 'intro',
+  ] satisfies GothicSoundEvent[];
+  for (const event of events) {
+    const count = ctx().sources.length;
+    const handle = gothicSound.play(event, 0);
+    expect(ctx().sources.length, event).toBeGreaterThan(count);
+    if (event === 'intro') expect(handle?.stop).toBeTypeOf('function');
+  }
+});
