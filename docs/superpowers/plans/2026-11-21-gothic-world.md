@@ -856,7 +856,7 @@ it('has no rounded corners or blurred shadows in the gothic skin', () => {
 
 - [ ] **Step 2: Capture**, at 375×812 and 1440×900:
   - all 5 tabs, every sheet, the PIN gate, the loader;
-  - each intro beat (0.4, 1.2, 2.1, 3.1 and 3.9 s);
+  - each loom intro beat (1.2, 2.6, 3.2, 3.8, 4.6, 7.2, 9.2 and 10.6 s), with Task 20's mock-vs-real sheet;
   - a 60-character title, and the names "Nguyễn Thị Minh Thư & Trần Đức Duy" (Review Focus 2).
 
   Record each effect of §7 twice, once normally and once with `emulateMedia({ reducedMotion: 'reduce' })`, and review frame by frame.
@@ -869,7 +869,509 @@ it('has no rounded corners or blurred shadows in the gothic skin', () => {
   - Reduced motion turns petals and grain off.
   - Every font renders "Hành trình hôm nay · Đỏ máu · Nguyễn Thị Minh Thư" with correct diacritics.
 
-- [ ] **Step 5: Final whole-branch review** by a fresh reviewer, against this plan's Review Focus. Claude fixes Critical and Important findings with a test first, and commits. **No push** (Jue decides the release).
+- [ ] **Step 5: Final whole-branch review** by a fresh reviewer, against both of this plan's Review Focus lists. Claude fixes Critical and Important findings with a test first, and commits. **No push** (Jue decides the release).
+- [ ] **Step 6: Jue's check on a real phone** (spec §9a). Jue gets the mock-vs-real sheet and the intro on a phone, from a local network address on the isolated server. Release waits for Jue's yes.
+
+---
+
+## Part 2 (22/11): the loom intro and the velvet ribbon
+
+Jue approved the loom mock (`docs/superpowers/mocks/2026-11-21-gothic-ribbon/intro.html`) and the velvet ribbon mock (`velvet.html`) **on one condition** (spec §9a): the real build must be far more detailed than the mocks. In the mocks the strands trace only the long lines and a soft fill does the rest. In the real build, every line of the drawing is traced by light before it shows.
+
+Rules for this part:
+- **The mocks fix the timeline and the look, not the finish.** Port their timings and visuals exactly. Then close every gap listed in spec §9a; the table there is the acceptance list.
+- **Tasks 14–20 replace Task 12's rose intro scene** (spec §9 changed on 21–22/11).
+- Task 13 runs after Task 20.
+
+### File structure
+
+| File | Responsibility |
+|---|---|
+| `src/lib/loom/trace.ts` | Pure line tracing: line-art map, centrelines, smoothing, coverage, walk order, detail clusters. No DOM, no `@/` imports, erasable TypeScript only, so `scripts/*.mjs` can import it under Node's type stripping. |
+| `src/lib/loom/timing.ts` | Vertex times along a route (curvature-aware), and the child-thread schedule. |
+| `src/lib/loom/weave.ts` | The weave map: when each cell of the screen is woven, and how far it lies from a drawn line. |
+| `scripts/gothic-loom-lines.mjs`, `scripts/gothic-loom-subjects.json` | Offline: routes and line art for the home painting. |
+| `public/worlds/gothic/home-loom.json`, `home-ink.webp` | Generated, committed: painting routes in painting px; line art for the glow. |
+| `src/components/intro/loom/dom-routes.ts` | Routes for the board, names, header and tab bar, measured from the live DOM. |
+| `src/components/intro/loom/timeline.ts` | The beats (spec §9) and `loomClock(t)`. |
+| `src/components/intro/loom/run.ts` | Orchestration: wait, measure, time, render, drive the ribbon and the sound, finish. |
+| `src/components/intro/loom/renderer.ts` (+ `shaders.ts`) | The WebGL overlay: cover and woven edge, line glow, loom, strands, heads, sparks, shards, dissolve. |
+| `src/components/silk/velvet-shaders.ts`, `velvet-tile.ts` | The velvet ribbon material and its embroidered tile (spec §9b). |
+
+### Review Focus (loom intro)
+
+1. **Cold load, slow network.** The painting is not decoded, or the board is still loading, when the intro starts. The loom waits up to 2500 ms for both (`img.decode()` and the hero handoff), then plays with what exists. The cover never stays black after `LOOM.end`, and nothing pops in before its line is drawn. *Test: Task 19 `waits for the painting and the board, then plays without them at 2500 ms`.*
+2. **No painting on screen (PIN gate, guest without a board, image error).** The intro still completes at `LOOM.end`, every cell is revealed by its piece's finale, and the routes come only from the DOM parts that exist. *Test: Task 19 `completes with no painting and no board`.*
+3. **Long or unusual board text.** A 60-character title, a two-line note, Vietnamese stacked diacritics ("Nguyễn Thị Minh Thư"), and emoji. Every text line gets a child cluster, glyph centrelines include the diacritics, and an emoji is traced as a box outline, not skipped. *Test: Task 17 `writes every line, diacritics included`.*
+4. **Rotation, resize or a hidden tab mid-intro.** Any resize, or a hidden tab, finishes the intro at once in its final state: ribbon fully woven (`setRibbonWeave(null)`), lease released, scroll restored. *Test: Task 19 `finishes cleanly on resize and on hide`.*
+5. **No WebGL, or a lost context.** The loom renderer returns null, or loses its context mid-run. The intro finishes at once (ruling 7), the ribbon falls back to its SVG velvet, and no error reaches the console. *Test: Task 19 `skips when the renderer is unavailable or lost`.*
+
+### Task 14: Line tracing core
+
+**Files:**
+- Create: `src/lib/loom/trace.ts`
+- Test: `tests/loom-trace.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+export type Pt = [number, number];
+export type Chain = Pt[];
+/** Luminance 0..1, row-major. */
+export interface Raster { w: number; h: number; data: Float32Array }
+/** Line strength 0..1: bright or dark ridges (the strokes) plus `edges` × edge magnitude (silhouettes). */
+export function inkMap(img: Raster, opts: { sigma: number; mode: 'bright' | 'dark' | 'both'; edges: number }): Raster;
+/** Hysteresis on the map, thinning to one-pixel skeletons, then chains split only where three strokes meet;
+ *  each chain is smoothed (smoothChain) before it is returned. One chain per stroke, never one per stroke edge. */
+export function centerlines(map: Raster, opts: { hi: number; lo: number; minLen: number }): Chain[];
+export function smoothChain(c: Chain, opts?: { iterations?: number; tolerance?: number }): Chain;
+export function chainLength(c: Chain): number;
+/** Share of line pixels (map ≥ threshold) lying within `radius` px of some chain. */
+export function coverage(map: Raster, chains: Chain[], opts: { threshold: number; radius: number }): number;
+/** Visits every chain once from `from`, each oriented to start at its end nearest the last one; long chains are preferred by `preferLong` px. */
+export function orderWalk(chains: Chain[], from: Pt, preferLong?: number): Chain[];
+/** Attaches each detail chain to the point on the main route (as a fraction 0..1 of its length) nearest to it, within `reach` px; returns clusters sorted by `at`. */
+export function attachDetails(main: Chain[], details: Chain[], reach: number): { at: number; chains: Chain[] }[];
+```
+
+- [ ] **Step 1: Write the failing tests.** Use synthetic rasters built in the test.
+
+```ts
+it('traces a 3 px bright ring as one closed centreline, not its two edges', () => {
+  const chains = centerlines(inkMap(ring(64, 64, 20, 3), { sigma: 1, mode: 'bright', edges: 0 }), { hi: 0.5, lo: 0.2, minLen: 8 });
+  expect(chains).toHaveLength(1);
+  expect(meanDistanceToCircle(chains[0], 32, 32, 20)).toBeLessThanOrEqual(0.5);
+});
+it('splits an H of strokes at its two junctions and covers it', () => {
+  const map = inkMap(letterH(), { sigma: 1, mode: 'bright', edges: 0 });
+  const chains = centerlines(map, { hi: 0.5, lo: 0.2, minLen: 4 });
+  expect(chains.length).toBeGreaterThanOrEqual(3);
+  expect(coverage(map, chains, { threshold: 0.5, radius: 1.5 })).toBeGreaterThanOrEqual(0.98);
+});
+it('outlines a dark figure on a bright ground from its edge', () => {
+  const chains = centerlines(inkMap(disc(64, 64, 18, { inside: 0.05, outside: 0.8 }), { sigma: 1, mode: 'dark', edges: 1 }), { hi: 0.4, lo: 0.15, minLen: 8 });
+  expect(meanDistanceToCircle(chains.sort((a, b) => chainLength(b) - chainLength(a))[0], 32, 32, 18)).toBeLessThanOrEqual(1);
+});
+it('smooths away the pixel staircase', () => {
+  expect(maxTurn(smoothChain(staircase(40)))).toBeLessThan(Math.PI / 6);
+});
+it('walks from the start, flipping chains to keep the light moving', () => {
+  const out = orderWalk([[[10, 0], [0, 0]], [[11, 0], [20, 0]]], [0, 0]);
+  expect(out[0][0]).toEqual([0, 0]); expect(out[1][0]).toEqual([11, 0]);
+});
+it('attaches details to the nearest point of the main route', () => {
+  const [c] = attachDetails([[[0, 0], [100, 0]]], [[[75, 3], [75, 9]]], 12);
+  expect(c.at).toBeCloseTo(0.75, 2);
+});
+```
+
+- [ ] **Step 2: Run:** `npx vitest run tests/loom-trace.test.ts`. Expected: FAIL (module missing).
+- [ ] **Step 3: Implement** `src/lib/loom/trace.ts` with the signatures above.
+  - `inkMap`: difference-of-Gaussians for ridges, Sobel for edges.
+  - `centerlines`: Zhang–Suen thinning, then a graph trace that merges through a junction along the straightest continuation.
+  - `smoothChain`: two Chaikin passes, then RDP at 0.35 px.
+- [ ] **Step 4: Run** the file and then the full suite. Expected: PASS.
+- [ ] **Step 5: Commit:** `feat(loom): line tracing core`.
+
+---
+
+### Task 15: Route timing and the weave map
+
+**Files:**
+- Create: `src/lib/loom/timing.ts`, `src/lib/loom/weave.ts`
+- Test: `tests/loom-weave.test.ts`
+
+**Interfaces:**
+- Consumes: Task 14's `Pt`, `Chain`, `chainLength`.
+- Produces:
+
+```ts
+// timing.ts
+/** Segment kinds along a strand: 0 down a warp thread, 1 a lifted hop through the air, 2 a drawn line. */
+export type SegKind = 0 | 1 | 2;
+export interface TimedPath { pts: Float32Array; kinds: Uint8Array; tt: Float32Array }   // pts x,y interleaved; tt per vertex
+/** Times every vertex between t0 and t1. Hops cost `hop` × length. A drawn segment costs more where the line bends:
+ *  1 + curve × turning angle per px. A gentle 22% ease in and out sits on top. */
+export function timeRoute(pts: Float32Array, kinds: Uint8Array, t0: number, t1: number, opts: { hop: number; curve: number }): Float32Array;
+/** Child threads: a cluster starts when the main head passes its `at`. Its chains start `stagger` s apart and run at `speed` px/s,
+ *  sped up to at most `maxSpeed` so the last one ends by `end`. No more than `concurrent` children run at once per strand. */
+export function scheduleChildren(clusters: { at: number; chains: Chain[] }[], mainTimeAt: (u: number) => number, end: number,
+  opts: { speed: number; maxSpeed: number; stagger: number; concurrent: number }): TimedPath[];
+// weave.ts
+export interface WeaveOptions {
+  w: number; h: number; cell: number;            // CSS px; cell 1 when w*h ≤ 500 000, else 2
+  lines: TimedPath[];                             // only kind-2 segments seed the map
+  piece(x: number, y: number): number;            // 0 painting, 1 board, 2 names, 3 header, 4 tab bar
+  wall(x: number, y: number): boolean;            // the moon's own window
+  speed: readonly number[]; finale: readonly (readonly [number, number])[]; maxSpread: number;
+}
+export interface Weave { gw: number; gh: number; cell: number; T: Float32Array; D: Float32Array }
+export function buildWeave(o: WeaveOptions): Weave;
+```
+
+- [ ] **Step 1: Write the failing tests.** Use the spec values: speed `[24, 40, 45, 60, 60]` px/s; finale `[5.4, 6.1]` for pieces 0–2 and `[9.45, 9.85]` for pieces 3–4; `maxSpread` 12 px.
+
+```ts
+it('slows on tight curves and hurries through the air', () => {
+  const tt = timeRoute(curveThenStraight(), kindsOf(curveThenStraight()), 0, 2, { hop: 0.45, curve: 0.6 });
+  expect(secondsPerPx(tt, CURVE)).toBeGreaterThanOrEqual(1.5 * secondsPerPx(tt, STRAIGHT));
+});
+it('keeps every child inside its strand and never more than `concurrent` at once', () => {
+  const kids = scheduleChildren(clusters(40), (u) => 2 + 3 * u, 5.5, { speed: 140, maxSpeed: 400, stagger: 0.04, concurrent: 8 });
+  expect(Math.max(...kids.map((k) => k.tt[k.tt.length - 1]))).toBeLessThanOrEqual(5.5);
+  expect(maxOverlap(kids)).toBeLessThanOrEqual(8);
+});
+it('weaves a cell no earlier than the line beside it, and never across pieces', () => {
+  const wv = buildWeave(twoPieces());
+  expect(cellT(wv, 10, 10)).toBeGreaterThanOrEqual(lineT(10, 8));
+  expect(cellT(wv, 60, 10)).toBeGreaterThanOrEqual(5.4);           // other piece, no line: waits for its finale
+});
+it('leaves nothing more than 12 px from a line to the spread, and finishes every piece by its finale', () => {
+  const wv = buildWeave(sparse());
+  expect(cellT(wv, 30, 30)).toBeGreaterThanOrEqual(5.4);          // 20 px from the only line
+  expect(maxT(wv, 'piece0')).toBeLessThanOrEqual(6.1); expect(maxT(wv, 'piece3')).toBeLessThanOrEqual(9.85);
+});
+it('keeps the moon window a wall', () => { expect(cellT(buildWeave(withMoon()), MOON.x, MOON.y)).toBe(Infinity); });
+```
+
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - `buildWeave`: two chamfer sweeps each way, as in the mock's `weaveMap`, but limited to `maxSpread` px from a line.
+  - Then apply the piece finale exactly as the mock does: what is left lands by the piece's end, and never before `line + 0.08` s.
+- [ ] **Step 4: Run** the file, then the full suite. Expected: PASS.
+- [ ] **Step 5: Commit:** `feat(loom): route timing, child threads and the weave map`.
+
+---
+
+### Task 16: Painting routes and line art
+
+**Files:**
+- Create:
+  - `scripts/gothic-loom-lines.mjs`
+  - `scripts/gothic-loom-subjects.json`
+  - `src/lib/loom/asset.ts`: the `LoomAsset` type below, plus `loadLoomAsset(): Promise<LoomAsset | null>`, which fetches `/worlds/gothic/home-loom.json` and returns null on any error
+  - generated `public/worlds/gothic/home-loom.json` and `public/worlds/gothic/home-ink.webp`
+- Test: `tests/gothic-loom-asset.test.ts`
+
+**Interfaces:**
+- Consumes: Task 14's whole module (imported as `../src/lib/loom/trace.ts`; run with Node ≥ 23.6, whose type stripping is on by default).
+- Produces:
+
+```ts
+export interface LoomAsset {
+  version: 1; size: [1024, 1536]; coverage: number;              // ≥ 0.95 (spec §9a)
+  strands: { name: 'trang' | 'nang' | 'chang' | 'trai' | 'phai'; entry: [number, number];
+    main: number[][];                                            // chains, flat x,y in painting px, in tracing order
+    children: { at: number; chains: number[][] }[] }[];          // detail clusters, `at` 0..1 along main
+}
+```
+
+- [ ] **Step 1: Author `gothic-loom-subjects.json`** by eye on `public/worlds/gothic/home.webp` (1024×1536): one or more polygons per strand.
+  - `trai`: the left arch, columns, roses, castle and balustrade.
+  - `phai`: the same on the right.
+  - `trang`: the moon's rim, the thorn branch across it, the inner faces of both arches and the sky.
+  - `nang`: her, her hair, bow, dress and lace.
+  - `chang`: him and his cloak.
+  - Floor and falling petals go to the nearest figure or side.
+- [ ] **Step 2: Write the failing test.**
+
+```ts
+const asset: LoomAsset = JSON.parse(readFileSync('public/worlds/gothic/home-loom.json', 'utf8'));
+it('covers at least 95% of the painting\'s lines', () => { expect(asset.coverage).toBeGreaterThanOrEqual(0.95); });
+it('has the five painting strands, each with detail clusters', () => {
+  expect(asset.strands.map((s) => s.name).sort()).toEqual(['chang', 'nang', 'phai', 'trai', 'trang']);
+  for (const s of asset.strands) expect(s.children.length).toBeGreaterThan(10);
+});
+it('keeps every point on the painting and every chain smooth', () => {
+  for (const c of allChains(asset)) { expect(inBounds(c, 1024, 1536)).toBe(true); expect(maxStep(c)).toBeLessThanOrEqual(6); }
+});
+it('stays small enough to ship', () => {
+  expect(statSync('public/worlds/gothic/home-loom.json').size).toBeLessThan(600_000);
+  expect(statSync('public/worlds/gothic/home-ink.webp').size).toBeLessThan(350_000);
+});
+```
+
+- [ ] **Step 3: Run.** Expected: FAIL (no asset).
+- [ ] **Step 4: Implement the script.** It reads `home.webp` at its native 1024×1536, then:
+  - builds `inkMap(mode 'both', edges 0.6)`;
+  - takes the main route from the chains ≥ 40 px inside each subject, ordered by `orderWalk` from the strand's entry;
+  - takes the details from every other chain ≥ 3 px, via `attachDetails(main, details, 28)`;
+  - writes the coverage over all chains;
+  - writes `home-ink.webp` as the ink map in grey, quality 82;
+  - writes a review sheet to `.superpowers/sdd/2026-11-21-gothic-world/loom-routes.jpg`, one colour per strand, mains bold and children thin.
+
+  **Claude art-directs that sheet before commit:** a strand that hops at random, or misses a rose, a thorn, the lace or the hair, goes back.
+- [ ] **Step 5: Run** `node scripts/gothic-loom-lines.mjs`, then the test and the full suite. Expected: PASS.
+- [ ] **Step 6: Commit:** `feat(loom): routes and line art for the home painting`.
+
+---
+
+### Task 17: Routes for the board, the names, the header and the tab bar
+
+**Files:**
+- Create: `src/components/intro/loom/dom-routes.ts`
+- Test: `tests/loom-dom-routes.test.ts`
+
+**Interfaces:**
+- Consumes: Task 14's types, `smoothChain`, `centerlines`, `inkMap`.
+- Produces:
+
+```ts
+export type StrandName = 'trang' | 'nang' | 'chang' | 'bang' | 'trai' | 'phai' | 'ten' | 'dauTrai' | 'dauPhai' | 'tabTrai' | 'tabPhai';
+export interface StrandRoute { name: StrandName; start: Pt | null; main: Chain[]; children: { at: number; chains: Chain[] }[] }   // start null: down a warp thread
+export type TextRaster = (text: string, font: string, w: number, h: number, scale: number) => Raster;
+export interface BoardParts { vineL: Chain[]; vineR: Chain[]; frameOuter: Chain; frameInner: Chain; corners: Chain[]; rings: Chain[];
+  thorns: Chain[]; textLines: Chain[][]; button: { box: Chain; text: Chain[] } | null; peek: Chain[] }
+export function boardRoute(p: BoardParts): StrandRoute;
+export function namesRoute(p: { names: Chain[]; dividerL: Chain; rosette: Chain[]; dividerR: Chain; link: { underline: Chain; text: Chain[] } | null }): StrandRoute;
+export function headerRoutes(p: { heart: Chain[]; brand: Chain[]; rose: Chain[]; bell: Chain[]; avatar: Chain[] }, beam: { left: Pt; right: Pt }): [StrandRoute, StrandRoute];
+export function tabRoutes(p: { diamond: Chain[]; line: Chain; icons: Chain[][]; labels: Chain[][] }, weights: { left: Pt; right: Pt }): [StrandRoute, StrandRoute];
+/** Browser adapters (viewport CSS px). */
+export function traceSvg(el: SVGGraphicsElement, step?: number): Chain[];      // samples path/circle/rect/line/polyline/ellipse via getTotalLength and getScreenCTM, every 1.5 px
+export function traceText(el: Element, raster: TextRaster): Chain[][];         // one entry per rendered line (Range.getClientRects); glyph centrelines at 3× scale
+export function measureHome(doc: Document, raster: TextRaster): { board: BoardParts | null; names: Parameters<typeof namesRoute>[0] | null;
+  header: Parameters<typeof headerRoutes>[0] | null; tabs: Parameters<typeof tabRoutes>[0] | null };
+```
+
+  `measureHome` selectors (verify each against the live gothic DOM, and record any change as a ruling):
+  - board: `.hang-slot.is-selected .sign`, with `.gothic-sign-frame` (rects, corners) and the vines `svg` beside it;
+  - names and link: `.gothic-hero-names`, `.gothic-hero-foot .gothic-sheet-rule`, `.gothic-home-link`;
+  - header: `.gothic-brand`, the avatar, the bell, the rose button;
+  - tab bar: `.gothic-tabbar`, `.gothic-diamond`.
+
+- [ ] **Step 1: Write the failing tests** for the pure composers, with spec §9 and §9a's order.
+
+```ts
+it('board: down the left vine, the frame from the vine, the right vine upward, then the peek; text as children in reading order', () => {
+  const r = boardRoute(boardParts());
+  expect(r.main[0][0][1]).toBeLessThan(r.main[0].at(-1)![1]);                     // left vine runs down
+  expect(r.main[1][0][0]).toBeCloseTo(vineX('l'), 0);                              // frame loop starts at the vine
+  expect(r.main.at(-2)![0][1]).toBeGreaterThan(r.main.at(-2)!.at(-1)![1]);       // right vine runs up
+  expect(childTexts(r)).toEqual(['date', 'status', 'title', 'note1', 'note2', 'button']);
+  for (const k of ['frameInner', 'corners', 'rings', 'thorns']) expect(hasChildFrom(r, k)).toBe(true);
+});
+it('writes every line, diacritics included', () => {
+  const lines = traceText(fakeLines(['Nguyễn Thị Minh Thư', 'Chủ Nhật tui iu #1 🎉']), syntheticRaster);
+  expect(lines).toHaveLength(2); expect(hasMarkAbove(lines[0], 'ễ')).toBe(true); expect(lines[1].length).toBeGreaterThan(0);
+});
+it('names: letters left to right, divider, rosette, divider, the link last', () => { /* order assertions as above */ });
+it('header: left strand heart then brand; right strand rose, bell, avatar', () => { /* … */ });
+it('tab bar: the two strands meet in the middle of the line, then draw icons 2,1 and 3,4,5', () => { /* … */ });
+```
+
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - `traceText` draws each line's text with the computed font on a canvas, using the injected `raster` in tests, and takes glyph centrelines with `centerlines(inkMap(…, 'dark'))`.
+  - Emoji and glyphs that trace to nothing fall back to their box outline.
+  - `traceSvg` keeps the SVG's own geometry, so icons and the frame are exact.
+- [ ] **Step 4: Run** the file and the full suite. Expected: PASS.
+- [ ] **Step 5: Commit:** `feat(loom): routes for the board, names, header and tab bar`.
+
+---
+
+### Task 18: The velvet ribbon (spec §9b)
+
+**Files:**
+- Modify:
+  - `src/worlds/types.ts`: add `'velvet'` to `SilkMaterial.kind`
+  - `src/worlds/gothic/world.ts`: `silk: { kind: 'velvet', base: '--bg', edge: '--ink', sheen: 0.6 }`
+  - `src/components/silk/silk-renderer.ts`, `src/components/silk/SilkRibbon.tsx`
+  - `src/lib/hero-handoff.ts`
+  - `src/components/tab1-current/HangingSignsHero.tsx`
+  - `src/worlds/gothic/skin.css`: the SVG fallback
+- Create: `src/components/silk/velvet-shaders.ts`, `src/components/silk/velvet-tile.ts`
+- Test: `tests/gothic-velvet.test.ts`
+
+**Interfaces:**
+- Produces:
+
+```ts
+export interface SilkWeave { lanes: readonly [number, number, number, number, number]; form: number; amp: number }  // px along the path; form px; amp 0..1
+// SilkRibbonHandle gains: setWeave?(w: SilkWeave | null): void        — null is the finished ribbon (fully woven, formed, amp 1)
+// acquireHeroHandoff(opts?: { keepSign?: boolean }) — keepSign leaves the sign and its strings visible (the loom weaves them under its cover)
+// lease gains: setRibbonWeave(w: SilkWeave | null): void
+// hero-handoff.ts now exports: export type HeroHandoffLease = NonNullable<ReturnType<typeof acquireHeroHandoff>>  (Intro.tsx imports it instead of its local copy)
+export function velvetTokens(text: string): { kind: 'text' | 'fleuron'; value: string }[];   // ♥ ✦ ❦ ♡ ★ ☆ • · | become fleurons
+export function buildVelvetTile(text: string, font: string): HTMLCanvasElement;              // R letters, G thorn embroidery, B letter glow
+```
+
+- [ ] **Step 1: Write the failing tests.**
+
+```ts
+it('gives gothic the velvet material', () => { expect(getWorldPack('gothic').silk.kind).toBe('velvet'); });
+it('turns every separator into a fleuron', () => {
+  expect(velvetTokens('minthuw ♥ jue ✦ OUR DATE BOARD').filter((t) => t.kind === 'fleuron')).toHaveLength(2);
+  expect(velvetTokens('a | b · c • d').filter((t) => t.kind === 'fleuron')).toHaveLength(3);
+});
+it('finishes the weave when the lease lets go', async () => {
+  const calls: (SilkWeave | null)[] = []; registerFakeHero({ weave: (w) => calls.push(w) });
+  const lease = acquireHeroHandoff({ keepSign: true })!; lease.setRibbonWeave(weaveAt(6.2)); lease.release();
+  expect(calls.at(-1)).toBeNull();
+});
+it('keeps the sign visible under a keepSign lease', () => { /* sign.style.opacity unchanged; ribbon hidden until setRibbonWeave */ });
+it('draws the SVG fallback as black velvet with a silver rim, embroidery and Spectral SC lettering spaced 0.2 em', () => {
+  const html = renderFallback('gothic'); expect(html).toContain('gothic-velvet-rim'); expect(html).toContain('gothic-velvet-thorns');
+  expect(css('src/worlds/gothic/skin.css')).toMatch(/gothic-velvet-text[^}]*letter-spacing:\s*0?\.2em/);
+});
+```
+
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement** by porting `velvet.html`, which is the reference implementation:
+  - **Shader and geometry:** `velvetVertex`/`velvetFragment` hold the shader. The geometry is the 4-row strip (halo, band, band, halo).
+  - **Uniforms:** `uLane[5]`, `uReveal` (form), `uSweep`, `uBreathe`, `uSparkle`, `uTime`; the motes are gated by form.
+  - **Weave:** `setWeave` feeds the lanes, form and amp. Outside the intro the ribbon is always finished.
+  - **Reduced motion:** no sweep, breathing, moving mist or motes.
+  - **Accent:** no spot colour on the ribbon.
+- [ ] **Step 4: Run** the file and the full suite, then capture the home at 375×812 and 1440×900 against `velvet-preview.jpg`. Expected: PASS, and the capture matches the mock: velvet nap, thorn embroidery, rim with a dark gap, mist, and the sweep every 7 s.
+- [ ] **Step 5: Commit:** `feat(gothic): the velvet ribbon with thorn embroidery`.
+
+---
+
+### Task 19: The loom intro: timeline, orchestration, integration and sound
+
+**Files:**
+- Create: `src/components/intro/loom/timeline.ts`, `src/components/intro/loom/run.ts`
+- Modify:
+  - `src/components/intro/Intro.tsx`: a `loom` branch
+  - `src/worlds/types.ts`: `IntroScript` adds `'loom'`
+  - `src/worlds/gothic/world.ts`: `introScript: 'loom'`
+  - `src/styles/intro.css`
+  - `src/components/gothic/sound.ts`
+- Delete: `src/components/intro/scenes/gothic.ts`, `gothic.css`, and its `SCENE_LOADERS` entry. Update `tests/intro-scenes.test.ts` (drop `gothic` from `BOARD_START`) and `tests/gothic-corner-theme-intro.test.tsx` (the scene-beats test becomes a loom-beats test).
+- Test: `tests/intro-loom.test.ts`, `tests/gothic-sound.test.ts`
+
+**Interfaces:**
+- Consumes:
+  - Tasks 14–17: `timeRoute`, `scheduleChildren`, `buildWeave`, `measureHome` and the route composers, and `LoomAsset`;
+  - Task 18: `acquireHeroHandoff({ keepSign: true })` and `lease.setRibbonWeave`;
+  - Task 20: `createLoomRenderer`.
+- Produces:
+
+```ts
+// timeline.ts (values from spec §9; the mock's IN and STRAND_T)
+export const LOOM = {
+  moon: [0.05, 0.7], posts: [0.45, 1.25], beam: [1.0, 1.45], bar: [1.45, 1.8], finial: 1.2,
+  thread0: 1.15, threadStep: 0.035, threadDur: 0.6, letGo: 2.05,
+  strands: { trang: [2.15, 4.75], nang: [2.22, 5.5], chang: [2.29, 5.55], bang: [2.36, 5.7], trai: [2.43, 5.6], phai: [2.5, 5.75], ten: [2.57, 5.85],
+             dauTrai: [8.55, 9.45], dauPhai: [8.59, 9.5], tabTrai: [8.63, 9.55], tabPhai: [8.67, 9.6] },
+  passes: [[6.0, 6.5], [6.56, 7.0], [7.06, 7.46], [7.52, 7.89], [7.95, 8.35]],
+  form: [8.4, 9.25], fade: [8.5, 9.55], dissolve: [8.5, 9.15], amp: [8.85, 10.35],
+  speed: [24, 40, 45, 60, 60], finale: [[5.4, 6.1], [5.4, 6.1], [5.4, 6.1], [9.45, 9.85], [9.45, 9.85]], maxSpread: 12, feather: 0.34,
+  end: 10.2,
+} as const;
+export interface LoomClock { t: number; lanes: [number, number, number, number, number]; form: number; amp: number; shed: number; shedPass: number | null; fade: number }
+export function loomClock(t: number): LoomClock;            // lanes as 0..1 progress per pass (ease-in-out), form 0..1, amp 0..1
+// run.ts
+export interface LoomRenderer { layout(scene: LoomScene): void; frame(t: number, clock: LoomClock): void; lost(): boolean; dispose(): void }
+export interface LoomScene { w: number; h: number; dpr: number; moon: { x: number; y: number; r: number };
+  painting: { rect: { x: number; y: number; w: number; h: number }; ink: HTMLImageElement } | null;
+  strands: { name: StrandName; main: TimedPath; children: TimedPath[]; ta: number; tb: number }[]; weave: Weave; ribbonPath: RibbonPoint[] | null }
+export function runLoomIntro(o: { canvas: HTMLCanvasElement; doc: Document; lease: HeroHandoffLease | null; asset: () => Promise<LoomAsset | null>;
+  renderer: (c: HTMLCanvasElement) => LoomRenderer | null; raster: TextRaster; sound: { play(e: GothicSoundEvent, ...a: number[]): SoundHandle | null };
+  now(): number; onDone(): void }): { skip(): void; dispose(): void };
+```
+
+- [ ] **Step 1: Write the failing tests.** Use a fake renderer and fake timers, as `tests/intro-component.test.ts` does.
+
+```ts
+it('uses the loom, not a scene or the shared flight, for gothic', async () => { /* SCENE_LOADERS.gothic undefined; runLoomIntro called once; no .intro-pair animation */ });
+it('keeps the board visible and the ribbon unwoven until the first pass', async () => {
+  await at(5.9); expect(lease.weaves.at(-1)?.lanes.every((p) => p === 0) ?? true).toBe(true); expect(sign.style.opacity).not.toBe('0');
+  await at(6.3); expect(lease.weaves.at(-1)!.lanes[0]).toBeGreaterThan(0);
+});
+it('plays the sound cues on the beats', async () => {
+  await at(10.3);
+  expect(cue('intro')).toBe(0); expect(cues('loomLaunch')).toEqual([2.15, 2.22, 2.29, 2.36, 2.43, 2.5, 2.57]);
+  expect(cues('loomPass')).toEqual([6.0, 6.56, 7.06, 7.52, 7.95]); expect(cue('loomVelvet')).toBeCloseTo(8.4); expect(cue('loomChrome')).toBeCloseTo(8.55);
+});
+it('completes at 10.2 s: reveal, complete, lease released with the ribbon finished', async () => { /* onReveal, onComplete, weaves.at(-1) === null */ });
+it('waits for the painting and the board, then plays without them at 2500 ms', async () => { /* decode never resolves → layout at 2.5 s with painting null */ });
+it('completes with no painting and no board', async () => { /* every weave cell ≤ its piece finale; completes at 10.2 s */ });
+it('finishes cleanly on resize and on hide', async () => { /* both: onDone once, ribbon finished, scroll restored */ });
+it('skips when the renderer is unavailable or lost', async () => { /* renderer null → finish at once; lost() true mid-run → finish */ });
+it('ends at once on tap, Escape, Enter or Space', async () => { /* like the shared intro */ });
+```
+
+  In `tests/gothic-sound.test.ts`: `loomLaunch(i)` plays D4 F4 A4 D5 F5 A5 D6 for i = 0..6; `loomPass(i)` rises with i; `loomShimmer` returns a handle that stops; `loomChrome` ends its last chime at +1.3 s; `intro` runs 10 s.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+
+  **`Intro.tsx`:**
+  - `const loom = pack.introScript === 'loom'`. In loom mode, render only `<div className="intro-loom" aria-hidden="true"><canvas /></div>`: no backdrop, board, pair or scene.
+  - Set `data-intro-script="loom"` on `<html>`. In `startPlayback`, take the lease with `{ keepSign: true }` and call `runLoomIntro(…, onDone: finish)`.
+  - `finish` disposes the run and removes the attribute. `onReveal` and `onComplete` fire in `finish`, as today.
+
+  **`intro.css`:** under `:root[data-intro='on'][data-intro-script='loom']`, the selected sign, its strings and the ribbon keep `opacity: 1`. The velvet's lanes decide what shows. Animations stay paused until the end.
+
+  **`run.ts`:**
+  1. Wait for `img.decode()` and the hero handoff, with a 2500 ms deadline.
+  2. Measure: map the asset through the painting's rendered rect, then call `measureHome`.
+  3. Compose all eleven strands:
+     - the seven scene strands launch down the nearest free warp thread;
+     - the four bar strands start from the beam ends and the outer weights.
+  4. Time each strand with `timeRoute` (hop 0.45, curve 0.6). Children use `scheduleChildren` (speed 140, max 400, stagger 0.04, concurrent 8).
+  5. Build the weave. Pieces: 3 above the header bottom, 4 below the tab bar top, 1 inside the board rect, 2 below the names rule; the rest is 0.
+  6. Run `renderer.layout` once, then on each frame `renderer.frame(t, loomClock(t))`.
+  7. From 6.0 s on, call `lease.setRibbonWeave` with the clock's lanes (mapped to px along the ribbon), its form and its amp.
+  8. Play the sound cues, then finish at `LOOM.end`.
+  9. Any resize, hide, `lost()` or input calls `skip()`.
+
+  **`sound.ts`:** export `SoundHandle`. Add `loomLaunch`, `loomShimmer`, `loomPass`, `loomVelvet` and `loomChrome` to `GothicSoundEvent`, using the spec §7.5 "Intro" row. Stretch `intro` to the 10 s bed: wind from 0; the motif at a 0.95 s beat from 0.6 s; the low chord at 8.4 s.
+- [ ] **Step 4: Run** the two files and the full suite. Expected: PASS.
+- [ ] **Step 5: Commit:** `feat(gothic): the loom intro runs the home, ribbon and sound`.
+
+---
+
+### Task 20: The loom renderer (the look)
+
+**Files:**
+- Create: `src/components/intro/loom/renderer.ts`, `src/components/intro/loom/shaders.ts`
+- Test: `tests/loom-renderer.test.ts` (geometry only; the look is reviewed on captures)
+
+**Interfaces:**
+- Consumes: Task 19's `LoomRenderer`, `LoomScene`, `LoomClock` and `LOOM`.
+- Produces:
+
+```ts
+export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | null;    // null without WebGL; three.js, already a dependency
+/** Static buffers: every main and child segment once, with per-vertex time, strand id and kind; the shader animates them from uTime. */
+export function strandBuffers(scene: LoomScene): { positions: Float32Array; times: Float32Array; ids: Float32Array; kinds: Float32Array; child: Float32Array };
+```
+
+- [ ] **Step 1: Write the failing test.**
+
+```ts
+it('uploads every segment once, children flagged, times rising along each strand', () => {
+  const b = strandBuffers(sceneFixture());
+  expect(b.positions.length / 4).toBe(segmentCount(sceneFixture()));
+  expect(isNonDecreasingPerStrand(b.times, b.ids)).toBe(true); expect(b.child.some((c) => c === 1)).toBe(true);
+});
+```
+
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement** one full-screen WebGL canvas, porting `intro.html`'s look and raising it to spec §9a.
+  - **Cover:** black wherever the weave's `T` is ahead of `uTime`. At the edge, a woven pattern of warp and weft about 3 px wide decides which cells open first (offset up to 0.12 s); the edge settles within 0.34 s.
+  - **The moon:** it shows first, through its own window (radius 0.94 r, feathered from 0.88 r), over `LOOM.moon`, as in the mock. The weave keeps that window a wall.
+  - **Glow:**
+    - On the painting, `home-ink.webp` is masked by freshness: `exp(-(t-T)/0.8)`, weighted by `0.08 + 0.92·exp(-D/5)`.
+    - On the board, names and bars, the glow is the route's own stroke.
+  - **Strands:**
+    - A main strand is a bundle of 5 silver filaments with flow and glints, like the ribbon's woven strands. It has a 0.5 s trail and lays a thread that fades over 1.1 s.
+    - Children are thinner (0.45×), with a 0.25 s trail, and fade in 0.6 s. Hops are lifted arcs at 0.45 alpha.
+  - **Heads:** a bloom sprite plus a white core and a short needle.
+  - **Particles:** sparks, shards from the moon swept in by the passing heads, and the loom's dissolve dust.
+  - **The loom:** rose-stem posts with thorns, leaves, roses and finials; the beam; the heddle bar with rings; the warp with its weights. Posts at 7.5%/92.5%. On desktop, about 40 px between threads, at most 33 threads. The warp dims as the cloth fills, and passes over every other ribbon strand during the five passes.
+  - **Performance:**
+    - Weave map: cell 1 px when w·h ≤ 500 000, else 2 px.
+    - Any frame over 34 ms at 4× CPU: drop sparks first, then shards. Never drop a line.
+- [ ] **Step 4: Run** the test and the full suite, then capture against the mock:
+  - Take the spec §12 beats, 1.2 / 2.6 / 3.2 / 3.8 / 4.6 / 7.2 / 9.2 / 10.6 s, at 375×812 and 1440×900.
+  - Build a **mock vs real sheet**: one row per part (gate, roses, moon, her, him, board, names, header, tab bar), mock and real side by side at the same moment. Write it to `.superpowers/sdd/2026-11-21-gothic-world/loom-vs-mock.jpg`.
+
+  Expected: PASS. In every row, the real side shows more traced detail than the mock. Claude rejects any row where a detail appears without light running over it.
+- [ ] **Step 5: Performance.** Trace the intro at 375×812 with 4× CPU throttle. Expected: no frame over 34 ms.
+- [ ] **Step 6: Commit:** `feat(gothic): the loom intro's look`.
 
 ---
 
@@ -880,3 +1382,8 @@ it('has no rounded corners or blurred shadows in the gothic skin', () => {
 3. **Mascot alt text** comes from a new optional `WorldPack.mascotAlts`, so gothic can name the couple and describe its new poses. The other worlds are untouched.
 4. **No new test dependency.** Motion and sound are tested in the node environment with fakes, as the existing heart and intro tests do.
 5. **No separate desktop painting.** The centred portrait plate works, as decided in spec §8.
+6. **Task 12's rose intro scene is retired.** Spec §9 replaced it with the loom (21–22/11). Tasks 19–20 delete `scenes/gothic.ts` and its tests' gothic entries.
+7. **No WebGL means no loom intro.** The intro finishes at once and the home shows, with the ribbon's SVG velvet. This is the same outcome as reduced motion, and better than a half-drawn 2D copy.
+8. **The bar strands start at the loom, not down a warp thread.** At 8.55 s the loom is coming apart, so they leave from the beam's ends and the outer weights (spec §9).
+9. **`LOOM.end` is 10.2 s, not 10.0 s.** The bars' finale ends at 9.85 s, and the woven edge needs its 0.34 s to settle. Spec §9 says "about 10 s".
+10. **Text routes are traced at runtime from the rendered font.** No font-outline dependency is added; the same `centerlines` that traces the painting also traces the glyphs, so diacritics and any font the couple picks are covered.

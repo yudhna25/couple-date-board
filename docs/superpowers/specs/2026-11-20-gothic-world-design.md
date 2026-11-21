@@ -37,6 +37,12 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | Chọn tờ phác mascot bản 2 nhưng thấy nó vẫn là "anime gothic", chưa ra vibe dark fantasy. **Giữ bản 2 làm bản dự phòng** (`docs/superpowers/art/gothic-mascots-sketch-v2-backup.png`) và **làm lại theo hướng dark fantasy**: 3D hoặc 2D như bốn hình Jue gửi. Đen trắng là chủ đạo, có thể pha màu tối trung tính như xanh mặt trăng, tuỳ Claude quyết (mục 8) | 21/11 |
 | Âm thanh dùng nguồn **C**: Claude tự soạn giai điệu và tiếng chuông bằng code, cộng khoảng 10 file ghi âm thật cho giấy, gió, nến (mục 7.5) | 21/11 |
 | Không chọn bản thử nào (3D, tranh khắc, sơn dầu đều lộ mặt). Mascot là **đen trắng, không rõ mặt, như bức tranh trang chủ trong mock**, huyền bí, đúng vibe dark fantasy. Bỏ mọi tư thế không hợp phong cách (véo má, giận dỗi, ngại ngùng); thay bằng tư thế **lãng mạn, nóng bỏng và ngầu**, đúng chất gothic, không cringe (mục 8) | 21/11 |
+| Ruy-băng trang chủ phải đổi cả phong cách cho hợp world, và **quy tắc này áp dụng cho mọi world về sau**. Gothic chọn bản A **Nhung thêu gai**, nhưng "nâng cấp toàn diện, không phải thay đổi": viền sáng, chữ có hiệu ứng ánh sáng, animation và shader, thêm chất huyền bí ma thuật hắc ám (mục 9b) | 21/11 |
+| Ruy-băng xuất hiện bằng cách **được dệt trên khung dệt thần thoại**: đốm sáng từ trăng tụ thành khung dệt, con thoi dệt mảnh sáng bạc thành từng dải rồi thành ruy-băng. Duyệt mock `docs/superpowers/mocks/2026-11-21-gothic-ribbon/velvet.html` (mục 9b) | 21/11 |
+| Dùng khung dệt làm **intro của cả world gothic**: giữ nguyên cách dệt ruy-băng, các dải sáng dệt ra cả khung cảnh phía sau, **kể cả tấm bảng hẹn**. Thay intro cũ ở mục 9 | 21/11 |
+| Cách dệt cảnh: ánh trăng dựng khung dệt, rồi khung dệt dùng chính những dải sáng ấy dệt từng chi tiết của bức tranh phía sau, kể cả tấm bảng hẹn. **Các dải sáng chạy theo đường vẽ** của cổng, hoa, bối cảnh và nhân vật, **khoảng 6–7 dải**. Phần dệt ruy-băng giữ nguyên (mục 9) | 21/11 |
+| **Dệt luôn thanh tab và thanh đầu trang**, ngay sau phần dệt (lúc khung dệt tan), thay cho việc hai thanh chỉ hiện lên (mục 9) | 22/11 |
+| Duyệt bản mẫu intro khung dệt **có điều kiện**: bản chính phải chi tiết và hoàn thiện hơn bản mẫu nhiều, mọi đường dệt phải dệt nên từng chi tiết (mục 9a) | 22/11 |
 
 ## 3. Claude quyết (Jue đổi được khi duyệt spec hoặc mock)
 
@@ -44,7 +50,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
    - Điểm màu chỉ xuất hiện ở bốn chỗ: chặng đang diễn ra, tab đang chọn, nút chính và tim.
    - Lý do: Jue nói đen trắng là tông *chủ đạo*, không nói là *tuyệt đối*. Ảnh `banner-va-diem-mau.jpg` cho thấy một điểm đỏ làm phần tình yêu nổi lên mà không làm mất chất đen trắng.
 2. **Giữ tấm bảng treo và ruy-băng ở trang chủ, vẽ lại theo kiểu gothic.** Mock C chưa có hai thứ này.
-   - Lý do: tấm bảng treo là dấu riêng của DateBoard ở mọi world (spec 18/11, §3). Nó cũng là đích mà intro bay tới (spec intro, §2).
+   - Lý do: tấm bảng treo là dấu riêng của DateBoard ở mọi world (spec 18/11, §3). Ở các world khác, nó cũng là đích mà intro bay tới (spec intro, §2). Riêng gothic, từ 21/11 tấm bảng được dệt ngay tại chỗ trong intro (mục 9), không có đoạn bay.
    - Hình dung: một tấm bảng đen có hoa văn trắng, treo bằng hai nhánh hồng gai trước bức tranh tràn màn hình. Jue sẽ thấy nó trong mock trang chủ bản 2.
 3. **Tranh trong tranh là đen trắng tuyệt đối.** Nơ của Minthư cũng đen trắng (khác manga, nơi nơ có màu đỏ rượu). Nhờ vậy, màu Jue chọn không bao giờ đụng với một màu đỏ cố định vẽ chết trong tranh.
 4. ~~Mascot thấy rõ mặt và đúng mặt hai bạn~~. **Thay bằng quyết định của Jue ngày 21/11 (mục 8):** mascot và mọi bức tranh đều **không lộ mặt**. Hai bạn là dáng tối ngược sáng, nhận ra qua tóc, nơ, kính và áo.
@@ -344,7 +350,7 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 | Gõ số PIN | Mỗi số là một nốt hộp nhạc: bốn nốt đầu của giai điệu chủ đề | Tự tạo |
 | PIN đúng | Ba nốt cuối của giai điệu, một tiếng chuông trầm, tiếng vang dài, và tiếng nến bùng lên | Tự tạo + nến |
 | PIN sai | Một tiếng "cộc" trầm và một nốt lệch nửa cung tắt nhanh | Tự tạo |
-| Intro | Gió đêm hiện dần, giai điệu chủ đề chơi chậm, chuông khi tấm bảng hạ xuống, lá xào xạc khi cánh hồng rơi | Gió, lá + tự tạo |
+| Intro (khung dệt, mục 9) | Gió đêm hiện dần khi trăng sáng. Chuông pha lê lấm tấm khi đốm sáng rời trăng. Giai điệu chủ đề chơi chậm suốt lúc dệt. Mỗi dải sáng rời khung là một tiếng gảy dây khẽ như đàn hạc, bảy tiếng cao dần. Khi các dải chạy theo nét vẽ có tiếng lấp lánh rất nhỏ. Mỗi lượt con thoi dệt ruy-băng là một tiếng vút khẽ, cao dần theo lượt. Chuông trầm khi ruy-băng hoá nhung. Bốn dải dệt hai thanh đi cùng một chuỗi chuông pha lê nhỏ dần, nốt cuối rơi đúng lúc thanh tab dệt xong. Claude quyết, Jue đổi được khi nghe thử | Gió + tự tạo |
 | Banner khoảnh khắc lớn | Chuông trầm và hợp âm Rê thứ rải lên | Tự tạo |
 | Hoa nở (chặng xong, hoàn tác) | Ba nốt rải đi lên, khẽ | Tự tạo |
 | Hẹn bí mật mở | Gai kẽo kẹt khi tháo, tiếng mở giấy, một tiếng chuông cao | Gai, giấy + tự tạo |
@@ -475,20 +481,143 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
    - không có pixel màu.
 5. Claude xem kỹ từng khuôn mặt, rồi mới cài.
 
-## 9. Intro gothic
+## 9. Intro gothic: Khung dệt số phận
 
-Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, theo khung chung của spec intro. Phần cuối giữ nguyên như các world khác: lúc 4,2 s tấm bảng bay về tấm biển thật trên trang chủ, lúc 5,9 s ruy-băng chạy.
+**Đổi ngày 21/11 theo yêu cầu của Jue.** Intro gothic không còn là cảnh gai, vòm, hoa và tấm bảng hạ xuống, cũng không còn đoạn kết chung của spec intro (tấm bảng bay về lúc 4,2 s, hai bạn chạy kéo ruy-băng lúc 5,9 s). Thay vào đó, một khung dệt thần thoại dệt ra cả trang chủ rồi dệt ruy-băng. Mock chạy thật: `docs/superpowers/mocks/2026-11-21-gothic-ribbon/intro.html` (nền là ảnh chụp trang chủ thật). Module cảnh cũ `scenes/gothic.ts` bị thay.
+
+**Khung dệt:** khung dệt đứng có quả nặng, kiểu khung của người Bắc Âu và Hy Lạp cổ, gợi khung dệt số phận của các Norn và con thoi của Athena.
+- Hai trụ ở 7,5% và 92,5% chiều ngang. Mỗi trụ là hai nhánh hồng gai quấn vào nhau mọc từ đất lên, có gai, lá, hai đoá hồng nét và một nụ hồng trên đỉnh.
+- Xà trên nằm ngay dưới thanh đầu trang và chỉ nối giữa hai trụ, không thò ra ngoài, để không thành hình thập giá. Ngay dưới xà là thanh go, có vòng go trên các sợi lẻ.
+- Các sợi dọc rủ từ xà xuống (17 sợi trên điện thoại; máy tính giữ khoảng cách sợi khoảng 40 px, nhiều nhất 33 sợi). Cuối mỗi sợi là một quả nặng bằng đá có lỗ, treo hai hàng so le trong vùng thanh tab.
+- Mọi nét là ánh sáng bạc trăng `(0.86, 0.9, 0.96)` có quầng, không có màu điểm, không rune, không biểu tượng tôn giáo.
+
+**Kịch bản** (giống nhau trên điện thoại và máy tính):
 
 | Thời gian | Nhịp |
 | --- | --- |
-| 0–0,8 s | Màn đen. Một nhánh gai trắng tự vẽ ngang màn hình. |
-| 0,8–1,6 s | Gai uốn thành những vòm cửa. |
-| 1,6–2,6 s | Từng đoá hồng nở dọc các vòm. |
-| 2,6–3,6 s | Hai bạn hiện ra giữa vòm, là mảnh cắt điệu valse của tranh trang chủ, như mock bản 2. Tư thế `hug` mới là ôm trong áo choàng, không còn là valse. Cánh hoa bay, dòng chữ lớn "Lời thề dưới hoa hồng". |
-| 3,6–4,2 s | Tấm bảng hẹn hạ xuống giữa vòng hoa và đứng yên. |
+| 0–0,7 s | Màn đen. Chỉ vầng trăng trong tranh trang chủ sáng lên, qua một ô tròn nhỏ hơn mép trăng một chút để không lộ mép tấm bảng ngay phía trên. |
+| 0,2–2,1 s | Đốm sáng tràn ra từ trăng, bay theo đường cong và đáp đúng chỗ để vẽ khung dệt: trụ hồng gai mọc 0,45–1,25 s, nụ hồng 1,2 s, xà 1,0–1,45 s (từ giữa ra hai bên), thanh go 1,45–1,8 s, sợi dọc rủ xuống 1,15–2,0 s (từ giữa ra hai mép), quả nặng nảy ra khi sợi chạm đáy. |
+| 2,05–2,7 s | Thanh go loé sáng. Khung dệt thả ra bảy dải sáng, cách nhau 0,07 s. Mỗi dải trượt xuống theo một sợi dọc, là sợi gần phần tranh của nó nhất và mỗi sợi chỉ cho một dải. Sợi ấy sáng bừng lên, rồi dải sáng rẽ sang nét đầu tiên của nó. |
+| 2,4–5,85 s | Bảy dải sáng chạy theo nét vẽ (bảng bên dưới). Nét nào dải vừa chạy qua thì sáng bạc lên, rồi lắng trong khoảng 0,8 s. Quanh nét ấy, trang chủ thật mọc dần ra như vải dệt quanh sợi. Mảnh sáng bạc rời trăng, lơ lửng gần nét sắp vẽ, rồi bị dải sáng cuốn vào khi nó đi qua. |
+| 5,4–6,1 s | Chỗ nào còn chưa dệt thì dệt nốt, theo đúng thứ tự lan ra từ các nét. Không chỗ nào hiện ra trước khi nét gần nó được vẽ. |
+| 6,0–8,35 s | Năm lượt con thoi dệt ruy-băng, đúng như mock ruy-băng đã duyệt (mục 9b). |
+| 8,4–9,25 s | Một vệt sáng chạy dọc năm dải, hoá chúng thành ruy-băng nhung. Gai thêu hiện cùng nhung, chữ hiện ngay sau. |
+| 8,5–9,6 s | Khung dệt tan thành đốm sáng bay về trăng. Cùng lúc, bốn dải sáng cuối tách ra từ khung, cách nhau 0,04 s:<br>• hai dải từ hai đầu xà trên dệt thanh đầu trang: dải trái vẽ trái tim rồi viết chữ "Date Board"; dải phải vẽ bông hồng, chuông, rồi ảnh đại diện;<br>• hai dải từ hai quả nặng ngoài cùng dệt thanh tab: dải trái vẽ viên kim cương hồng rồi chạy dọc đường kẻ trên cùng vào giữa; dải phải chạy dọc đường kẻ từ mép phải vào giữa; hai dải gặp nhau ở giữa rồi tản ra vẽ năm biểu tượng (dải trái hai biểu tượng bên trái, dải phải ba biểu tượng còn lại).<br>Chữ dưới biểu tượng và phần còn lại của hai thanh mọc ra quanh nét. |
+| 9,45–10 s | Hai thanh dệt nốt (mọc 60 px/s, phần còn lại xong trước 9,85 s, mép mềm 0,34 s). Intro kết thúc khoảng 10 s, thanh tab thật thay lớp dệt. Ruy-băng thả lỏng và bắt đầu uốn lượn (8,85–10,35 s). |
 
-- Gai, vòm và hoa đều vẽ bằng SVG. Ảnh duy nhất trong intro là mảnh cắt điệu valse từ tranh trang chủ.
-- Khi bật giảm chuyển động: bỏ qua cả cảnh và vào thẳng trang chủ, như intro chung của mọi world đang làm. Không cần đường khởi động riêng cho gothic.
+**Bảy dải sáng.** Mỗi dải có đầu sáng có quầng và kéo theo một bó sợi mảnh, dài khoảng 0,5 s đường chạy. Sau lưng, nó để lại một sợi chỉ bạc phai dần trong khoảng 1,1 s.
+
+| Dải | Phần trang chủ | Đường chạy | Rời khung → xong |
+| --- | --- | --- | --- |
+| Trăng | Vầng trăng và cành gai vắt qua | Viền trăng, cành gai, mép trong hai vòm | 2,15 → 4,75 s |
+| Nàng | Dáng nàng | Tóc, nơ, tay, các nếp váy | 2,22 → 5,5 s |
+| Chàng | Dáng chàng | Đầu, vai, tay, áo choàng | 2,29 → 5,55 s |
+| Bảng hẹn | Tấm bảng hẹn | Xuống dây gai trái, chạy một vòng khung ngoài, lên dây gai phải, rồi tới mép tấm bảng kế bên ló ở rìa phải | 2,36 → 5,7 s |
+| Cổng trái | Vòm, cột và hoa hồng bên trái | Nét dài nhất trước, đi từ trên xuống | 2,43 → 5,6 s |
+| Cổng phải | Vòm, cột và hoa hồng bên phải | Như cổng trái | 2,5 → 5,75 s |
+| Tên | Tên hai bạn, đường kẻ và nút "Xem hành trình" | Viền từng chữ của tên từ trái sang, đường kẻ trái, bông hồng nhỏ, đường kẻ phải, rồi gạch dưới nút | 2,57 → 5,85 s |
+| Đầu trang trái | Trái tim và chữ "Date Board" | Từ đầu trái xà trên, vẽ trái tim rồi viền từng chữ | 8,55 → 9,45 s |
+| Đầu trang phải | Bông hồng, chuông, ảnh đại diện | Từ đầu phải xà trên, vẽ bông hồng, chuông, viền ảnh đại diện | 8,59 → 9,5 s |
+| Thanh tab trái | Viên kim cương, nửa trái đường kẻ, hai biểu tượng trái | Từ quả nặng ngoài cùng bên trái | 8,63 → 9,55 s |
+| Thanh tab phải | Nửa phải đường kẻ, ba biểu tượng còn lại | Từ quả nặng ngoài cùng bên phải | 8,67 → 9,6 s |
+
+Bảy dải đầu dệt trang chủ; bốn dải cuối dệt hai thanh. Bốn dải cuối không chạy theo sợi dọc mà rời khung ngay chỗ xà và quả nặng, vì lúc ấy khung đang tan.
+
+Cách các dải chạy:
+- Dải sáng chạy đều. Qua khoảng trống giữa hai nét, nó nhấc lên thành một vòng cung mờ hơn và nhanh hơn, khoảng 2,2 lần.
+- Trên bức tranh, dải sáng chỉ chạy những nét dài và rõ, mỗi dải khoảng 700–1.250 px trên khung 390 px. Phần còn lại của tranh mọc ra từ các nét ấy.
+
+Cảnh mọc quanh nét:
+- Tốc độ mọc: tranh 24 px/s, bảng hẹn 40 px/s, phần tên 45 px/s.
+- Mép phần đang mọc mềm trong 0,34 s và có vân chéo rất nhẹ, như vân vải.
+- Bảng hẹn, bức tranh và phần tên là ba tấm vải riêng. Phần đang mọc không lan từ tấm này sang tấm kia.
+
+Đường chạy lấy từ đâu:
+- Bức tranh: tách sẵn một lần từ chính tranh trang chủ (dò nét rồi nối thành đường) và lưu cùng tranh.
+- Tấm bảng hẹn: lấy lúc chạy, từ khung và dây gai của chính tấm bảng, nên bảng ghi gì cũng dệt được.
+- Tên hai bạn: đổi được, nên viền chữ cũng lấy lúc chạy.
+- Thanh đầu trang và thanh tab: lấy lúc chạy, từ chính các biểu tượng SVG, chữ và đường kẻ của hai thanh.
+- Trong mock: `intro-lines.json` là các đường chạy, tính theo khung 390×844. `intro-edges.png` là nét vẽ của trang chủ, dùng khi nét sáng lên. Cả hai nằm cùng thư mục với `intro.html`.
+
+**Thứ được dệt:**
+- Toàn bộ trang chủ giữa thanh đầu trang và thanh tab: tấm bảng hẹn, bức tranh, tên hai bạn, nút "Xem hành trình".
+- Thanh đầu trang và thanh tab cũng được dệt, ngay khi khung dệt tan (8,55–10 s). Hai thanh là hai tấm vải riêng, như bảng hẹn và bức tranh.
+- Thanh tab nằm trên ruy-băng; lúc được dệt nó vẫn nằm trên ruy-băng.
+- Trang chủ thật đã nằm sẵn bên dưới intro. Intro phủ đen lên trên rồi mở ra quanh từng nét, nên thứ hiện ra là chính trang chủ đang chạy, không phải ảnh chụp.
+
+**Chuyển động phụ:**
+- Sợi dọc đung đưa nhẹ theo quả nặng. Mỗi lượt dệt ruy-băng, các sợi chẵn lẻ tách ra quanh đường con thoi (miệng vải).
+- Có một hạt sáng chạy dọc từng sợi.
+- Sợi dọc sáng trên nền đen và mờ dần khi trang chủ đã dệt xong, để trang chủ đọc rõ.
+- Dải sáng bắn tia sáng nhỏ khi chạy.
+- Con thoi chỉ có ở phần ruy-băng. Nó là một chiếc thuyền bạc thon, có đuôi sáng như sao chổi.
+
+**Vẫn giữ:**
+- Intro chỉ chạy lần đầu trong phiên. Nút "Xem lại intro" ở Giao diện chạy lại.
+- Chạm hay bấm vào màn hình thì nhảy thẳng tới trạng thái cuối.
+- Bật giảm chuyển động thì bỏ qua intro và vào thẳng trang chủ, ruy-băng đứng yên.
+- Âm thanh theo mục 7.5, dòng "Intro".
+- Khách (chưa có tấm bảng) vẫn thấy khung dệt dệt trang chủ đang có. Khi ấy dải bảng hẹn chạy theo khung của thứ đang hiện ở chỗ tấm bảng.
+
+## 9a. Bản chính phải hơn bản mẫu (điều kiện duyệt của Jue, 22/11)
+
+Jue duyệt bản mẫu `intro.html` vì nó đúng ý tưởng, kèm điều kiện: "bản chính phải làm chi tiết và hoàn thiện hơn nhiều", "mọi đường dệt phải dệt nên từng chi tiết chứ không phải khá qua loa như bản mock". Bản mẫu chỉ chốt ý tưởng và nhịp thời gian, không phải mức hoàn thiện. Bảng dưới liệt kê từng chỗ bản mẫu làm tắt và cách bản chính phải làm.
+
+| Chỗ | Bản mẫu | Bản chính |
+| --- | --- | --- |
+| Độ phủ nét | Mỗi dải chỉ chạy các nét dài nhất, khoảng 700–1.250 px. Phần lớn chi tiết hiện ra nhờ lớp dệt lan. | Mọi nét của tranh đều có ánh sáng chạy qua trước khi hiện (cách đo và các chi tiết phải có: dưới bảng). |
+| Lớp dệt lan | Lấp cả vùng rộng giữa các nét (24 px/s, tới khoảng 40 px). | Chỉ lấp mảng tối giữa các nét đã vẽ, không xa nét quá 12 px trước phần dệt nốt. Không chi tiết nào hiện ra khi chưa có ánh sáng chạy qua nó. |
+| Đường chạy | Dò nét ở 1x trên ảnh chụp, đường răng cưa, có chỗ chạy cả hai mép của cùng một nét. | Xem các dòng dưới bảng. |
+| Tốc độ | Đều. | Chậm lại ở khúc cong gắt như cánh hồng xoắn hay nét chữ, nhanh trên đường thẳng, như tay người vẽ. Mỗi lần nhấc lên là một vòng cung có chủ đích, không có cú nhảy dài vô cớ. |
+| Chữ trên bảng hẹn | Hiện ra nhờ lớp dệt lan vào từ khung. | Ánh sáng viết từng nét chữ của mọi dòng (ngày, trạng thái, tiêu đề, lời nhắn, chữ trên nút), kể cả dấu tiếng Việt. Khung trong, bốn góc hoa văn, vòng treo, từng chiếc gai trên dây treo và viền nút đều được vẽ. |
+| Tên, thanh đầu trang, thanh tab | Viền chữ và biểu tượng dò từ ảnh chụp. | Xem các dòng dưới bảng. |
+| Dáng dải sáng | Nét 2D kèm hai sợi phụ. | Bó sợi bạc như năm sợi của ruy-băng: mỗi sợi lượn và có ánh lấp lánh, đầu sáng có quầng nở. Sợi con mảnh hơn, ngắn hơn và mờ nhanh hơn. |
+| Mép vải mới | Lưới 2 px mềm, vân chéo rất nhẹ. | Mép vải hiện thành sợi dọc và sợi ngang đan nhau ở cỡ sợi chỉ, khoảng 3 px, rồi lắng thành cảnh. |
+| Nét sáng lên | Bản đồ cạnh dò từ ảnh chụp. | Bức tranh dùng bản đồ nét lấy từ tranh gốc. Phần giao diện dùng chính đường sáng đã vẽ. |
+| Máy tính | Chưa làm. | Làm đủ ở 1440×900, với đường chạy theo đúng vị trí tranh và giao diện lúc chạy. |
+| Hiệu năng | Chưa đo. | Như mục 12: CPU chậm 4 lần, không khung nào quá 34 ms. Nếu vượt, giảm hạt sáng trước; không bỏ nét nào. |
+
+Độ phủ nét:
+- Dải chính chạy các đường lớn. Trên đường đi, nó tách ra các sợi con mảnh chạy vào từng chi tiết gần đó:
+  - hoa và lá: từng cánh và nhuỵ hồng, từng chiếc gai, từng chiếc lá, cánh hồng rơi;
+  - đá và kiến trúc: mạch đá, khe cột, song chắn lan can, cửa sổ lâu đài;
+  - hai nhân vật: nếp ren, nếp váy, sợi tóc, nơ, nếp áo choàng;
+  - cành gai vắt qua trăng.
+- Đạt yêu cầu khi ít nhất 95% điểm nét trong bản đồ nét của tranh nằm cách một đường sáng không quá 1,5 px. Bảy dải chính vẫn là bảy, đúng ý Jue; sợi con là sợi phụ của từng dải.
+
+Đường chạy:
+- Dò đường tâm của từng nét mực trên tranh gốc 1024×1536, đúng độ phân giải tranh hiển thị trên điện thoại, rồi làm mượt thành đường cong. Đường chạy lệch nét vẽ không quá 1 px.
+- Mỗi phần (cổng trái, cổng phải, trăng, nàng, chàng) có mặt nạ vẽ tay.
+- Thứ tự chạy được soát bằng mắt trên tờ xem trước.
+
+Tên, thanh đầu trang, thanh tab:
+- Chữ viết theo đường tâm nét chữ, lấy lúc chạy từ chính phông đang hiển thị.
+- Biểu tượng vẽ theo đúng đường SVG của nó.
+- Ảnh đại diện được vẽ viền, rồi ảnh mới hiện ra.
+
+Trước khi gửi Jue:
+- Có tờ so sánh bản mẫu với bản chính ở cùng khoảnh khắc, cho từng phần: cổng, hoa, trăng, nàng, chàng, bảng hẹn, tên và hai thanh.
+- Jue xem bản chính trên điện thoại thật trước khi phát hành.
+
+## 9b. Ruy-băng gothic: Nhung thêu gai
+
+**Quy tắc chung (Jue, 21/11):** mỗi world phải đổi cả phong cách ruy-băng trang chủ cho hợp world (chất liệu, viền, phông, dấu ngăn cách, chuyển động), không chỉ đổi màu.
+
+Mock đã duyệt: `docs/superpowers/mocks/2026-11-21-gothic-ribbon/velvet.html`. Ruy-băng là một chất liệu `SilkMaterial` mới (`velvet`), chạy trên WebGL như các world khác.
+
+| Phần | Mô tả |
+| --- | --- |
+| Nhung | Đen, có thớ (fbm) và mảng sợi nằm nghiêng. Chỗ ruy-băng xoay nghiêng thì bắt ánh bạc theo pháp tuyến. |
+| Thêu | Hai mép thêu một nhánh gai bằng chỉ bạc. Chữ của hai bạn (tab Giao diện) thêu bằng chỉ bạc, phông Spectral SC giãn chữ 0,2 em. Các dấu ♥ ✦ ❦ ♡ ★ ☆ • · \| trong chữ được thay bằng hoa văn ❦ vẽ vector. Chữ có quầng sáng nhẹ. |
+| Viền sáng | Mỗi mép là một sợi chỉ bạc sắc, bên trong có khe tối mảnh. Quầng sáng toả ra ngoài và thở theo nhịp 5,2 s. |
+| Khói | Làn khói bạc mỏng (domain-warped fbm) bám theo mép. |
+| Ánh trăng quét | Cứ 7 s một vệt sáng (2,6 s) chạy dọc ruy-băng, làm chữ, gai thêu, viền và đốm sáng loé lên. |
+| Đốm sáng | Đốm sáng li ti trôi lên quanh ruy-băng, lấp lánh rồi tắt. |
+| Màn mở | Chỉ trong intro (mục 9): năm lượt dệt, mỗi lượt là một dải chỉ sáng; một vệt sáng hoá năm dải thành nhung; khi dệt thì ruy-băng căng phẳng, dệt xong mới thả lỏng và uốn lượn. Ngoài intro, ruy-băng luôn ở trạng thái đã dệt xong. |
+| Giảm chuyển động | Giữ nhung, viền sáng, gai thêu và chữ, đứng yên: không quét, không thở, không khói chạy, không đốm sáng. |
+| Không có WebGL | Bản SVG tĩnh: dải đen, viền bạc có quầng, gai thêu và chữ Spectral SC. Không có khói và đốm sáng. |
+
+Không màu điểm trên ruy-băng: chỉ đen, trắng và bạc trăng.
 
 ## 10. Cách làm trong code (cách A)
 
@@ -496,7 +625,7 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
 - **`WorldPack`:**
   - định danh: `id: 'gothic'`, `label: 'Gothic'`, `paletteLabel: 'Mực & hoa hồng'`;
   - màu: `paletteScope: 'accent'`, `accentPresets` cho cả bốn bảng màu, mỗi màu điểm đạt ít nhất 3:1 trên nền đen (gợi ý: đỏ máu `#CC4E63`, hồng, tím đêm, vàng đồng);
-  - mascot và intro: `mascots: 'pack'`, `mascotSize: 640`, `introScript: 'scene'`.
+  - mascot và intro: `mascots: 'pack'`, `mascotSize: 640`, `introScript: 'loom'` (kịch bản intro mới, riêng của gothic: mục 9 và 9a; không dùng đoạn kết chung).
 - **Cơ sở dữ liệu:** không cần migration, vì cột `art_style` đã nhận mọi định danh dạng `^[a-z][a-z0-9-]{1,31}$`.
 - **Nhánh trong từng tab:** thêm `useArtStyle() === 'gothic'` ở đúng những nơi world anime đang rẽ nhánh:
   - `NavigationShell`
@@ -561,9 +690,11 @@ Codex và Gemini không bao giờ commit, push, reset, checkout hay stash.
 - **Quay chuyển động:** quay từng hiệu ứng ở mục 7 hai lần, một lần thường và một lần bật giảm chuyển động. Xem từng khung hình; không chỉ xem một ảnh chụp.
 - **Chụp bằng Chromium ẩn** ở 375×812 và 1440×900:
   - cả 5 tab, mọi sheet, màn PIN;
-  - intro, từng nhịp.
+  - intro, từng nhịp: 1,2; 2,6; 3,2; 3,8; 4,6; 7,2; 9,2 và 10,6 s, so với mock `intro.html`.
 
   Nghiệm thu: không còn chỗ nào của giao diện mặc định.
+- **Intro khung dệt:** test cho mốc thời gian (bảy dải sáng rời khung và xong, lượt ruy-băng, hoá nhung, bốn dải của hai thanh, kết thúc khoảng 10 s). Test thêm: mọi điểm giữa thanh đầu trang và thanh tab dệt xong trước 6,1 s; mọi điểm của hai thanh dệt xong trước 9,85 s; không điểm nào hiện ra trước khi nét gần nó được vẽ; lớp dệt không lan từ tấm bảng sang tranh hay ngược lại. chạm để bỏ qua nhảy đúng tới trạng thái cuối; giảm chuyển động bỏ qua intro; intro chỉ chạy một lần mỗi phiên. Khi intro kết thúc, không còn lớp phủ nào chặn chạm vào trang chủ.
+- **Hiệu năng intro:** quay intro với CPU chậm 4 lần ở 375×812; không khung hình nào chậm quá 34 ms. Nếu vượt, giảm số đốm sáng trước, không bỏ nhịp nào.
 - **Hiệu năng:** cuộn trang chủ và hành trình khi cánh hoa, grain, đèn soi và hoa thở đang chạy, không khung hình nào chậm quá 34 ms.
 - **Truy cập:** chữ đạt AA, thành phần giao diện đạt 3:1, viền focus thấy rõ, giảm chuyển động tắt hạt và grain.
 - **Tiếng Việt:** mọi font hiển thị đúng dấu trong các chuỗi mẫu.
@@ -579,5 +710,6 @@ Codex và Gemini không bao giờ commit, push, reset, checkout hay stash.
 - Cách tải font: `next/font` hay tự host trong `src/styles/fonts.css`.
 - Cách tổ chức CSS bên trong `skin.css`.
 - Cách vẽ cánh hoa và grain, miễn đạt mục 12.
-- Chất liệu ruy-băng (`SilkMaterial`).
+- Cách chia việc vẽ intro khung dệt giữa canvas 2D và WebGL, và cách intro điều khiển ruy-băng thật trên trang chủ, miễn đúng mục 9, 9b và 12.
+- Cách tách đường chạy từ tranh (dò nét tự động như mock, vẽ tay, hay kết hợp) và cách tính chỗ nào được dệt lúc nào (mock dùng lưới 2 px), miễn nhìn đúng như mock và đạt hiệu năng ở mục 12.
 - Phần còn lại của các kho câu lore, theo giọng của mock C.
