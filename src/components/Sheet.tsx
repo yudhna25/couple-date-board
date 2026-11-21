@@ -1,6 +1,9 @@
 'use client';
 
 import { WorldFrame } from '@/components/WorldFrame';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { reducedMotion } from '@/components/gothic/motion';
+import { gothicSound } from '@/components/gothic/sound';
 import { Icon } from '@/components/Icon';
 import { Portal } from '@/components/Portal';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -15,34 +18,58 @@ interface SheetProps {
   aside?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** The full-page entry gate sits directly under the app root. */
+  inline?: boolean;
+  /** Triggers the same close path after a successful save. */
+  dismiss?: boolean;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+function updateHeldChoice(event: React.PointerEvent<HTMLDivElement>) {
+  if (!event.isPrimary || event.pointerType === 'mouse' || !(event.target instanceof Element)) return;
+  // Touch does not reliably apply :active to radio labels during a hold.
+  event.target.closest('label.chip, .gothic-pin-partners label')
+    ?.toggleAttribute('data-gothic-held', event.type === 'pointerdown');
+}
+
 /**
  * Bottom sheet on phones, centred card on wider screens.
  * Traps focus, closes on Esc, restores focus to the opener, and locks page scroll.
  */
-export function Sheet({ title, onClose, maxWidth = 640, aside, children, className }: SheetProps) {
+export function Sheet({ title, onClose, maxWidth = 640, aside, children, className, inline, dismiss }: SheetProps) {
+  const gothic = useArtStyle() === 'gothic';
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
 
   // Play the exit animation, then tell the parent. Reduced motion closes at once.
   const requestClose = useCallback(() => {
-    if (!onCloseRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!onCloseRef.current || closeTimer.current !== undefined) return;
+    if (gothic ? reducedMotion() : window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onCloseRef.current();
       return;
     }
     setClosing(true);
-    window.setTimeout(() => onCloseRef.current?.(), 320);
-  }, []);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = undefined;
+      onCloseRef.current?.();
+    }, gothic ? 200 : 320);
+  }, [gothic]);
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
+
+  useEffect(() => {
+    if (gothic && !inline) gothicSound.play('cloth');
+  }, [gothic, inline]);
+
+  useEffect(() => {
+    if (dismiss) requestCloseRef.current();
+  }, [dismiss]);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -86,13 +113,13 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
 
     return () => {
       document.removeEventListener('keydown', onKey);
+      window.clearTimeout(closeTimer.current);
       document.documentElement.style.overflow = prevOverflow;
       opener?.focus?.({ preventScroll: true });
     };
   }, []);
 
-  return (
-    <Portal>
+  const sheet = (
     <div
       className={`sheet-backdrop ${closing ? 'is-closing' : ''}`}
       onMouseDown={(e) => {
@@ -106,6 +133,11 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        inert={gothic && closing ? true : undefined}
+        onPointerDown={gothic ? updateHeldChoice : undefined}
+        onPointerUp={gothic ? updateHeldChoice : undefined}
+        onPointerCancel={gothic ? updateHeldChoice : undefined}
+        onLostPointerCapture={gothic ? updateHeldChoice : undefined}
         style={{ maxWidth }}
       >
         <div className="sheet-head" style={{ position: 'relative' }}>
@@ -123,8 +155,8 @@ export function Sheet({ title, onClose, maxWidth = 640, aside, children, classNa
         {children}
       </div>
     </div>
-    </Portal>
   );
+  return inline ? sheet : <Portal>{sheet}</Portal>;
 }
 
 interface ConfirmSheetProps {

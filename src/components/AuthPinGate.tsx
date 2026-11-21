@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { GothicPin } from '@/components/gothic/GothicPin';
 import { PartnerId, PartnerProfile } from '@/types/domain';
 import { Sheet } from '@/components/Sheet';
 import { CoupleArt } from '@/components/CoupleArt';
@@ -14,11 +16,31 @@ interface AuthPinGateProps {
   initialPartner?: PartnerId;
 }
 
+async function verifyPin(partnerId: PartnerId, pin: string) {
+  const res = await fetch('/api/auth/pin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ partnerId, pin }),
+  });
+  const data = await res.json();
+  return res.ok ? null : { message: data.error || 'Mã PIN chưa đúng. Thử lại nhé.', wrong: res.status === 401 };
+}
+
 export function AuthPinGate({ partners, onAuthenticated, onCancel, initialPartner }: AuthPinGateProps) {
+  const gothic = useArtStyle() === 'gothic';
   const [selectedPartner, setSelectedPartner] = useState<PartnerId>(initialPartner || 'partner_a');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  function finish(partnerId: PartnerId) {
+    try {
+      localStorage.setItem('cdb-partner-id', partnerId);
+    } catch {
+      // Storage can be blocked in private mode; the session still works for this visit.
+    }
+    onAuthenticated(partnerId);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -29,29 +51,24 @@ export function AuthPinGate({ partners, onAuthenticated, onCancel, initialPartne
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/pin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ partnerId: selectedPartner, pin }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Mã PIN chưa đúng. Thử lại nhé.');
+      const failure = await verifyPin(selectedPartner, pin);
+      if (failure) {
+        setError(failure.message);
         setPin('');
         setLoading(false);
         return;
       }
-      try {
-        localStorage.setItem('cdb-partner-id', selectedPartner);
-      } catch {
-        // Storage can be blocked in private mode; the session still works for this visit.
-      }
-      onAuthenticated(selectedPartner);
+      finish(selectedPartner);
     } catch {
       setError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     } finally {
       setLoading(false);
     }
+  }
+
+  if (gothic) {
+    return <GothicPin partners={partners} initialPartner={initialPartner} onCancel={onCancel}
+      verifyPin={verifyPin} onAuthenticated={finish} />;
   }
 
   return (

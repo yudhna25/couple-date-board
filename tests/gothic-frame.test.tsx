@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import { ArtWorldProvider } from '@/components/ArtWorldProvider';
+import { AuthPinGate } from '@/components/AuthPinGate';
+import { NavigationShell } from '@/components/NavigationShell';
+import type { ArtStyle, PartnerProfile } from '@/types/domain';
+
+const partners: Record<'partner_a' | 'partner_b', PartnerProfile> = {
+  partner_a: { id: 'partner_a', displayName: 'Jue', gender: 'male', nicknames: [], email: '', avatarUrl: '', catchphrase: '' },
+  partner_b: { id: 'partner_b', displayName: 'Minthư', gender: 'female', nicknames: [], email: '', avatarUrl: '', catchphrase: '' },
+};
+
+const navProps = {
+  activeTab: 'tab3' as const,
+  currentPartner: partners.partner_a,
+  onSelectTab() {}, onSwitchPartnerClick() {}, onCreateDateClick() {},
+};
+const pinProps = { partners, onAuthenticated() {} };
+
+function render(artStyle: ArtStyle, element: React.ReactElement) {
+  return renderToStaticMarkup(<ArtWorldProvider artStyle={artStyle}>{element}</ArtWorldProvider>);
+}
+
+it('draws the gothic tab bar and a single accent diamond for the current tab', () => {
+  const html = render('gothic', <NavigationShell {...navProps} />);
+  expect(html).toContain('gothic-tabbar');
+  expect(html.match(/class="gothic-diamond"/g)).toHaveLength(1);
+  expect(html).toMatch(/<button[^>]*aria-current="page"[^>]*title="Scrapbook kỷ niệm"/);
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(render('anime', <NavigationShell {...navProps} />)).not.toContain('gothic-tabbar');
+});
+
+it('keeps the thorn-ringed create button, partner switch, and notification slot', () => {
+  const html = render('gothic', <NavigationShell {...navProps} notificationSlot={<button>Thông báo</button>} />);
+  expect(html).toMatch(/<button[^>]*class="[^"]*gothic-create[^"]*"[^>]*aria-label="Tạo lịch hẹn"[^>]*>[\s\S]*?class="gothic-create-ring"/);
+  expect(html).toContain('Đang dùng: Jue. Đổi người');
+  expect(html).toContain('>Thông báo</button>');
+});
+
+it('shows four rose buds, both partner choices and a named keypad for the PIN', () => {
+  const html = render('gothic', <AuthPinGate {...pinProps} initialPartner="partner_b" />);
+  expect(html).toContain('gothic-pin');
+  expect(html.match(/class="rose[^"]*"[^>]*data-state="bud"/g)).toHaveLength(4);
+  expect(html).toContain('role="dialog"');
+  expect(html).toMatch(/<input[^>]*checked[^>]*value="partner_b"/);
+  expect(html).toContain('>Jue</span>');
+  expect(html).toContain('>Minthư</span>');
+  expect(html.match(/<button[^>]*>[0-9]<\/button>/g)).toHaveLength(10);
+  expect(html).toContain('aria-label="Xoá một số"');
+});
+
+it('keeps 44 px targets and a visible white focus ring', () => {
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  expect(css).toMatch(/min-height:\s*44px/);
+  expect(css).toMatch(/:focus-visible[^}]*outline:\s*2px solid #fff/);
+});
+
+it.each(['.sheet-modal .choice-card', '.sheet-modal .chip', '.gothic-pin-partners label'])(
+  'removes the visible box border from %s', (selector) => {
+    const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+    const scopedSelector = `:root[data-art-style='gothic'] ${selector}`;
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const rule = rules.find(([, selectors]) => selectors.split(',').some((entry) => entry.trim() === scopedSelector));
+    expect(rule?.[2]).toMatch(/(?:^|;)\s*(?:border:\s*0|border-style:\s*none)\s*(?:;|$)/);
+  },
+);

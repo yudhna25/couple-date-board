@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Intro } from '@/components/intro/Intro';
+import { GothicLoader } from '@/components/gothic/GothicLoader';
+import { reducedMotion } from '@/components/gothic/motion';
+import { gothicSound } from '@/components/gothic/sound';
 import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
@@ -47,15 +51,22 @@ export default function CoupleDateBoardApp() {
   const [introDone, setIntroDone] = useState<boolean>(false);
   const [introKey, setIntroKey] = useState(0);
   const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(undefined);
+  const gothic = previewStyle === 'gothic';
+  const [gothicBoard, setGothicBoard] = useState<'ready' | 'loading' | 'failed'>('ready');
   const boardLoaded = useRef(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
   const [tabDir, setTabDir] = useState(0);
   const selectTab = useCallback(
     (next: TabKey) => {
+      if (gothic && next !== activeTab && document.startViewTransition
+        && CSS.supports('selector(:active-view-transition)') && !reducedMotion()) {
+        document.startViewTransition(() => flushSync(() => setActiveTab(next)));
+        return;
+      }
       setTabDir(Math.sign(Number(next.slice(3)) - Number(activeTab.slice(3))));
       setActiveTab(next);
     },
-    [activeTab]
+    [activeTab, gothic]
   );
 
   const [partners, setPartners] = useState<Record<PartnerId, PartnerProfile>>({
@@ -96,6 +107,7 @@ export default function CoupleDateBoardApp() {
   const [editingDate, setEditingDate] = useState<DatePlan | null>(null);
   const [ratingTargetDate, setRatingTargetDate] = useState<DatePlan | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastError, setToastError] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -111,7 +123,9 @@ export default function CoupleDateBoardApp() {
     if (['tab1','tab2','tab3','tab4','tab5'].includes(tab || '')) setActiveTab(tab as TabKey);
   }, []);
 
-  function showToast(msg: string) {
+  function showToast(msg: string, error = false) {
+    if (gothic && error) gothicSound.play('error');
+    setToastError(error);
     setToastMessage(msg);
     setTimeout(() => setToastMessage((cur) => (cur === msg ? null : cur)), 4200);
   }
@@ -165,12 +179,35 @@ export default function CoupleDateBoardApp() {
       const datesRes = await fetch('/api/dates');
       if (datesRes.status === 401) {
         setAuthState('guest');
-        return;
+        return true;
       }
       if (datesRes.ok) applyBoard(await datesRes.json());
+      return datesRes.ok;
     },
     [applyBoard]
   );
+
+  async function openGothicBoard(partnerId: PartnerId) {
+    setGothicBoard('loading');
+    const loaded = await fetchBoardData(partnerId).catch(() => false);
+    setGothicBoard(loaded ? 'ready' : 'failed');
+    if (!loaded) gothicSound.play('error');
+  }
+
+  useEffect(() => {
+    if (!gothic || authState !== 'authed') return;
+    const unlock = () => {
+      gothicSound.unlock();
+      remove();
+    };
+    function remove() {
+      document.removeEventListener('pointerdown', unlock, true);
+      document.removeEventListener('keydown', unlock, true);
+    }
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+    return remove;
+  }, [gothic, authState]);
 
   // Signed in already? Then one request loads everything; only a guest needs the PIN gate's profiles.
   useEffect(() => {
@@ -278,7 +315,10 @@ export default function CoupleDateBoardApp() {
       setSelectedHeroDateId(data.date.id);
     }
     showToast(editingId ? 'Đã cập nhật lịch hẹn.' : 'Đã treo lịch hẹn mới lên bảng.');
-    if (!editingId) burstHearts(window.innerWidth / 2, window.innerHeight * 0.3, 18);
+    if (!editingId) {
+      if (gothic) gothicSound.play('create');
+      else burstHearts(window.innerWidth / 2, window.innerHeight * 0.3, 18);
+    }
     setActiveTab('tab1');
   }
 
@@ -291,7 +331,7 @@ export default function CoupleDateBoardApp() {
       await fetchBoardData(viewerId);
     } else {
       const err = await res.json();
-      showToast(err.error || 'Chưa xóa được lịch hẹn. Thử lại nhé.');
+      showToast(err.error || 'Chưa xóa được lịch hẹn. Thử lại nhé.', true);
       throw new Error(err.error || 'Chưa xóa được lịch hẹn.');
     }
   }
@@ -303,7 +343,7 @@ export default function CoupleDateBoardApp() {
     catch (error) { await fetchBoardData(viewerId); throw error; }
     await fetchBoardData(viewerId);
     showToast(title ? `Đã lấy lại “${title}”.` : 'Đã lấy lại lịch hẹn.');
-    burstHearts(window.innerWidth / 2, window.innerHeight - 140, 12);
+    if (!gothic) burstHearts(window.innerWidth / 2, window.innerHeight - 140, 12);
   }
 
   async function handleToggleTodo(dateId: string, stageId: string, todoId: string) {
@@ -344,7 +384,7 @@ export default function CoupleDateBoardApp() {
         throw new Error(data.error);
       }
     } catch {
-      showToast('Chưa lưu được dấu tick. Thử lại nhé.');
+      showToast('Chưa lưu được dấu tick. Thử lại nhé.', true);
       await fetchBoardData(viewerId);
     }
   }
@@ -396,6 +436,14 @@ export default function CoupleDateBoardApp() {
         />
       )}
 
+      {gothic && introRevealed && (authState === 'checking' || gothicBoard === 'loading') && <GothicLoader />}
+      {gothic && gothicBoard === 'failed' && (
+        <div className="gothic-loader">
+          <p className="field-error" role="alert">Chưa mở được bảng hẹn hò.</p>
+          <button type="button" className="tactile-btn hot" onClick={() => void openGothicBoard(viewerId)}>Thử lại</button>
+        </div>
+      )}
+
       {introRevealed && (authState === 'guest' || showAuthModal) && (
         <AuthPinGate
           partners={partners}
@@ -405,12 +453,13 @@ export default function CoupleDateBoardApp() {
             setViewerId(pid);
             setShowAuthModal(false);
             setAuthState('authed');
-            fetchBoardData(pid);
+            if (gothic) void openGothicBoard(pid);
+            else fetchBoardData(pid);
           }}
         />
       )}
 
-      {authState === 'authed' && (
+      {authState === 'authed' && (!gothic || gothicBoard === 'ready') && (
       <>
       <NavigationShell
         activeTab={activeTab}
@@ -441,8 +490,8 @@ export default function CoupleDateBoardApp() {
       )}
 
       {toastMessage && (
-        <div role="status" aria-live="polite" className="app-toast">
-          {toastMessage}
+        <div role="status" aria-live="polite" className="app-toast" data-error={gothic && toastError ? '' : undefined}>
+          {gothic && toastError ? <span className="gothic-toast-error">{toastMessage}</span> : toastMessage}
         </div>
       )}
 
@@ -601,7 +650,7 @@ export default function CoupleDateBoardApp() {
                 body: JSON.stringify({ lowScoreThreshold: value }),
               });
               const data = await res.json().catch(() => ({}));
-              if (!res.ok) { showToast(data.error || 'Chưa lưu được ngưỡng điểm.'); return; }
+              if (!res.ok) { showToast(data.error || 'Chưa lưu được ngưỡng điểm.', true); return; }
               setTheme(next);
               if (data.theme) setSharedTheme(data.theme);
               showToast(`Từ giờ, dưới ${value.toFixed(1)} điểm thì viết lời nhắn cho lần sau.`);
@@ -612,7 +661,7 @@ export default function CoupleDateBoardApp() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ratingId }),
               });
-              if (!res.ok) { const data = await res.json().catch(() => ({})); showToast(data.error || 'Chưa cất được lời nhắn.'); return; }
+              if (!res.ok) { const data = await res.json().catch(() => ({})); showToast(data.error || 'Chưa cất được lời nhắn.', true); return; }
               await fetchBoardData(viewerId);
               showToast('Đã cất lời nhắn này vào kỷ niệm.');
             }}

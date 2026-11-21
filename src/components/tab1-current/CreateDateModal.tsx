@@ -1,6 +1,8 @@
 'use client';
 
 import { WorldFrame } from '@/components/WorldFrame';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { gothicSound } from '@/components/gothic/sound';
 
 import { Icon } from '@/components/Icon';
 import React, { useId, useRef, useState } from 'react';
@@ -87,6 +89,8 @@ const VISIBILITY_CHOICES: Array<{ value: DateVisibility; title: string; note: st
 ];
 
 export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModalProps) {
+  const gothic = useArtStyle() === 'gothic';
+  const [saved, setSaved] = useState(false);
   const uid = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
   const [title, setTitle] = useState(initialDate?.title || '');
@@ -215,12 +219,13 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
     setFieldErrors(errs);
     setFormErrors(shared.valid ? [] : shared.errors);
     if (Object.keys(errs).length > 0 || !shared.valid) {
+      if (gothic) gothicSound.play('error');
       setTimeout(() => {
         const firstBad =
           formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ||
           formRef.current?.querySelector<HTMLElement>('.form-alert');
         firstBad?.focus();
-        firstBad?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        firstBad?.scrollIntoView({ block: 'center', behavior: gothic ? 'instant' : 'smooth' });
       }, 0);
       return;
     }
@@ -228,8 +233,10 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
     setSubmitting(true);
     try {
       await onSave(payload, initialDate?.id);
-      onClose();
+      if (gothic) setSaved(true);
+      else onClose();
     } catch (err) {
+      if (gothic) gothicSound.play('error');
       setFormErrors([(err as Error).message || 'Chưa lưu được lịch hẹn. Thử lại sau ít phút nhé.']);
     } finally {
       setSubmitting(false);
@@ -246,7 +253,7 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
     fieldErrors[key] ? { 'aria-invalid': true as const, 'aria-describedby': fid(`${key}-err`) } : {};
 
   return (
-    <Sheet title={initialDate ? 'Sửa lịch hẹn' : 'Tạo lịch hẹn mới'} onClose={onClose}>
+    <Sheet title={initialDate ? 'Sửa lịch hẹn' : gothic ? 'Treo một lịch hẹn mới' : 'Tạo lịch hẹn mới'} onClose={onClose} dismiss={saved}>
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="date-form">
         {formErrors.length > 0 && (
           <div className="form-alert" role="alert" tabIndex={-1}>
@@ -563,8 +570,8 @@ export function CreateDateModal({ initialDate, onClose, onSave }: CreateDateModa
         </div>
 
         <div className="form-submit">
-          <button type="submit" disabled={submitting} className="tactile-btn hot">
-            {submitting ? 'Đang treo bảng…' : initialDate ? 'Lưu thay đổi' : 'Treo lịch hẹn lên bảng'}
+          <button type="submit" disabled={submitting || saved} className="tactile-btn hot">
+            {submitting || saved ? (gothic ? 'Đang lưu…' : 'Đang treo bảng…') : initialDate ? 'Lưu thay đổi' : 'Treo lịch hẹn lên bảng'}
           </button>
           <p className="field-hint">
             {visibility === 'secret'

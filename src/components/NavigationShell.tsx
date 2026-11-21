@@ -5,6 +5,7 @@ import { PartnerProfile } from '@/types/domain';
 import { useArtStyle } from '@/components/ArtWorldProvider';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { Icon } from '@/components/Icon';
+import { GothicNavigation } from '@/components/gothic/GothicNavigation';
 import { burstPath } from '@/lib/manga-ink';
 import type { IconName } from '@/worlds/ui';
 
@@ -46,6 +47,7 @@ export function NavigationShell({
   notificationSlot,
 }: NavigationShellProps) {
   const anime = useArtStyle() === 'anime';
+  const gothic = useArtStyle() === 'gothic';
   const navRef = useRef<HTMLDivElement | null>(null);
   const pillRef = useRef<HTMLSpanElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -120,6 +122,13 @@ export function NavigationShell({
     </button>
   );
   const notifications = <React.Fragment key="notifications">{notificationSlot}</React.Fragment>;
+
+  if (gothic) {
+    return <GothicNavigation activeTab={activeTab} onSelectTab={onSelectTab}
+      tabs={TAB_ITEMS} icons={TAB_ICONS} onCreateDateClick={onCreateDateClick}>
+      {partnerSwitch}{notifications}
+    </GothicNavigation>;
+  }
 
   return (
     <header className="app-header">

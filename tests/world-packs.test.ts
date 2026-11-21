@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { AtRule, parse } from 'postcss';
 import { WORLD_PACKS, getIntroSignature, getWorldPack } from '@/worlds';
 import { DEFAULT_INTRO } from '@/worlds/defaults';
 import { ARTWORLD_TOKEN_KEYS, type IntroSignature } from '@/worlds/types';
@@ -33,10 +34,13 @@ it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s body text passes AA on bg 
   expect(contrastRatio(v['--ink'], v['--card'])).toBeGreaterThanOrEqual(4.5);
 });
 it.each(WORLD_PACKS.map(w => [w.id]))('%s skin.css only targets its own world', (id) => {
-  const css = readFileSync(`src/worlds/${id}/skin.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const sel of css.match(/(^|})\s*([^{}@]+)\{/g) ?? [])
-    for (const part of sel.replace(/^}?\s*/, '').slice(0, -1).split(','))
-      expect(part.trim().startsWith(`:root[data-art-style='${id}']`), part).toBe(true);
+  const css = readFileSync(`src/worlds/${id}/skin.css`, 'utf8');
+  parse(css).walkRules((rule) => {
+    if (rule.parent instanceof AtRule && rule.parent.name.endsWith('keyframes')) return;
+    for (const selector of rule.selectors) {
+      expect(selector.startsWith(`:root[data-art-style='${id}']`), selector).toBe(true);
+    }
+  });
 });
 it('rejects unregistered styles on write and resolves them to Illustration on read', () => {
   expect(validateThemePatch({ artStyle: 'vaporwave' }, legacyTheme).ok).toBe(false);
