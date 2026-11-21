@@ -47,7 +47,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
    - Lý do: tấm bảng treo là dấu riêng của DateBoard ở mọi world (spec 18/11, §3). Nó cũng là đích mà intro bay tới (spec intro, §2).
    - Hình dung: một tấm bảng đen có hoa văn trắng, treo bằng hai nhánh hồng gai trước bức tranh tràn màn hình. Jue sẽ thấy nó trong mock trang chủ bản 2.
 3. **Tranh trong tranh là đen trắng tuyệt đối.** Nơ của Minthư cũng đen trắng (khác manga, nơi nơ có màu đỏ rượu). Nhờ vậy, màu Jue chọn không bao giờ đụng với một màu đỏ cố định vẽ chết trong tranh.
-4. **Mascot thấy rõ mặt và đúng mặt hai bạn**, như bộ manga. Các bức tranh lớn (trang chủ, đầu trang hành trình) giữ cách vẽ hai bạn nhìn nghiêng hoặc sau lưng để giữ không khí, như mock C.
+4. ~~Mascot thấy rõ mặt và đúng mặt hai bạn~~. **Thay bằng quyết định của Jue ngày 21/11 (mục 8):** mascot và mọi bức tranh đều **không lộ mặt**. Hai bạn là dáng tối ngược sáng, nhận ra qua tóc, nơ, kính và áo.
 5. **Tranh theo kiểu chặng chỉ hiện ở chặng đang diễn ra**, thành một khung tranh nhỏ ngay trên dòng của chặng đó. Các chặng khác chỉ có chữ trên nền đen. Cách này giữ đúng nhịp của mock C và làm chặng hiện tại nổi bật.
 6. **Câu "lore"** là một dòng chữ nghiêng nhỏ dưới mỗi chặng, kiểu mô tả vật phẩm trong game souls, ví dụ "Gai nào cũng không giữ nổi bước chân người đến đón."
    - Mỗi kiểu chặng có một kho câu viết sẵn (ít nhất 6 câu).
@@ -444,7 +444,7 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
-| Mascot Minthư và Jue | 12 | Theo 12 `ArtKey` hiện có, 640×640, nền trong suốt. Riêng `hug` vẽ thành tư thế valse: Jue đỡ Minthư đang xoay. Brief vẽ: `docs/superpowers/art/gothic-mascots-brief.md`. |
+| Mascot Minthư và Jue | 12 | Theo 12 `ArtKey` hiện có, cài ở 640×640. Mép tranh được làm mờ thành trong suốt khi cài, nên trên nền đen trông như tranh liền nền và vẫn qua `verify-art` (plan, ruling 1). Tư thế theo brief bản 3: `docs/superpowers/art/gothic-mascots-brief.md`. |
 | Tranh trang chủ | 1 | Bản hoàn chỉnh của `c.jpg` (hành lang hồng gai, hai bạn khiêu vũ), dọc 1024×1536, chừa vùng tối trên và dưới cho chữ. |
 | Đầu trang hành trình | 1 | Bản hoàn chỉnh của `c-v.jpg` (đôi tay, vòng hồng gai), chừa giữa vòng cho ngày. |
 | Tranh theo kiểu chặng | 5 | Ăn uống, di chuyển, chính, thư giãn, bất ngờ. Khổ ngang, hai bạn trong cảnh gothic tương ứng. |
@@ -484,10 +484,10 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
 | 0–0,8 s | Màn đen. Một nhánh gai trắng tự vẽ ngang màn hình. |
 | 0,8–1,6 s | Gai uốn thành những vòm cửa. |
 | 1,6–2,6 s | Từng đoá hồng nở dọc các vòm. |
-| 2,6–3,6 s | Hai bạn (tư thế `hug`, valse) hiện ra giữa vòm. Cánh hoa bay, dòng chữ lớn "Lời thề dưới hoa hồng". |
+| 2,6–3,6 s | Hai bạn hiện ra giữa vòm, là mảnh cắt điệu valse của tranh trang chủ, như mock bản 2. Tư thế `hug` mới là ôm trong áo choàng, không còn là valse. Cánh hoa bay, dòng chữ lớn "Lời thề dưới hoa hồng". |
 | 3,6–4,2 s | Tấm bảng hẹn hạ xuống giữa vòng hoa và đứng yên. |
 
-- Gai, vòm và hoa đều vẽ bằng SVG. Ảnh duy nhất trong intro là mascot.
+- Gai, vòm và hoa đều vẽ bằng SVG. Ảnh duy nhất trong intro là mảnh cắt điệu valse từ tranh trang chủ.
 - Khi bật giảm chuyển động: bỏ qua cả cảnh và vào thẳng trang chủ, như intro chung của mọi world đang làm. Không cần đường khởi động riêng cho gothic.
 
 ## 10. Cách làm trong code (cách A)
