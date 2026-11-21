@@ -37,4 +37,4 @@ exports[`existing navigation chrome outside Anime > keeps retro header markup an
 
 exports[`existing navigation chrome outside Anime > keeps the shared notification and world stylesheet loading unchanged 1`] = `"e42afdf5d1c179e26caf8c637bf10fee462c3799e3465470c9e2077504feb6a8"`;
 
-exports[`existing navigation chrome outside Anime > keeps the shared notification and world stylesheet loading unchanged 2`] = `"104268ed9cd5611d811c659935413fe9bf9991c63808d1456801b8551e31b534"`;
+exports[`existing navigation chrome outside Anime > keeps the shared notification and world stylesheet loading unchanged 2`] = `"72424337a780581caa8f90e974abebff8c0f8653768304d57ebdcf088cdd0936"`;

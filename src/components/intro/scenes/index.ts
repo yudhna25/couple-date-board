@@ -7,6 +7,7 @@ export const SCENE_LOADERS: Partial<Record<ArtStyle, () => Promise<IntroScene>>>
   cyberpunk: () => import('./cyberpunk').then((m) => m.scene),
   retro: () => import('./retro').then((m) => m.scene),
   lollipop: () => import('./lollipop').then((m) => m.scene),
+  gothic: () => import('./gothic').then((m) => m.scene),
 };
 
 export async function loadScene(world: ArtStyle): Promise<IntroScene | null> {

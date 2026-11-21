@@ -5,6 +5,7 @@ import { cyberpunkWorld } from './cyberpunk/world';
 import { retroWorld } from './retro/world';
 import { lollipopWorld } from './lollipop/world';
 import { pixelWorld } from './pixel/world';
+import { gothicWorld } from './gothic/world';
 // @world-imports
 import type { IntroSignature, WorldPack } from './types';
 
@@ -24,6 +25,7 @@ export const WORLD_PACKS: readonly WorldPack[] = [
   retroWorld,
   lollipopWorld,
   pixelWorld,
+  gothicWorld,
   // @world-list
 ];
 

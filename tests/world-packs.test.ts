@@ -14,8 +14,8 @@ const legacyTheme: ThemeConfig = {
   fontPair: 'playful', applyScope: 'both', lowScoreThreshold: 6,
 };
 
-it('registers the six built-in worlds first, in picker order', () =>
-  expect(WORLD_PACKS.map(w => w.id).slice(0, 6)).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel']));
+it('registers the seven built-in worlds first, in picker order', () =>
+  expect(WORLD_PACKS.map(w => w.id).slice(0, 7)).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel', 'gothic']));
 it.each(WORLD_PACKS.map(w => [w.id, w] as const))('%s has every token after merge', (_id, w) => {
   const vars = getArtWorld(w.id).vars;
   for (const key of ARTWORLD_TOKEN_KEYS) expect(vars[key], key).toBeTruthy();
@@ -76,6 +76,7 @@ const EXPECTED_INTRO_SIGNATURES: Record<string, IntroSignature> = {
   retro: { board: 'crt', enter: 'roll', toss: 'double', run: 'skate', particle: 'note', overshoot: 0.08, squash: 0.1, steps: 0 },
   lollipop: { board: 'bubble', enter: 'bounce', toss: 'jelly', run: 'skip', particle: 'candy', overshoot: 0.16, squash: 0.24, steps: 0 },
   pixel: { board: 'drop', enter: 'step', toss: 'step', run: 'sprite', particle: 'coin', overshoot: 0, squash: 0, steps: 4 },
+  gothic: { board: 'drop', enter: 'step', toss: 'step', run: 'glide', particle: 'petal', overshoot: 0, squash: 0, steps: 0 },
 };
 
 it.each(WORLD_PACKS.map(w => [w.id] as const))('%s resolves its declared IntroSignature', (id) => {

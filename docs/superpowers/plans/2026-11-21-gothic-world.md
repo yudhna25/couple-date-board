@@ -236,7 +236,13 @@ it('ships every scene painting and credits every sound', () => {
 
 ---
 
-### Task 3: Thorns, roses, icons and frames
+### Task 3: Thorns, roses, icons and frames (and the intro scene, moved up from Task 12)
+
+> **Execution ruling (21/11):** registering `gothic` in Task 1 makes two existing suites demand its parts at once:
+> - `world-packs` wants 12 mascots on disk;
+> - `intro-scenes` wants a scene loader for every `introScript: 'scene'` world.
+>
+> So Tasks 1–3 commit together as the first green checkpoint, and the **intro scene part of Task 12 is done here**, since it uses this task's thorn geometry. Its spec, test and implementation are the ones written under Task 12.
 
 **Files:**
 - Create:

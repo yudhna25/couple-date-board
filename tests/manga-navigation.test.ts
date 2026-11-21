@@ -28,7 +28,8 @@ function navigation(artStyle: string, viewerId: keyof typeof partners) {
 const digest = (value: string) => createHash('sha256').update(value.replaceAll('\r\n', '\n')).digest('hex');
 
 describe('existing navigation chrome outside Anime', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps %s header markup and styles byte for byte', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps %s header markup and styles byte for byte', (style) => {
     const markup = navigation(style, 'partner_a') + navigation(style, 'partner_b');
     const css = readFileSync(`src/worlds/${style}/skin.css`, 'utf8');
     expect({ markup: digest(markup), css: digest(css) }).toMatchSnapshot();

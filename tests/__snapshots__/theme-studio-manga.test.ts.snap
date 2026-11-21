@@ -1,11 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Theme studio in the manga world > keeps the cyberpunk theme studio markup byte for byte 1`] = `"3aa35633afb201fb732e2eda74f1f18432417f065af679bc5af20e5a83d3e5a7"`;
+exports[`Theme studio in the manga world > keeps the cyberpunk theme studio markup byte for byte 1`] = `"53cfa3c5cf39796c8b105361b897567e88ed9548ffd5b10322441dbdb586f9d2"`;
 
-exports[`Theme studio in the manga world > keeps the illustration theme studio markup byte for byte 1`] = `"28fb5f26a04177682e8630e2c64f6e13b77ebf7cd56fe36a1e9ea22a114b5712"`;
+exports[`Theme studio in the manga world > keeps the illustration theme studio markup byte for byte 1`] = `"e137ce059a079a3aa59ec29fb5da3b6823d01b84228481875f956b5851f96a5d"`;
 
-exports[`Theme studio in the manga world > keeps the lollipop theme studio markup byte for byte 1`] = `"7b317acd5c42ee980cc8e62a975dcbc0ffdd4e16f9b76a9ff0982fb1b349d2c3"`;
+exports[`Theme studio in the manga world > keeps the lollipop theme studio markup byte for byte 1`] = `"d9f763d482db68a658b04f02fccff0383a913d46ede5411a9c637181a4275da5"`;
 
-exports[`Theme studio in the manga world > keeps the pixel theme studio markup byte for byte 1`] = `"3856862edc4c2e7043b3b8acc69c01db3abb7aa4045a4edf7057f3653a8c96d6"`;
+exports[`Theme studio in the manga world > keeps the pixel theme studio markup byte for byte 1`] = `"c9ed1152741fb7b3aba4e25619b793de749b880ba05ae18ae8fc36e74ba206a0"`;
 
-exports[`Theme studio in the manga world > keeps the retro theme studio markup byte for byte 1`] = `"0d59ced3a65cfb24e6d2af165d1ebce72222cb0762a532ec1dea854ff5eafd55"`;
+exports[`Theme studio in the manga world > keeps the retro theme studio markup byte for byte 1`] = `"eac9b353f85a630e9b649a892875e2a93639b9f4dd7aab2fdae531c8a2d38583"`;

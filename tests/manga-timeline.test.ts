@@ -35,7 +35,8 @@ function timeline(props: Partial<React.ComponentProps<typeof LiveTimeline>> = {}
 }
 
 describe('Anime day', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('preserves the complete %s timeline markup', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('preserves the complete %s timeline markup', (style) => {
     const stages = [
       stage('Đón em', 'move', 8),
       { ...stage('Bảo tàng', 'main', 9), description: 'Nhớ mang nước', mapUrl: 'https://maps.example/1',

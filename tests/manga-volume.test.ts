@@ -71,7 +71,8 @@ function renderBook(artStyle: string) {
 }
 
 describe('existing Scrapbook outside Anime', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s scrapbook and book markup byte for byte', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps the %s scrapbook and book markup byte for byte', (style) => {
     const markup = [
       renderScrapbook(style, [], {}),
       renderScrapbook(style, [dateOne], {}),

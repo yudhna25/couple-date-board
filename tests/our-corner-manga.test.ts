@@ -62,7 +62,8 @@ describe('Đôi mình in Anime / Manga', () => {
   });
 
   it('preserves exact markup in the other worlds', () => {
-    expect(Object.fromEntries(ART_STYLES.filter((world) => world !== 'anime').map((world) => [world,
+    // gothic branches on its own; see tests/gothic-*.test.*
+    expect(Object.fromEntries(ART_STYLES.filter((world) => world !== 'anime' && world !== 'gothic').map((world) => [world,
       (['partner_a', 'partner_b'] as const).map((viewer) => createHash('sha256')
         .update(render(world, viewer, viewer === 'partner_b')).digest('hex')),
     ]))).toMatchSnapshot();

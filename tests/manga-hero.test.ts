@@ -48,7 +48,8 @@ function render(time: string, props: Partial<React.ComponentProps<typeof Hanging
 }
 
 describe('existing hanging boards outside Anime', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s hero markup byte for byte', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps the %s hero markup byte for byte', (style) => {
     const markup = [
       render('08:30', { heroDates: [] }, style),
       render('08:30', { heroDates: [date, next] }, style),

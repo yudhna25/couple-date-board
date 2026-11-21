@@ -1,7 +1,7 @@
 import type { FontPair, PalettePreset } from '@/types/domain';
 
 export type AccentPresets = Partial<Record<Exclude<PalettePreset, 'custom'>, { label: string; hot: string }>>;
-import type { ArtColorToken, WorldToken } from './art-worlds';
+import type { ArtColorToken, ArtKey, WorldToken } from './art-worlds';
 
 export type WorldTokenKey = WorldToken | '--font-jp' | '--font-num';
 export const ARTWORLD_TOKEN_KEYS: readonly WorldToken[] = [
@@ -52,6 +52,7 @@ export interface WorldPack {
   tokens?: Partial<Record<WorldTokenKey, string>>;
   mascots: 'illustration' | 'pack';
   mascotSize?: number;
+  mascotAlts?: Partial<Record<ArtKey, string>>;
   /** Bump when a world's mascot files are redrawn: art is cached for a week under the same URL. */
   mascotVersion?: number;
   /** Offers the device-local "readable body" switch in the Theme tab. */

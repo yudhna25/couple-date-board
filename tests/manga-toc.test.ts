@@ -57,7 +57,8 @@ function renderQueue(artStyle: string, viewerId: PartnerId = 'partner_a', dates:
 }
 
 describe('existing CreatedDatesQueue outside Anime', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s queue markup byte for byte', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps the %s queue markup byte for byte', (style) => {
     const markup = [
       renderQueue(style, 'partner_a', []),
       renderQueue(style, 'partner_a'),

@@ -1,0 +1,92 @@
+:root[data-art-style='gothic'] .ui-icon { stroke-width: 1.25; }
+
+:root[data-art-style='gothic'] .world-frame-sign {
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+}
+
+:root[data-art-style='gothic'] .gothic-sign-frame,
+:root[data-art-style='gothic'] .gothic-sign-frame .sign-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-sign-frame rect,
+:root[data-art-style='gothic'] .gothic-sign-frame .corner {
+  fill: none;
+  stroke: #e6e6e6;
+  stroke-width: 1;
+}
+:root[data-art-style='gothic'] .gothic-sign-frame rect { vector-effect: non-scaling-stroke; }
+:root[data-art-style='gothic'] .gothic-sign-frame .thin { stroke: rgba(255, 255, 255, .4); }
+:root[data-art-style='gothic'] .gothic-sign-frame .corner { position: absolute; width: 22px; height: 22px; }
+:root[data-art-style='gothic'] .gothic-sign-frame .tl { left: 2px; top: 2px; }
+:root[data-art-style='gothic'] .gothic-sign-frame .tr { right: 2px; top: 2px; transform: scaleX(-1); }
+:root[data-art-style='gothic'] .gothic-sign-frame .bl { left: 2px; bottom: 2px; transform: scaleY(-1); }
+:root[data-art-style='gothic'] .gothic-sign-frame .br { right: 2px; bottom: 2px; transform: scale(-1, -1); }
+
+:root[data-art-style='gothic'] .world-frame-sheet-head {
+  --sheet-frame-left: 0;
+  --sheet-frame-bottom: -18px;
+  display: flex;
+  justify-content: center;
+}
+:root[data-art-style='gothic'] .gothic-sheet-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(240px, 70%);
+}
+:root[data-art-style='gothic'] .gothic-sheet-rule::before,
+:root[data-art-style='gothic'] .gothic-sheet-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65));
+}
+:root[data-art-style='gothic'] .gothic-sheet-rule::after { transform: scaleX(-1); }
+:root[data-art-style='gothic'] .gothic-sheet-rule .rose { width: 18px; height: 18px; flex: none; }
+
+:root[data-art-style='gothic'] .rose .r-open path,
+:root[data-art-style='gothic'] .rose .r-bud path,
+:root[data-art-style='gothic'] .rose .stem {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+:root[data-art-style='gothic'] .rose .r-open .p { fill: #0b0b0b; stroke: #ececec; stroke-width: .85; }
+:root[data-art-style='gothic'] .rose .r-core { fill: none; stroke: #ececec; stroke-width: .8; }
+:root[data-art-style='gothic'] .rose .r-bud .p { fill: #0b0b0b; stroke: #d6d6d6; stroke-width: .85; }
+:root[data-art-style='gothic'] .rose .r-bud .s,
+:root[data-art-style='gothic'] .rose .stem { fill: none; stroke: #d6d6d6; stroke-width: .85; }
+:root[data-art-style='gothic'] .rose .r-glow { opacity: 0; }
+:root[data-art-style='gothic'] .rose stop { stop-color: var(--hot); }
+:root[data-art-style='gothic'] .rose[data-state='bud'] .r-open,
+:root[data-art-style='gothic'] .rose[data-state='bud-lit'] .r-open { opacity: 0; }
+:root[data-art-style='gothic'] .rose[data-state='open'] .r-bud,
+:root[data-art-style='gothic'] .rose[data-state='now'] .r-bud,
+:root[data-art-style='gothic'] .rose[data-state='black'] .r-bud { opacity: 0; }
+:root[data-art-style='gothic'] .rose[data-state='bud-lit'] .r-bud .p { fill: var(--hot); stroke: #000; }
+:root[data-art-style='gothic'] .rose[data-state='now'] .r-open .p { fill: var(--hot); stroke: #170307; stroke-width: .7; }
+:root[data-art-style='gothic'] .rose[data-state='now'] .r-core { stroke: #170307; }
+:root[data-art-style='gothic'] .rose[data-state='now'] .r-glow,
+:root[data-art-style='gothic'] .rose[data-state='bud-lit'] .r-glow { opacity: 1; }
+:root[data-art-style='gothic'] .rose[data-state='black'] .r-open .p { fill: #000; stroke: #6a6a6a; }
+:root[data-art-style='gothic'] .rose[data-state='black'] .r-core { stroke: #6a6a6a; }
+:root[data-art-style='gothic'] .rose .p { transition: fill .6s ease, stroke .6s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic'] .breathe .r-glow circle {
+    animation: gothic-rose-breathe 2s ease-in-out infinite alternate;
+    transform-origin: 0 -4px;
+    transform-box: view-box;
+    transform: scale(.8);
+    opacity: .55;
+  }
+}
+@keyframes gothic-rose-breathe {
+  to { transform: scale(1.15); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] .rose .p { transition: none; }
+}

@@ -1,0 +1,78 @@
+{
+  "style": "gothic",
+  "source": "docs/superpowers/art/gothic-mascots-v3",
+  "assets": [
+    {
+      "art": "greet",
+      "width": 640,
+      "height": 640,
+      "bytes": 100242
+    },
+    {
+      "art": "hug",
+      "width": 640,
+      "height": 640,
+      "bytes": 99038
+    },
+    {
+      "art": "love",
+      "width": 640,
+      "height": 640,
+      "bytes": 78060
+    },
+    {
+      "art": "shy",
+      "width": 640,
+      "height": 640,
+      "bytes": 98162
+    },
+    {
+      "art": "sulk",
+      "width": 640,
+      "height": 640,
+      "bytes": 81030
+    },
+    {
+      "art": "selfie",
+      "width": 640,
+      "height": 640,
+      "bytes": 90808
+    },
+    {
+      "art": "cheers",
+      "width": 640,
+      "height": 640,
+      "bytes": 75678
+    },
+    {
+      "art": "adventure",
+      "width": 640,
+      "height": 640,
+      "bytes": 104896
+    },
+    {
+      "art": "girl",
+      "width": 640,
+      "height": 640,
+      "bytes": 89602
+    },
+    {
+      "art": "boy",
+      "width": 640,
+      "height": 640,
+      "bytes": 70726
+    },
+    {
+      "art": "girlFace",
+      "width": 640,
+      "height": 640,
+      "bytes": 72680
+    },
+    {
+      "art": "boyFace",
+      "width": 640,
+      "height": 640,
+      "bytes": 62790
+    }
+  ]
+}

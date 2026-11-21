@@ -34,9 +34,9 @@ describe('Theme studio in the manga world', () => {
 
   it('lists the Anime world card first only while Anime is shown, keeping ART_STYLES order elsewhere', () => {
     const cardOrder = (html: string) => [...html.matchAll(/<label[^>]*data-art-style="([^"]+)"/g)].map((m) => m[1]);
-    expect(cardOrder(render('anime'))).toEqual(['anime', 'illustration', 'cyberpunk', 'retro', 'lollipop', 'pixel']);
-    for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop']) {
-      expect(cardOrder(render(world)), world).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel']);
+    expect(cardOrder(render('anime'))).toEqual(['anime', 'illustration', 'cyberpunk', 'retro', 'lollipop', 'pixel', 'gothic']);
+    for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop', 'gothic']) {
+      expect(cardOrder(render(world)), world).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel', 'gothic']);
     }
   });
 
@@ -45,7 +45,7 @@ describe('Theme studio in the manga world', () => {
     expect(html).toContain('Mặc định · Noto Serif');
     expect(html).not.toContain('Font của style · Noto Serif');
     expect(html).toContain('Xem lại intro');
-    expect(html.match(/name="art-world"/g)).toHaveLength(6);
+    expect(html.match(/name="art-world"/g)).toHaveLength(7);
     expect(html.match(/name="palette"/g)).toHaveLength(5);
     expect(html.match(/name="font"/g)).toHaveLength(3);
     expect(html).toContain('Chữ trên ruy-băng');
@@ -73,7 +73,8 @@ describe('Theme studio in the manga world', () => {
     }
   });
 
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s theme studio markup byte for byte', (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps the %s theme studio markup byte for byte', (style) => {
     const html = [
       render(style),
       renderToStaticMarkup(React.createElement(ThemeStudioView, {

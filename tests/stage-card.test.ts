@@ -23,7 +23,8 @@ const html = (artStyle: string) => renderToStaticMarkup(React.createElement(ArtW
 }));
 
 describe('StageCard extraction', () => {
-  it.each(ART_STYLES.filter((style) => style !== 'anime'))('keeps the %s stage cards byte-identical to the existing fixture', async (style) => {
+  // gothic branches on its own; see tests/gothic-*.test.*
+  it.each(ART_STYLES.filter((style) => style !== 'anime' && style !== 'gothic'))('keeps the %s stage cards byte-identical to the existing fixture', async (style) => {
     // The page-timeline panel wrapper and pose thumbnail sit around each card; the cards themselves stay byte-identical.
     const cards = html(style).replace(/<div class="tl-panel" data-panel="(?:wide|narrow)">/g, '').replace(/<img[^>]*tl-pose[^>]*\/><\/div>/g, '');
     expect(cards).toBe(readFileSync(FIXTURE, 'utf8'));

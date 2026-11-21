@@ -97,6 +97,7 @@ describe('world theme resolution', () => {
     expect(signatures).toMatchInlineSnapshot(`
       {
         "cyberpunk": "f359e9aba166ff73e7c2c5ba471617e5a6b0dcd7f31a0a290d110ca1a1a2ac0d",
+        "gothic": "3360dae08798f63c00b9a33d9c8a0f60e24541d6c4703e38b0713f41177c28ca",
         "illustration": "8fb4f2a775b75a40076940ac7dc4c2843d55bc5435bb5d057a41cac2093d6eb7",
         "lollipop": "30d028936866d3e071ab61dd48036c9b095ce5142016b7bff2d640b8ca70e4d3",
         "pixel": "75de448c64c7eb9179579f9b5128bafcf820de7551f23506c8ff0592e6552c96",
@@ -258,11 +259,12 @@ describe('Studio drafts', () => {
     expect(themesEqual(submitted, incoming)).toBe(true);
   });
 
-  it('renders six named radio previews, a live scene, and optional intro replay', () => {
+  it('renders seven named radio previews, a live scene, and optional intro replay', () => {
     const html = renderToStaticMarkup(React.createElement(ThemeStudioView, {
       theme: legacy, onSaveTheme: async () => {}, onPreviewTheme: () => {}, onReplayIntro: () => {},
     }));
-    expect(html.match(/name="art-world"/g)).toHaveLength(6);
+    expect(html.match(/name="art-world"/g)).toHaveLength(7);
+    expect(html).toContain('data-art-style="gothic"');
     expect(html).toContain('Anime / Manga');
     expect(html).toContain('Minthư × Jue');
     expect(html).toContain('Xem lại intro');

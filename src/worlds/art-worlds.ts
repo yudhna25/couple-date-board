@@ -56,21 +56,28 @@ export const DEFAULT_ART_STYLE: ArtStyle = 'illustration';
 export const ART_STYLES: readonly ArtStyle[] = WORLD_PACKS.map((pack) => pack.id);
 
 function defineWorld(pack: (typeof WORLD_PACKS)[number]): ArtWorld {
+  const shadows = softShadows(pack.id === 'cyberpunk' ? '#000000' : pack.colors['--ink']);
+  // Gothic supplies transparent shadows so shared lists can still draw their selection rings.
+  if (pack.id === 'gothic') {
+    for (const key of Object.keys(shadows) as ShadowToken[]) {
+      const own = pack.tokens?.[key];
+      if (own !== undefined) shadows[key] = own;
+    }
+  }
   const art = pack.mascots === 'illustration' ? ILLUSTRATION_ART : Object.fromEntries(
     (Object.keys(ILLUSTRATION_ART) as ArtKey[]).map((key) => [key, {
       src: `/chars/worlds/${pack.id}/${key}.webp${pack.mascotVersion ? `?v=${pack.mascotVersion}` : ''}`, w: pack.mascotSize ?? 512, h: pack.mascotSize ?? 512,
-      alt: `${pack.id === 'anime'
+      alt: `${pack.mascotAlts?.[key] ?? (pack.id === 'anime'
         // The Anime mascots are drawn as the couple themselves.
         ? ILLUSTRATION_ART[key].alt.replace(/Cặp đôi/g, 'Minthư và Jue').replace(/Cô gái|cô gái/g, 'Minthư').replace(/Chàng trai|chàng trai/g, 'Jue')
-        : ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Cặp đôi')} · ${pack.label}`,
+        : ILLUSTRATION_ART[key].alt.replace(/Minthư và Jue/g, 'Cặp đôi'))} · ${pack.label}`,
     }]),
   ) as Record<ArtKey, ArtAsset>;
   return {
     id: pack.id, label: pack.label, description: pack.description, paletteLabel: pack.paletteLabel,
     paletteScope: pack.paletteScope ?? 'all', accentPresets: pack.accentPresets ?? {},
     fontPair: pack.fontPair, fonts: pack.fonts, readableToggle: pack.readableToggle === true, art,
-    vars: { ...DEFAULT_TOKENS, ...pack.tokens, ...pack.colors,
-      ...softShadows(pack.id === 'cyberpunk' ? '#000000' : pack.colors['--ink']),
+    vars: { ...DEFAULT_TOKENS, ...pack.tokens, ...pack.colors, ...shadows,
       '--font-display': pack.tokens?.['--font-display'] ?? DEFAULT_TOKENS['--font-display'],
       '--font-sans': pack.tokens?.['--font-sans'] ?? DEFAULT_TOKENS['--font-sans'] },
   };

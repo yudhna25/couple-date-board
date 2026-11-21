@@ -5,6 +5,7 @@ import cyberpunkUi from './cyberpunk/ui';
 import retroUi from './retro/ui';
 import lollipopUi from './lollipop/ui';
 import pixelUi from './pixel/ui';
+import gothicUi from './gothic/ui';
 // @world-imports
 
 export const ICON_NAMES = [
@@ -29,6 +30,7 @@ export const WORLD_UI: Record<string, WorldUi> = {
   retro: retroUi,
   lollipop: lollipopUi,
   pixel: pixelUi,
+  gothic: gothicUi,
   // @world-list
 };
 
