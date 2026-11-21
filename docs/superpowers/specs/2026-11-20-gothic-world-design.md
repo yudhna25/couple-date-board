@@ -433,7 +433,7 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 > - **Bản hoàn chỉnh (21/11, chờ Jue duyệt):** 12 hình 1024×1024. Bản lưu (webp) ở `docs/superpowers/art/gothic-mascots-v3/`.
 >   - Kiểm tra máy đạt: đúng kích thước, đen trắng tuyệt đối, mép đen.
 >   - `sulk` đã vẽ lại thành cảnh chung ô.
->   - `love` đã thêm gọng kính và tóc ngắn cho Jue.
+>   - `love`: Jue để tóc ngắn, **không kính**. Jue chọn bản này ngày 21/11, vì kính trong dáng nghiêng sát mặt trông không tự nhiên. Jue vẫn đeo kính ở `boy` và `boyFace`.
 >   - Cài vào `public/chars/worlds/gothic/` thuộc phần triển khai (cần đăng ký world gothic trong code).
 
 | Tranh | Số lượng | Ghi chú |
