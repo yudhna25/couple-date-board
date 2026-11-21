@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useArtStyle } from '@/components/ArtWorldProvider';
+import { deleteChapter, GothicChapters } from '@/components/gothic/GothicChapters';
 import { MangaInk } from '@/components/manga/MangaInk';
 import { ConfirmSheet } from '@/components/Sheet';
 import { MangaChapter, mangaChapters } from '@/components/tab1-current/MangaTitlePage';
@@ -18,17 +19,19 @@ import {
   INTIMACY_LABELS,
   PartnerId,
   PartnerProfile,
+  TrashedDate,
 } from '@/types/domain';
 import manifest from '@/worlds/anime/panels.manifest.json';
 import './history-manga.css';
 
-interface CreatedDatesQueueProps {
+export interface CreatedDatesQueueProps {
   dates: DatePlan[];
   viewerId: PartnerId;
   partners: Record<PartnerId, PartnerProfile>;
   nowMs: number;
   onEditDate: (date: DatePlan) => void;
   onDeleteDate: (dateId: string) => Promise<void> | void;
+  trash?: TrashedDate[];
 }
 
 export function CreatedDatesQueue({
@@ -38,8 +41,12 @@ export function CreatedDatesQueue({
   nowMs,
   onEditDate,
   onDeleteDate,
+  trash,
 }: CreatedDatesQueueProps) {
-  const anime = useArtStyle() === 'anime';
+  const artStyle = useArtStyle();
+  const anime = artStyle === 'anime';
+  const gothic = artStyle === 'gothic';
+  const chapterList = useRef<HTMLOListElement>(null);
   const [confirmTarget, setConfirmTarget] = useState<DatePlan | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -68,7 +75,13 @@ export function CreatedDatesQueue({
       onConfirm={async () => {
         setDeleting(true);
         try {
-          await onDeleteDate(confirmTarget.id);
+          if (gothic) {
+            await deleteChapter(chapterList.current, confirmTarget.id, onDeleteDate);
+          } else {
+            await onDeleteDate(confirmTarget.id);
+          }
+        } catch (error) {
+          if (!gothic) throw error; // The app already displays a toast for a failed delete.
         } finally {
           setDeleting(false);
           setConfirmTarget(null);
@@ -76,6 +89,16 @@ export function CreatedDatesQueue({
       }}
     />
   );
+
+  if (gothic) {
+    return (
+      <>
+        <GothicChapters dates={upcomingQueue} viewerId={viewerId} partners={partners} nowMs={nowMs}
+          onEditDate={onEditDate} onRequestDelete={setConfirmTarget} trash={trash} listRef={chapterList} />
+        {confirmDialog}
+      </>
+    );
+  }
 
   if (anime) {
     return (

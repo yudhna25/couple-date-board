@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Intro } from '@/components/intro/Intro';
+import { GothicBanner } from '@/components/gothic/GothicBanner';
 import { GothicLoader } from '@/components/gothic/GothicLoader';
 import { reducedMotion } from '@/components/gothic/motion';
 import { gothicSound } from '@/components/gothic/sound';
@@ -28,6 +29,8 @@ import { resolveArtStyle } from '@/lib/art-worlds';
 import { parseIntroMemory, serializeIntroMemory } from '@/lib/intro-memory';
 import { SEED_THEME } from '@/lib/seed-data';
 import { burstHearts } from '@/lib/hearts';
+import type { GothicMoment } from '@/lib/gothic-moments';
+import { defaultScrapPage } from '@/lib/scrapbook';
 import { resolveDateState, selectHeroDates } from '@/lib/time';
 import {
   CreateDateInput,
@@ -53,6 +56,7 @@ export default function CoupleDateBoardApp() {
   const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(undefined);
   const gothic = previewStyle === 'gothic';
   const [gothicBloomKey, setGothicBloomKey] = useState<string | null>(null);
+  const [gothicRated, setGothicRated] = useState<GothicMoment | null>(null);
   const [gothicBoard, setGothicBoard] = useState<'ready' | 'loading' | 'failed'>('ready');
   const boardLoaded = useRef(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
@@ -490,6 +494,8 @@ export default function CoupleDateBoardApp() {
         />
       )}
 
+      {gothic && gothicRated && <GothicBanner moment={gothicRated} onDone={() => setGothicRated(null)} />}
+
       {toastMessage && (
         <div role="status" aria-live="polite" className="app-toast" data-error={gothic && toastError ? '' : undefined}>
           {gothic && toastError ? <span className="gothic-toast-error">{toastMessage}</span> : toastMessage}
@@ -521,6 +527,7 @@ export default function CoupleDateBoardApp() {
               nowMs={nowMs}
               onRateDateClick={(d) => setRatingTargetDate(d)}
               onGothicBloomKey={setGothicBloomKey}
+              hideGothicMoment={!!gothicRated}
               onCreateDateClick={() => {
                 setEditingDate(null);
                 setShowCreateModal(true);
@@ -578,6 +585,7 @@ export default function CoupleDateBoardApp() {
         {activeTab === 'tab2' && (
           <CreatedDatesQueue
             dates={dates}
+            trash={gothic ? trash.items : undefined}
             viewerId={viewerId}
             partners={partners}
             nowMs={nowMs}
@@ -709,9 +717,13 @@ export default function CoupleDateBoardApp() {
             ratings.find((r) => r.dateId === ratingTargetDate.id && r.partnerId === viewerId) || null
           }
           onClose={() => setRatingTargetDate(null)}
-          onSubmitted={async () => {
+          pressPage={gothic ? scrapbook[ratingTargetDate.id] ?? defaultScrapPage(
+            ratingTargetDate, eventLogs, ratings, theme.lowScoreThreshold,
+          ) : undefined}
+          onGothicRated={gothic ? setGothicRated : undefined}
+          onSubmitted={async (showConfirmation = true) => {
             await fetchBoardData(viewerId);
-            showToast('Đã lưu điểm đánh giá buổi hẹn!');
+            if (showConfirmation) showToast('Đã lưu điểm đánh giá buổi hẹn!');
           }}
         />
       )}

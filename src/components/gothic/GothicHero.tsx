@@ -30,7 +30,7 @@ export function GothicHeroArt({ shed }: { shed?: Ref<ShedPetals> }) {
 }
 
 export function GothicHero({
-  heroDates, viewerId, nowMs, selected, partners, onBloomKey,
+  heroDates, viewerId, nowMs, selected, partners, onBloomKey, hideMoment,
 }: {
   heroDates: DatePlan[];
   viewerId: PartnerId;
@@ -38,16 +38,24 @@ export function GothicHero({
   selected?: ResolvedDateState;
   partners?: CoverPartners;
   onBloomKey?: (key: string | null) => void;
+  hideMoment?: boolean;
 }) {
   const [moment, setMoment] = useState<GothicMoment | null>(null);
 
   useEffect(() => {
+    if (hideMoment) {
+      if (moment) {
+        setMoment(null);
+        onBloomKey?.(null);
+      }
+      return;
+    }
     if (moment) return;
     const next = pickMoment(heroDates, viewerId, nowMs, hasRun);
     if (!next) return;
     setMoment(next);
     onBloomKey?.(next.kind === 'stage' ? next.key : null);
-  }, [heroDates, viewerId, nowMs, moment, onBloomKey]);
+  }, [heroDates, viewerId, nowMs, moment, onBloomKey, hideMoment]);
 
   useEffect(() => () => onBloomKey?.(null), [onBloomKey]);
 
@@ -83,7 +91,7 @@ export function GothicHero({
           }
         }}>Xem hành trình</a>
       )}
-      <GothicBanner moment={moment} onDone={() => {
+      <GothicBanner moment={hideMoment ? null : moment} onDone={() => {
         setMoment(null);
         onBloomKey?.(null);
       }} />

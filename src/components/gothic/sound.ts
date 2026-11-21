@@ -102,7 +102,11 @@ class Sound {
     this.bus.gain.value = 0;
     this.pendingFoley?.abort();
     this.pendingFoley = undefined;
-    this.wick?.stop();
+    this.stopWick();
+  }
+
+  stopWick(at?: number): void {
+    this.wick?.stop(at);
     this.wick = undefined;
   }
 
@@ -424,13 +428,11 @@ const ev: Record<GothicSoundEvent, (this: Sound, t: number, ...args: number[]) =
     this.wick = this.foley('wick', t + 0.5, { v: 1, loop: true });
   },
   snuff(t) {
-    this.wick?.stop(t);
-    this.wick = undefined;
+    this.stopWick(t);
     this.foley('snuff', t, { v: 0.8 });
   },
-  undo(t) {
-    this.wick?.stop(t);
-    this.wick = undefined;
+  undo(t, extinguish = 1) {
+    if (extinguish) this.stopWick(t);
     ev.bloom.call(this, t + 0.25);
   },
   create(t) {
@@ -523,6 +525,9 @@ export const gothicSound = {
   play(event: GothicSoundEvent, ...args: number[]): SoundHandle | null {
     if (!engine || !currentPrefs().sound || document.hidden) return null;
     return engine.play(event, ...args);
+  },
+  stopWick(): void {
+    engine?.stopWick();
   },
   setEnabled(on: boolean): void {
     currentPrefs().sound = on;

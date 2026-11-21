@@ -50,6 +50,7 @@ interface HangingSignsHeroProps {
   coupleDates?: DatePlan[];
   partners?: CoverPartners;
   onGothicBloomKey?: (key: string | null) => void;
+  hideGothicMoment?: boolean;
 }
 
 const MAX_SIGNS = 3;
@@ -84,6 +85,7 @@ export function HangingSignsHero({
   coupleDates,
   partners,
   onGothicBloomKey,
+  hideGothicMoment,
 }: HangingSignsHeroProps) {
   const artStyle = useArtStyle();
   const anime = artStyle === 'anime';
@@ -720,7 +722,7 @@ export function HangingSignsHero({
             )}
           </div>
         </div>
-        {gothic && <GothicHero heroDates={heroDates} viewerId={viewerId} nowMs={nowMs} partners={partners} />}
+        {gothic && <GothicHero heroDates={heroDates} viewerId={viewerId} nowMs={nowMs} partners={partners} hideMoment={hideGothicMoment} />}
       </div>
     );
     return gothic ? <section className="hero-block" aria-label="Các buổi hẹn sắp tới">{empty}</section> : empty;
@@ -836,7 +838,7 @@ export function HangingSignsHero({
         </div>
         {anime && art && <MangaSplashArt art={art[1]} partners={partners} />}
         {gothic && <GothicHero heroDates={heroDates} viewerId={viewerId} nowMs={nowMs} selected={selected}
-          partners={partners} onBloomKey={onGothicBloomKey} />}
+          partners={partners} onBloomKey={onGothicBloomKey} hideMoment={hideGothicMoment} />}
       </div>
       {!gothic && <p className="hero-hint">
         {anime ? (

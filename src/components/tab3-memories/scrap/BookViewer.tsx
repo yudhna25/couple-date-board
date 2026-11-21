@@ -7,6 +7,11 @@ import gsap from 'gsap';
 import { useArtStyle } from '@/components/ArtWorldProvider';
 import { worldMotion } from '@/worlds/motion';
 import { CoupleArt } from '@/components/CoupleArt';
+import { GothicBookCover } from '@/components/gothic/GothicBookCover';
+import { Rose } from '@/components/gothic/Rose';
+import { gothicEase, reducedMotion } from '@/components/gothic/motion';
+import { gothicSound } from '@/components/gothic/sound';
+import { burstHearts } from '@/lib/hearts';
 import type { VolumeObi } from '@/lib/manga-volume';
 import { ScrapPage } from '@/types/domain';
 import { MangaVolumeCover } from './MangaVolumeCover';
@@ -25,6 +30,7 @@ interface BookViewerProps {
   /** Open straight to this page (0-based among pages); undefined shows the cover. */
   startPage?: number;
   obi?: VolumeObi | null;
+  openOnMount?: boolean;
   onClose: () => void;
 }
 
@@ -32,9 +38,10 @@ interface BookViewerProps {
  * The whole scrapbook as a book. Each leaf is a two-sided card that rotates around the spine with
  * GSAP; flipped leaves stack on the left, so desktop reads as an open spread and phones as one page.
  */
-export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: BookViewerProps) {
+export function BookViewer({ pages, coupleNames, startPage, obi, openOnMount, onClose }: BookViewerProps) {
   const artStyle = useArtStyle();
   const anime = artStyle === 'anime';
+  const gothic = artStyle === 'gothic';
   const leaves = pages.length + 2; // cover + pages + back cover
   const [cur, setCur] = useState(startPage === undefined ? 0 : startPage + 1);
   const [size, setSize] = useState({ w: 360, h: 480, spread: false });
@@ -43,6 +50,10 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
   const busy = useRef(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const reduced = useRef(false);
+  const turning = useRef<gsap.core.Timeline | null>(null);
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
 
   // Fit a 3:4 page (or a two-page spread on wide screens) inside the viewport.
   useLayoutEffect(() => {
@@ -67,7 +78,7 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
 
   // Place leaves for the starting page, then play the opening.
   useLayoutEffect(() => {
-    reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    reduced.current = gothic ? reducedMotion() : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     leafRefs.current.forEach((el, i) => {
       if (!el) return;
       gsap.set(el, {
@@ -78,7 +89,16 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
       });
     });
     let intro: gsap.core.Tween | null = null;
-    if (!reduced.current && bookRef.current) {
+    const opener = gothic ? document.activeElement as HTMLElement | null : null;
+    const openingSound = gothic && startPage !== undefined
+      ? requestAnimationFrame(() => gothicSound.play('bookOpen')) : undefined;
+    if (gothic) {
+      closeButton.current?.focus({ preventScroll: true });
+      if (!reduced.current && startPage !== undefined) {
+        const shade = leafRefs.current[cur]?.querySelector('.leaf-face.front .leaf-shade');
+        if (shade) intro = gsap.fromTo(shade, { opacity: .85 }, { opacity: 0, duration: .35, ease: gothicEase() });
+      }
+    } else if (!reduced.current && bookRef.current) {
       // fromTo with explicit end values: safe if the effect runs twice (React dev re-mounts).
       intro = gsap.fromTo(
         bookRef.current,
@@ -88,6 +108,9 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
     }
     return () => {
       intro?.kill();
+      turning.current?.kill();
+      if (openingSound !== undefined) cancelAnimationFrame(openingSound);
+      opener?.focus({ preventScroll: true });
       if (bookRef.current) gsap.set(bookRef.current, { clearProps: 'all' });
     };
     // Only on open; later moves animate individually.
@@ -102,25 +125,55 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
       const idx = dir === 1 ? cur : cur - 1;
       const leaf = leafRefs.current[idx];
       if (!leaf) return;
+      if (gothic) {
+        gothicSound.play(cur === 0 ? 'bookOpen' : 'page');
+        if (cur === 0 && leaf.contains(document.activeElement)) {
+          (target < leaves - 1 ? nextButton.current : closeButton.current)?.focus({ preventScroll: true });
+        }
+        if (reducedMotion()) {
+          gsap.set(leaf, { rotationY: dir === 1 ? -180 : 0, autoAlpha: dir === 1 && !size.spread ? 0 : 1 });
+          leafRefs.current.forEach((el, i) => el && gsap.set(el, { zIndex: zFor(i, target) }));
+          setCur(target);
+          return;
+        }
+        leaf.dataset.gothicTurning = '';
+      }
       busy.current = true;
       const shade = leaf.querySelectorAll('.leaf-shade');
-      const d = reduced.current ? 0 : 0.95;
-      gsap
+      // Gothic keeps the approved mock's heavy book: the cover opens in 1.1 s, a page turns in 0.8 s.
+      // (The 350 ms cap covers daily actions such as tabs, ticks and sheets, not turning a page.)
+      const d = gothic ? (cur === 0 ? 1.1 : 0.8) : reduced.current ? 0 : 0.95;
+      const ease = gothic ? gothicEase() : worldMotion(artStyle, reduced.current).ease;
+      const flipLeaf = gsap
         .timeline({
           onComplete: () => {
             busy.current = false;
+            if (gothic) delete leaf.dataset.gothicTurning;
             leafRefs.current.forEach((el, i) => el && gsap.set(el, { zIndex: zFor(i, target) }));
             if (!size.spread && dir === 1) gsap.set(leaf, { autoAlpha: 0 });
           },
         })
         .set(leaf, { zIndex: leaves * 3, autoAlpha: 1 })
-        .to(leaf, { rotationY: dir === 1 ? -180 : 0, duration: d, ease: artStyle === 'illustration' && !reduced.current ? 'power2.inOut' : worldMotion(artStyle, reduced.current).ease }, 0)
-        .fromTo(shade, { opacity: 0 }, { opacity: 0.28, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.in' : worldMotion(artStyle, reduced.current).ease, yoyo: true, repeat: 1 }, 0)
-        .to(leaf, { z: 40, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.out' : worldMotion(artStyle, reduced.current).ease, yoyo: true, repeat: 1 }, 0);
+        .to(leaf, { rotationY: dir === 1 ? -180 : 0, duration: d, ease: artStyle === 'illustration' && !reduced.current ? 'power2.inOut' : ease }, 0)
+        .fromTo(shade, { opacity: 0 }, { opacity: gothic ? 0.85 : 0.28, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.in' : ease, yoyo: true, repeat: 1 }, 0)
+        .to(leaf, { z: gothic ? 16 : 40, duration: d / 2, ease: artStyle === 'illustration' && !reduced.current ? 'power1.out' : ease, yoyo: true, repeat: 1 }, 0);
+      if (gothic) {
+        turning.current = flipLeaf;
+        const firstPageShade = cur === 0 ? leafRefs.current[1]?.querySelector('.leaf-face.front .leaf-shade') : null;
+        if (firstPageShade) flipLeaf.fromTo(firstPageShade, { opacity: .9 }, { opacity: 0, duration: .29, ease }, .06);
+      }
       setCur(target);
     },
-    [cur, leaves, zFor, size.spread, artStyle]
+    [cur, leaves, zFor, size.spread, artStyle, gothic]
   );
+
+  const openFromCover = useRef(flip);
+  openFromCover.current = flip;
+  useEffect(() => {
+    if (!gothic || !openOnMount || startPage !== undefined) return;
+    const frame = requestAnimationFrame(() => openFromCover.current(1));
+    return () => cancelAnimationFrame(frame);
+  }, [gothic, openOnMount, startPage]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -147,7 +200,7 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
         <span className="book-count tabular-nums" aria-live="polite">
           {label}
         </span>
-        <button type="button" className="sheet-close" onClick={onClose} aria-label="Đóng sách">
+        <button type="button" className="sheet-close" ref={gothic ? closeButton : undefined} onClick={onClose} aria-label="Đóng sách">
           <Icon name="close" size={18} />
         </button>
       </header>
@@ -162,8 +215,24 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
           swipe.current = null;
           if (!s) return;
           const dx = e.clientX - s.x;
-          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - s.y)) flip(dx < 0 ? 1 : -1);
+          const dy = e.clientY - s.y;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            lastTap.current = null;
+            flip(dx < 0 ? 1 : -1);
+          } else if (gothic && e.isPrimary && e.button === 0 && Math.hypot(dx, dy) < 14
+              && e.target instanceof Element && e.target.closest('.scrap-page')) {
+            const now = performance.now();
+            const last = lastTap.current;
+            if (last && now - last.at < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+              gothicSound.play('dbl');
+              void burstHearts(e.clientX, e.clientY, 14);
+              lastTap.current = null;
+            } else {
+              lastTap.current = { x: e.clientX, y: e.clientY, at: now };
+            }
+          }
         }}
+        onPointerCancel={gothic ? () => { swipe.current = null; lastTap.current = null; } : undefined}
       >
         <div
           ref={bookRef}
@@ -182,7 +251,11 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
             >
               <div className="leaf-face front">
                 {i === 0 ? (
-                  anime ? (
+                  gothic ? (
+                    <div className="gothic-leaf-cover" inert={cur !== 0}>
+                      <GothicBookCover coupleNames={coupleNames} pageCount={pages.length} onOpen={() => flip(1)} />
+                    </div>
+                  ) : anime ? (
                     <div className="book-cover is-manga-cover">
                       <MangaVolumeCover coupleNames={coupleNames} pageCount={pages.length} obi={obi} />
                     </div>
@@ -198,7 +271,9 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
                   )
                 ) : i === leaves - 1 ? (
                   <div className="book-end">
-                    <CoupleArt art="love" decorative className="book-end-art" />
+                    {gothic ? <Rose state="open" className="gothic-book-end-rose" /> : (
+                      <CoupleArt art="love" decorative className="book-end-art" />
+                    )}
                     <p className="display-title">Còn nhiều trang nữa đang chờ hai đứa viết tiếp.</p>
                   </div>
                 ) : (
@@ -207,9 +282,11 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
                 <span className="leaf-shade" />
               </div>
               <div className={`leaf-face back ${i > 0 && i < leaves - 1 ? `paper-${pages[i - 1].page.paper}` : 'is-inside-cover'}`}>
-                <span className="leaf-back-mark" aria-hidden="true">
-                  ♥
-                </span>
+                {gothic ? <Rose state="bud" stem={false} className="gothic-book-back-rose" /> : (
+                  <span className="leaf-back-mark" aria-hidden="true">
+                    ♥
+                  </span>
+                )}
                 <span className="leaf-shade" />
               </div>
             </div>
@@ -221,7 +298,7 @@ export function BookViewer({ pages, coupleNames, startPage, obi, onClose }: Book
         <button type="button" className="tactile-btn ghost" onClick={() => flip(-1)} disabled={cur === 0}>
           Trang trước
         </button>
-        <button type="button" className="tactile-btn" onClick={() => flip(1)} disabled={cur >= leaves - 1}>
+        <button type="button" className={gothic ? 'tactile-btn ghost' : 'tactile-btn'} ref={gothic ? nextButton : undefined} onClick={() => flip(1)} disabled={cur >= leaves - 1}>
           Lật tiếp
         </button>
       </nav>

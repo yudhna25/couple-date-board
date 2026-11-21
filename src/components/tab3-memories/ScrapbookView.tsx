@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { useArtStyle } from '@/components/ArtWorldProvider';
+import { GothicBookCover } from '@/components/gothic/GothicBookCover';
 import { CoupleArt } from '@/components/CoupleArt';
 import { Sheet } from '@/components/Sheet';
 import { MangaChapter, mangaChapters } from '@/components/tab1-current/MangaTitlePage';
@@ -46,7 +47,9 @@ export function ScrapbookView({
   onDeleteDate,
   onCreateDateClick,
 }: ScrapbookViewProps) {
-  const anime = useArtStyle() === 'anime';
+  const artStyle = useArtStyle();
+  const anime = artStyle === 'anime';
+  const gothic = artStyle === 'gothic';
   const [bookAt, setBookAt] = useState<number | null | undefined>(null); // null closed, undefined = cover
   const [editing, setEditing] = useState<DatePlan | null>(null);
   const [journal, setJournal] = useState<DatePlan | null>(null);
@@ -130,6 +133,7 @@ export function ScrapbookView({
           pages={pages.map((p) => ({ id: p.date.id, title: p.date.title, page: p.page }))}
           coupleNames={names}
           startPage={bookAt}
+          openOnMount={gothic && bookAt === undefined}
           obi={anime ? obi : undefined}
           onClose={() => setBookAt(null)}
         />
@@ -209,6 +213,8 @@ export function ScrapbookView({
       )}
     </>
   );
+
+  if (gothic) return renderShelf(true);
 
   if (anime) {
     return (
@@ -399,8 +405,11 @@ export function ScrapbookView({
     );
   }
 
-  return (
-    <section aria-labelledby="scrap-heading" className="couple-details scrapbook-details">
+  return renderShelf(false);
+
+  function renderShelf(gothicShelf: boolean) {
+    return (
+    <section aria-labelledby="scrap-heading" className={`couple-details scrapbook-details${gothicShelf ? ' gothic-scrapbook' : ''}`}>
       <div className="page-head scrap-head">
         <div>
           <h2 id="scrap-heading" className="display-title page-title">
@@ -423,6 +432,7 @@ export function ScrapbookView({
         </div>
       ) : (
         <div className="scrap-shelf">
+          {gothicShelf ? <GothicBookCover coupleNames={names} pageCount={pages.length} onOpen={() => setBookAt(undefined)} /> : (
           <button type="button" className="scrap-cover-card" onClick={() => setBookAt(undefined)} aria-label="Mở sách từ bìa">
             <span className="scrap-cover-spine" aria-hidden="true" />
             <span className="display-title scrap-cover-title">
@@ -431,6 +441,7 @@ export function ScrapbookView({
             <CoupleArt art="hug" decorative className="scrap-cover-art" />
             <span className="scrap-cover-meta">{pages.length} trang</span>
           </button>
+          )}
 
           {pages.map(({ date, page, custom }, i) => {
             const summary = summarizeDateRatings(ratings.filter((r) => r.dateId === date.id), threshold);
@@ -485,5 +496,6 @@ export function ScrapbookView({
 
       {sharedSheets}
     </section>
-  );
+    );
+  }
 }

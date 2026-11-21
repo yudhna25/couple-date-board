@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Sheet } from '@/components/Sheet';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { Rose } from '@/components/gothic/Rose';
+import { buzz, petalBurst, reducedMotion } from '@/components/gothic/motion';
+import { hasRun } from '@/components/gothic/once';
+import { gothicSound } from '@/components/gothic/sound';
+import { ratedMoment, type GothicMoment } from '@/lib/gothic-moments';
+import { ScrapPageView } from './scrap/ScrapPageView';
 import { CoupleArt, CoupleArtKey } from '@/components/CoupleArt';
-import { DatePlan, DateRating, PartnerId } from '@/types/domain';
+import { DatePlan, DateRating, PartnerId, ScrapPage } from '@/types/domain';
 import { validateRatingInput } from '@/lib/ratings';
 import { burstHearts } from '@/lib/hearts';
 import { requestMutation as fetch } from '@/lib/request';
@@ -15,7 +22,9 @@ interface PostDateRatingSheetProps {
   /** This partner's earlier rating, so re-opening the sheet edits it instead of silently replacing it. */
   existing?: DateRating | null;
   onClose: () => void;
-  onSubmitted: () => Promise<void>;
+  onSubmitted: (showConfirmation?: boolean) => Promise<void>;
+  pressPage?: ScrapPage;
+  onGothicRated?: (moment: GothicMoment) => void;
 }
 
 function moodFor(score: number, threshold: number): { art: CoupleArtKey; line: string } {
@@ -32,7 +41,11 @@ export function PostDateRatingSheet({
   existing,
   onClose,
   onSubmitted,
+  pressPage,
+  onGothicRated,
 }: PostDateRatingSheetProps) {
+  const gothic = useArtStyle() === 'gothic';
+  const [pressing, setPressing] = useState<GothicMoment | null>(null);
   const uid = useId();
   const reasonRef = useRef<HTMLTextAreaElement | null>(null);
   const [score, setScore] = useState<number>(existing?.score ?? 8);
@@ -71,14 +84,33 @@ export function PostDateRatingSheet({
         setError(data.error || 'Chưa lưu được điểm. Thử lại nhé.');
         return;
       }
+      if (gothic && pressPage && onGothicRated) {
+        const moment = ratedMoment(date, Date.now(), partnerId);
+        if (!hasRun(moment.key)) {
+          await onSubmitted(false);
+          setPressing(moment);
+          return;
+        }
+      }
       await onSubmitted();
-      if (score >= 9) burstHearts(window.innerWidth / 2, window.innerHeight * 0.45, 22);
+      if (!gothic && score >= 9) burstHearts(window.innerWidth / 2, window.innerHeight * 0.45, 22);
       onClose();
     } catch {
       setError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (pressing && pressPage) {
+    return (
+      <Sheet title="Ép hoa vào trang sách" maxWidth={540}>
+        <PressedRose page={pressPage} done={() => {
+          onGothicRated?.(pressing);
+          onClose();
+        }} />
+      </Sheet>
+    );
   }
 
   return (
@@ -175,5 +207,32 @@ export function PostDateRatingSheet({
         </div>
       </form>
     </Sheet>
+  );
+}
+
+function PressedRose({ page, done }: { page: ScrapPage; done(): void }) {
+  const rose = useRef<HTMLSpanElement>(null);
+  const finish = useRef(done);
+  finish.current = done;
+
+  useEffect(() => {
+    const still = reducedMotion();
+    const contact = window.setTimeout(() => {
+      gothicSound.play('press');
+      const bounds = rose.current?.getBoundingClientRect();
+      if (!still && bounds) {
+        void petalBurst(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { n: 6, heart: false, power: .5 });
+        buzz(14);
+      }
+    }, still ? 0 : 800);
+    const end = window.setTimeout(() => finish.current(), still ? 150 : 1120);
+    return () => { clearTimeout(contact); clearTimeout(end); };
+  }, []);
+
+  return (
+    <div className="gothic-press-page" aria-hidden="true">
+      <ScrapPageView page={page} />
+      <span className="gothic-press-rose" ref={rose}><Rose state="open" /></span>
+    </div>
   );
 }

@@ -845,7 +845,24 @@
 }
 :root[data-art-style='gothic'] .sheet-modal .score-range::-webkit-slider-runnable-track { border: 0; background: var(--gothic-score-track); }
 :root[data-art-style='gothic'] .sheet-modal .score-range::-moz-range-track { border: 0; background: var(--gothic-score-track); }
-:root[data-art-style='gothic'] .sheet-modal .score-range::-webkit-slider-thumb { margin-top: -8px; }
+:root[data-art-style='gothic'] .sheet-modal .score-range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -1px;
+  border: 0;
+  border-radius: 0;
+  background: #e4e4e4;
+  transform: rotate(45deg);
+}
+:root[data-art-style='gothic'] .sheet-modal .score-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: #e4e4e4;
+  transform: rotate(45deg);
+}
+:root[data-art-style='gothic'] .sheet-modal .score-art { animation-duration: 220ms; }
 
 :root[data-art-style='gothic'] :is(.field-error, .form-alert, .undo-error, .app-toast[data-error], .notification-push-feedback.is-error) {
   color: #f2f2f2;
@@ -1116,3 +1133,314 @@
   :root[data-art-style='gothic'] .gothic-create:active :is(.gothic-create-ring, .gothic-create-rose),
   :root[data-art-style='gothic'] .gothic-pin-buds > [data-filled] { transform: none; }
 }
+
+
+/* Calendar chapters and the undo wick */
+:root[data-art-style='gothic'] .gothic-calendar { width: min(100%, 670px); margin-inline: auto; padding: 24px 0; }
+:root[data-art-style='gothic'] .gothic-calendar-head { text-align: center; margin-bottom: 26px; }
+:root[data-art-style='gothic'] .gothic-calendar-head h2 { margin: 0; font: 800 clamp(32px, 8vw, 54px)/1.12 var(--ff-grenze-gotisch, 'Grenze Gotisch'), Georgia, serif; }
+:root[data-art-style='gothic'] :is(.gothic-calendar-head p, .gothic-calendar-empty) { margin: 8px 0 0; color: var(--muted); text-align: center; }
+:root[data-art-style='gothic'] .gothic-chapters { list-style: none; margin: 0; padding: 0; }
+:root[data-art-style='gothic'] .gothic-chapter {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  padding: 17px 8px 17px 2px;
+  background: linear-gradient(90deg, transparent, #ffffff20, transparent) top / 100% 1px no-repeat;
+}
+:root[data-art-style='gothic'] .gothic-chapter::after {
+  content: '';
+  position: absolute;
+  inset: 0 8% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffffffe0, transparent);
+  transform: scaleX(var(--chapter-rule, 0));
+  transition: transform 300ms var(--gothic-in);
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-chapter:is(:active, :focus-within, [data-held]) {
+  --chapter-rule: 1;
+  --chapter-number: var(--ink);
+  --chapter-oath: 1;
+  --chapter-coil: .92;
+  --chapter-shiver: gothic-chapter-shiver 300ms linear;
+  --chapter-rose: 1.1;
+  --chapter-rose-light: 1.35;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic'] .gothic-chapter:hover {
+    --chapter-rule: 1;
+    --chapter-number: var(--ink);
+    --chapter-oath: 1;
+    --chapter-coil: .92;
+    --chapter-shiver: gothic-chapter-shiver 300ms linear;
+    --chapter-rose: 1.1;
+    --chapter-rose-light: 1.35;
+  }
+}
+:root[data-art-style='gothic'] .gothic-chapter-mark { position: relative; width: 44px; height: 48px; }
+:root[data-art-style='gothic'] .gothic-chapter-rose {
+  width: 100%;
+  height: 100%;
+  transform: scale(var(--chapter-rose, 1));
+  filter: brightness(var(--chapter-rose-light, 1));
+  transition: transform 250ms var(--gothic-in), filter 250ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-chapter-coil {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #dedede;
+  stroke-width: .9;
+  stroke-linecap: round;
+}
+:root[data-art-style='gothic'] .gothic-chapter:is([data-locked], [data-unwrapping]) .gothic-chapter-coil { display: block; }
+:root[data-art-style='gothic'] .gothic-chapter[data-locked] .gothic-chapter-coil {
+  transform: scale(var(--chapter-coil, 1));
+  transition: transform 250ms var(--gothic-in);
+  animation: var(--chapter-shiver, none);
+}
+:root[data-art-style='gothic'] .gothic-chapter-number {
+  color: var(--chapter-number, var(--muted));
+  font: 600 .82rem/1.4 var(--ff-spectral-sc, 'Spectral SC'), Georgia, serif;
+  letter-spacing: .1em;
+  transition: color 250ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-chapter h3 {
+  font: 700 clamp(22px, 5.6vw, 30px)/1.2 var(--ff-grenze, 'Grenze'), Georgia, serif;
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+:root[data-art-style='gothic'] .gothic-chapter p { margin: 2px 0; color: var(--muted); }
+:root[data-art-style='gothic'] .gothic-chapter p.gothic-chapter-byline { color: var(--faint, #9c9c9c); font-size: .84rem; }
+:root[data-art-style='gothic'] .gothic-chapter-lore { font-style: italic; }
+:root[data-art-style='gothic'] .gothic-chapter[data-locked] .gothic-chapter-lore { opacity: var(--chapter-oath, .75); }
+:root[data-art-style='gothic'] .gothic-chapter-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+:root[data-art-style='gothic'] .gothic-chapter-actions button { min-height: 44px; }
+:root[data-art-style='gothic'] .gothic-wick { grid-column: 1 / -1; position: relative; margin: -6px 5px 0; }
+:root[data-art-style='gothic'] .gothic-wick svg { display: block; width: 100%; height: 14px; }
+:root[data-art-style='gothic'] .gothic-wick path { fill: none; stroke: #dedede; stroke-width: 1; stroke-linecap: round; }
+:root[data-art-style='gothic'] .gothic-wick path.gothic-wick-ash { stroke: #fff3; }
+:root[data-art-style='gothic'] .gothic-wick-ember {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 35%, #fff9 56%, transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-chapter:nth-child(-n+6) {
+    animation: gothic-chapter-ink 150ms var(--gothic-in) both;
+  }
+  :root[data-art-style='gothic']:not(.rm) .gothic-chapter[data-unwrapping] :is(h3, p) {
+    animation: gothic-chapter-ink 650ms var(--gothic-in) 550ms both;
+  }
+  :root[data-art-style='gothic']:not(.rm) .gothic-wick-ember { animation: gothic-wick-glow 500ms ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] .gothic-chapter::after,
+  :root[data-art-style='gothic'] .gothic-chapter :is(.gothic-chapter-number, .gothic-chapter-rose, .gothic-chapter-coil) {
+    animation: none;
+    transition: none;
+  }
+}
+:root[data-art-style='gothic'].rm .gothic-chapter::after,
+:root[data-art-style='gothic'].rm .gothic-chapter :is(.gothic-chapter-number, .gothic-chapter-rose, .gothic-chapter-coil) {
+  animation: none;
+  transition: none;
+}
+@keyframes gothic-chapter-ink { from { opacity: 0; filter: blur(5px); } to { opacity: 1; filter: blur(0); } }
+@keyframes gothic-chapter-shiver { 25% { translate: -2px; } 75% { translate: 2px; } }
+@keyframes gothic-wick-glow { from { opacity: .68; } to { opacity: 1; } }
+
+/* The hug uses the thorn vine as its motion. */
+:root[data-art-style='gothic'] .bcard.boing { animation: none; }
+
+/* The pressed-flower book */
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-shelf {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 28px;
+}
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-empty {
+  border: 0;
+  box-shadow: none;
+  background: linear-gradient(90deg, transparent, #ffffff36, transparent) top / 100% 1px no-repeat;
+}
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-card { animation: none; }
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-thumb {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  opacity: var(--gothic-thumb-edge, 0);
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-thumb:active { --gothic-thumb-edge: 1; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic'] .gothic-scrapbook .scrap-thumb:hover { --gothic-thumb-edge: 1; }
+}
+:root[data-art-style='gothic'] .scrap-page {
+  --font-display: var(--ff-patrick), 'Patrick Hand', cursive, sans-serif;
+  --font-hand: var(--ff-patrick), 'Patrick Hand', var(--font-display);
+  --font-sans: var(--ff-manrope), 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+:root[data-art-style='gothic'] .gothic-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  perspective: 950px;
+  container-type: inline-size;
+  touch-action: manipulation;
+}
+:root[data-art-style='gothic'] .gothic-cover:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+:root[data-art-style='gothic'] .gothic-cover-tilt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  padding: 8% 9%;
+  overflow: hidden;
+  background: linear-gradient(90deg, #080808, #1b1b1b 2%, #080808 6%, #111 56%, #070707);
+  transform: rotateX(var(--gothic-cover-x, 0deg)) rotateY(var(--gothic-cover-y, 0deg));
+  transition: transform 250ms var(--gothic-in);
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-cover-title {
+  display: block;
+  font: 400 clamp(24px, 12cqw, 66px)/1.13 var(--ff-imperial-script, 'Imperial Script'), 'Segoe Script', cursive;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+:root[data-art-style='gothic'] .gothic-cover-title span { display: block; }
+:root[data-art-style='gothic'] .gothic-cover-title span:nth-child(2) { font-size: .64em; }
+:root[data-art-style='gothic'] .gothic-cover-count { color: var(--muted); font: 600 .78rem/1.2 var(--ff-spectral-sc, 'Spectral SC'), Georgia, serif; letter-spacing: .1em; }
+:root[data-art-style='gothic'] .gothic-cover-ornament {
+  position: relative;
+  display: grid;
+  width: 100%;
+  place-items: center;
+  height: clamp(21px, 11cqw, 46px);
+}
+:root[data-art-style='gothic'] .gothic-cover-ornament svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #dedede;
+  stroke-width: .36;
+  stroke-linecap: round;
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+:root[data-art-style='gothic'] .gothic-cover-ornament .rose { position: relative; width: clamp(24px, 10cqw, 42px); }
+:root[data-art-style='gothic'] .gothic-cover-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(102deg, transparent 34%, #ffffff08 43%, #ffffff36 50%, #ffffff08 57%, transparent 66%);
+  opacity: 0;
+}
+:root[data-art-style='gothic'] .gothic-cover:is(:active, [data-held]) .gothic-cover-sheen { opacity: .6; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic'] .gothic-cover:hover .gothic-cover-sheen { opacity: .6; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-cover:is(:active, [data-held]) .gothic-cover-sheen { animation: gothic-book-sheen 350ms var(--gothic-in) both; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-cover:hover .gothic-cover-sheen { animation: gothic-book-sheen 350ms var(--gothic-in) both; }
+}
+:root[data-art-style='gothic'] .book-viewer {
+  background: radial-gradient(ellipse at center, #161616, #000 76%);
+  color: var(--ink);
+}
+:root[data-art-style='gothic'] .book-bar {
+  background: linear-gradient(90deg, transparent, #fff5, transparent) bottom / 100% 1px no-repeat;
+}
+:root[data-art-style='gothic'] .book-viewer :is(.book-count, .book-nav button) { font-family: var(--ff-spectral, 'Spectral'), Georgia, serif; }
+:root[data-art-style='gothic'] .book-viewer .sheet-close {
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+:root[data-art-style='gothic'] .book-viewer .sheet-close:active { background: #212121; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic'] .book-viewer .sheet-close:hover { background: #212121; }
+}
+:root[data-art-style='gothic'] .book-left-base { background: linear-gradient(90deg, #0d0d0d 65%, #000); box-shadow: none; }
+:root[data-art-style='gothic'] .book-viewer .leaf-face { border: 0; border-radius: 0; box-shadow: none; }
+:root[data-art-style='gothic'] .book-viewer .leaf-face.front { background: #080808; padding: 2px; }
+:root[data-art-style='gothic'] .gothic-leaf-cover, :root[data-art-style='gothic'] .gothic-leaf-cover .gothic-cover { height: 100%; }
+:root[data-art-style='gothic'] .book-viewer .leaf-face.back.is-inside-cover { background: #101010; }
+:root[data-art-style='gothic'] .book-viewer .book-end { background: #0e0e0e; color: var(--ink); }
+:root[data-art-style='gothic'] .gothic-book-end-rose { width: 80px; }
+:root[data-art-style='gothic'] .gothic-book-back-rose { width: 34px; opacity: .65; }
+:root[data-art-style='gothic'] .book-viewer .leaf-shade { background: linear-gradient(90deg, #000, #0003 66%); }
+:root[data-art-style='gothic'] .book-viewer .leaf[data-gothic-turning] .leaf-face::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1px;
+  background: linear-gradient(transparent, #f2f2f2 18%, #f2f2f2 82%, transparent);
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .book-viewer .leaf[data-gothic-turning] .leaf-face.back::after { inset: 0 auto 0 0; }
+:root[data-art-style='gothic'] .gothic-press-page { position: relative; width: min(78%, 230px); margin: 12px auto 24px; }
+:root[data-art-style='gothic'] .gothic-press-rose {
+  position: absolute;
+  inset: auto 0 12%;
+  display: grid;
+  place-items: center;
+  transform: rotate(-12deg);
+}
+:root[data-art-style='gothic'] .gothic-press-rose .rose { width: 41%; transform: scale(1.18, .45); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-press-rose {
+    animation: gothic-rose-drop 800ms cubic-bezier(.46, .02, .84, .48) both,
+      gothic-rose-contact 180ms var(--gothic-in) 800ms both;
+  }
+  :root[data-art-style='gothic']:not(.rm) .gothic-press-rose .rose {
+    animation: gothic-rose-flatten 180ms var(--gothic-in) 800ms both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] :is(.book-viewer, .gothic-cover-tilt, .sheet-modal .score-art) { animation: none; transition: none; }
+  :root[data-art-style='gothic'] .gothic-cover-tilt { transform: none; }
+}
+:root[data-art-style='gothic'].rm :is(.book-viewer, .gothic-cover-tilt, .sheet-modal .score-art) { animation: none; transition: none; }
+:root[data-art-style='gothic'].rm .gothic-cover-tilt { transform: none; }
+@keyframes gothic-book-sheen {
+  from { transform: translateX(-65%); opacity: 1; }
+  to { transform: translateX(65%); opacity: 0; }
+}
+@keyframes gothic-rose-drop {
+  from { transform: translateY(-115px) rotate(-40deg); opacity: 0; }
+  to { transform: translateY(0) rotate(-8deg); opacity: 1; }
+}
+@keyframes gothic-rose-contact { from { transform: rotate(-8deg); } to { transform: rotate(-12deg); } }
+@keyframes gothic-rose-flatten { from { transform: scale(1); } to { transform: scale(1.18, .45); } }

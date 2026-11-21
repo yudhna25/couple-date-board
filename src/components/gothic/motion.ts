@@ -20,6 +20,10 @@ function easing() {
   return curves;
 }
 
+export function gothicEase(): gsap.EaseFunction {
+  return easing().enter;
+}
+
 export function reducedMotion(): boolean {
   return typeof window !== 'undefined' && (
     !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -86,7 +90,7 @@ export async function bloom(rose: SVGElement, to: 'open' | 'now' = 'open'): Prom
   await tl;
 }
 
-export async function wither(rose: SVGElement): Promise<void> {
+export async function wither(rose: SVGElement, sec = 0.45): Promise<void> {
   const petals = rose.querySelectorAll('.r-open .p');
   const opened = rose.querySelectorAll('.r-open');
   const darken = { fill: '#000', stroke: '#5a5a5a' };
@@ -100,7 +104,8 @@ export async function wither(rose: SVGElement): Promise<void> {
   await gsap.timeline()
     .to(petals, { ...darken, duration: 0.3, ease: 'none' })
     .to(opened, { ...wilt, duration: 0.4, ease: easing().leave }, 0.05)
-    .to(rose, { opacity: 0.15, duration: 0.25, ease: easing().leave }, 0.2);
+    .to(rose, { opacity: 0.15, duration: 0.25, ease: easing().leave }, 0.2)
+    .duration(sec);
 }
 
 export async function revive(rose: SVGElement): Promise<void> {

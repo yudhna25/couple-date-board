@@ -1,11 +1,15 @@
 'use client';
 
 import { Icon } from '@/components/Icon';
+import { useArtStyle } from '@/components/ArtWorldProvider';
+import { gothicSound } from '@/components/gothic/sound';
+import { thornPath, wave } from '@/components/gothic/thorns';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Portal } from '@/components/Portal';
 import { PartnerId, PartnerProfile, TrashedDate } from '@/types/domain';
 
 const UNDO_WINDOW_MS = 5 * 60 * 1000;
+const wick = thornPath(wave([300, 7], [0, 7], 1.2, 6), { steps: 120, every: 8, len: 3.2 });
 
 // The same date can be restored and deleted again; each deletion is a new notice.
 function deletionKey(item: TrashedDate): string {
@@ -35,6 +39,8 @@ function mmss(ms: number): string {
  * the second. Both partners see it, so either can rescue a date the other deleted by mistake.
  */
 export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }: UndoDeleteBarProps) {
+  const gothic = useArtStyle() === 'gothic';
+  const burning = useRef<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const busyRef = useRef<Set<string>>(new Set());
@@ -64,6 +70,21 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
     .map((t) => ({ ...t, left: timeLeft(t, now, receivedAt) }))
     .filter((t) => t.left > 0 && !hidden.has(deletionKey(t)))
     .slice(0, 3);
+
+  const wickKey = gothic && visible[0] ? deletionKey(visible[0]) : null;
+  useEffect(() => {
+    if (wickKey === burning.current) return;
+    if (burning.current && !wickKey && gothic) gothicSound.play('snuff');
+    if (wickKey) gothicSound.play('del');
+    burning.current = wickKey;
+  }, [gothic, wickKey]);
+  useEffect(() => {
+    if (!gothic) return;
+    return () => {
+      gothicSound.stopWick();
+      burning.current = null;
+    };
+  }, [gothic]);
 
   // Publish the stack height so the toast and the create button can sit above it.
   const count = visible.length;
@@ -95,6 +116,11 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
     });
     try {
       await onUndo(item.id);
+      if (gothic) {
+        const extinguish = burning.current === key;
+        gothicSound.play('undo', Number(extinguish));
+        if (extinguish) burning.current = null;
+      }
       setHidden((previous) => new Set(previous).add(key));
     } catch (error) {
       setErrors((previous) => ({
@@ -146,11 +172,19 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
                 <Icon name="close" size={14} />
               </button>
               {errors[key] && <p className="undo-error" role="alert">{errors[key]}</p>}
-              <span
+              {gothic ? (
+                <div className="gothic-wick" aria-hidden="true">
+                  <svg viewBox="0 0 300 14" preserveAspectRatio="none">
+                    <path className="gothic-wick-ash" d={wick} />
+                    <path d={wick} pathLength="1" strokeDasharray="1 1" strokeDashoffset={t.left / UNDO_WINDOW_MS - 1} />
+                  </svg>
+                  <span className="gothic-wick-ember" style={{ left: `${t.left / UNDO_WINDOW_MS * 100}%` }} />
+                </div>
+              ) : <span
                 className="undo-meter"
                 aria-hidden="true"
                 style={{ transform: `scaleX(${Math.min(1, Math.max(0, t.left / UNDO_WINDOW_MS))})` }}
-              />
+              />}
             </div>
           );
         })}
