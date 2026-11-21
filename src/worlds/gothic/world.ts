@@ -77,5 +77,5 @@ export const gothicWorld: WorldPack = {
     girlFace: 'Bóng Minthư với tóc dài, nơ và cổ áo ren trong màn sương dưới trăng',
     boyFace: 'Bóng Jue với cổ áo đứng, gọng kính và khuyên tai ánh lên dưới trăng',
   },
-  silk: { kind: 'satin', base: '--bg', edge: '--ink', sheen: 0.45 },
+  silk: { kind: 'velvet', base: '--bg', edge: '--ink', sheen: 0.6 },
 };

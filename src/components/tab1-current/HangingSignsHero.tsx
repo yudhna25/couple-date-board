@@ -13,7 +13,8 @@ import { catmullRomToSvgPath, ribbonPoints } from '@/lib/ribbon-math';
 import { registerHeroHandoff } from '@/lib/hero-handoff';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
 import { SilkRibbon, type SilkRibbonHandle } from '@/components/silk/SilkRibbon';
-import type { RibbonTipCallback } from '@/components/silk/silk-renderer';
+import type { RibbonTipCallback, SilkWeave } from '@/components/silk/silk-renderer';
+import { velvetTokens } from '@/components/silk/velvet-tile';
 import {
   formatCountdownParts,
   formatVnDateTime,
@@ -105,6 +106,7 @@ export function HangingSignsHero({
   const [silkWidth, setSilkWidth] = useState(64);
   const restoreRibbonRef = useRef<() => void>(() => {});
   const ribbonBodyRef = useRef<SVGPathElement | null>(null);
+  const velvetThornsRef = useRef<SVGPathElement | null>(null);
   const ribbonTextRef = useRef<SVGTextPathElement | null>(null);
   const artRefs = useRef<Array<HTMLImageElement | null>>([null, null]);
   const shedPetals = useRef<ShedPetals>(null);
@@ -194,12 +196,13 @@ export function HangingSignsHero({
         const w = el.offsetWidth, h = el.offsetHeight;
         boxes.current[i] = { w, h, top: el.offsetTop, grommets: anime ? boardGrommets(w, h) : undefined };
       });
-      // Every viewport: bottom-left → top-right. Point 0 is pinned on screen at
-      // the hero's bottom-left corner: the page ribbon continues from there.
-      // Phones climb steeper so the band crosses the sign corner to corner.
+      // The shared ribbon joins the page at its pinned endpoint. Velvet
+      // carries its rim and halo offscreen so the cord never ends in view.
       ribbonOptions.centerY = gothic ? heroH * (ribbonW < 600 ? .72 : .65) : undefined;
       ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * (gothic ? .35 : .55)) : undefined;
-      ribbonOptions.startAt = { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
+      ribbonOptions.startAt = gothic
+        ? { x: -ribbonWidth * 1.5, y: heroH + ribbonWidth * 0.75 }
+        : { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
       const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
       if (textEl && typeof textEl.getComputedTextLength === 'function') {
         ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
@@ -260,17 +263,18 @@ export function HangingSignsHero({
     let ribbonTime = 0;
     let held = false;
     let heldAt = 0, heldMs = 0;
-    const wave = (k: number) => (reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
+    const wave = (k: number) => (gothic || reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
+    const stillLead = { x: 0, y: 0 };
     const ribbonOptions: { lead: { x: number; y: number }; wave: (k: number) => number; centerY?: number; rise?: number; startAt?: { x: number; y: number } } = { lead: springs.current[0], wave };
     const updateRibbonPath = (now: number) => {
       if (held) return ribbonPathRef.current;
       ribbonTime = reducedMotion ? 0 : (now-heldMs) * 0.001;
-      ribbonOptions.lead = springs.current[selectedIndexRef.current] || springs.current[0];
+      ribbonOptions.lead = gothic ? stillLead : springs.current[selectedIndexRef.current] || springs.current[0];
       const points = ribbonPoints(ribbonW, heroH, ribbonOptions, ribbonPathRef.current);
       const depth = ribbonWidth * 0.4;
       for (let i = 0; i < points.length; i++) {
         // The join (point 0) stays at z = 0 so the page ribbon meets it in plane.
-        points[i][2] = i === 0 ? 0 : Math.sin(i * 1.7 - ribbonTime * 0.45) * depth;
+        points[i][2] = gothic || i === 0 ? 0 : Math.sin(i * 1.7 - ribbonTime * 0.45) * depth;
       }
       return points;
     };
@@ -292,6 +296,14 @@ export function HangingSignsHero({
           return () => { heldMs += performance.now()-heldAt; held = false; silkRef.current?.setFrame?.(null); };
         },
         reveal: setRibbonReveal,
+        weave: gothic ? (weave: SilkWeave | null) => {
+          const layer = ribbonLayerRef.current;
+          if (layer) {
+            if (weave && !reducedMotion) layer.dataset.velvetWeaving = '';
+            else delete layer.dataset.velvetWeaving;
+          }
+          silkRef.current?.setWeave?.(weave);
+        } : undefined,
         land: ({ vx, vy, vr }: { vx: number; vy: number; vr: number }) => {
           const i = selectedIndexRef.current;
           const s = springs.current[i];
@@ -339,6 +351,8 @@ export function HangingSignsHero({
       applySvgReveal(silkReady ? undefined : onTip);
     }
     let unregisterHandoff: (() => void) | undefined;
+    let lastVelvetPath = '';
+    let velvetW = 0, velvetH = 0;
     const drawRibbon = (now: number) => {
       const outline = ribbonOutlineRef.current;
       const body = ribbonBodyRef.current;
@@ -346,12 +360,32 @@ export function HangingSignsHero({
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
       const points = updateRibbonPath(now);
-      silkRef.current?.setPath(points);
+      if (!gothic || ribbonW !== velvetW || heroH !== velvetH) {
+        silkRef.current?.setPath(points);
+        velvetW = ribbonW;
+        velvetH = heroH;
+      }
       const useSvg = ribbonLayerRef.current?.dataset.silkReady !== 'true';
       if (useSvg) {
         const d = catmullRomToSvgPath(points);
         outline.setAttribute('d', d);
         body.setAttribute('d', d);
+        const thorns = velvetThornsRef.current;
+        if (thorns && d !== lastVelvetPath) {
+          lastVelvetPath = d;
+          const length = body.getTotalLength();
+          const steps = Math.max(1, Math.ceil(length / (ribbonWidth * 0.13)));
+          thorns.setAttribute('d', [-1, 1].map((side) => thornPath((progress) => {
+            const at = progress * length;
+            const p = body.getPointAtLength(at);
+            const before = body.getPointAtLength(Math.max(0, at - 1));
+            const after = body.getPointAtLength(Math.min(length, at + 1));
+            const dx = after.x - before.x, dy = after.y - before.y;
+            const normalLength = Math.hypot(dx, dy) || 1;
+            const offset = side * ribbonWidth * (0.33 + 0.027 * Math.sin(at / ribbonWidth * 8.25));
+            return [p.x - dy * offset / normalLength, p.y + dx * offset / normalLength];
+          }, { steps, every: 2, len: ribbonWidth * 0.057 })).join(' '));
+        }
         if (ribbonReveal < 1) applySvgReveal();
       }
       // Characters drift against the lead sign for parallax and bob gently on their own.
@@ -365,7 +399,7 @@ export function HangingSignsHero({
         )}px, 0) rotate(${(lead.r * 0.25 * dir).toFixed(2)}deg)`;
       }
       if (useSvg && ribbonTextRef.current && ribbonUnit > 0) {
-        const offset = reducedMotion ? 0 : -((now * 0.045) % ribbonUnit);
+        const offset = gothic || reducedMotion ? 0 : -((now * 0.045) % ribbonUnit);
         ribbonTextRef.current.setAttribute('startOffset', offset.toFixed(1));
       }
       if (!unregisterHandoff) unregisterHandoff = registerHeroHandoff(readHandoff);
@@ -463,7 +497,11 @@ export function HangingSignsHero({
       reducedMotion = gothic ? gothicReducedMotion() : motionQuery.matches;
       reducedMotionRef.current = reducedMotion;
       if (reducedMotion) {
-        if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
+        const layer = ribbonLayerRef.current;
+        if (layer) {
+          if (gothic) delete layer.dataset.velvetWeaving;
+          else layer.dataset.silkReady = 'false';
+        }
         for (let i = 0; i < MAX_SIGNS; i++) {
           springs.current[i] = restState();
           drawSign(i);
@@ -690,7 +728,8 @@ export function HangingSignsHero({
   const adjacentDate = heroDates[selectedIndex + 1] ?? heroDates[selectedIndex - 1];
   const adjacentChapter = adjacentDate && chapters?.get(adjacentDate.id);
 
-  const ribbonLine = Array.from({ length: RIBBON_REPEATS }, () => ribbonText.trim()).join('   ✦   ');
+  const ribbonCopy = gothic ? velvetTokens(ribbonText).map(({ value }) => value).join(' ') || 'OUR DATE BOARD' : ribbonText.trim();
+  const ribbonLine = Array.from({ length: RIBBON_REPEATS }, () => ribbonCopy).join(gothic ? ' ❦ ' : '   ✦   ');
 
   if (heroDates.length === 0) {
     const empty = (
@@ -735,9 +774,15 @@ export function HangingSignsHero({
         {gothic && <GothicHeroArt shed={shedPetals} />}
         <div ref={ribbonLayerRef} className="ribbon" aria-hidden="true" style={gothic ? gothicRibbon : undefined}>
           <svg className="ribbon-fallback" aria-hidden="true">
-            <path ref={ribbonOutlineRef} className="ribbon-outline" />
-            <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className="ribbon-body" />
-            <text className="ribbon-text" dy={gothic ? '5' : '7'}>
+            <path ref={ribbonOutlineRef} className={gothic ? 'ribbon-outline gothic-velvet-rim' : 'ribbon-outline'} />
+            <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className={gothic ? 'ribbon-body gothic-velvet-band' : 'ribbon-body'} />
+            {gothic && <>
+              <mask id={`velvet-${ribbonId}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%" style={{ maskType: 'alpha' }}>
+                <use href={`#ribbon-${ribbonId}`} />
+              </mask>
+              <path ref={velvetThornsRef} className="gothic-velvet-thorns" mask={`url(#velvet-${ribbonId})`} />
+            </>}
+            <text className={gothic ? 'ribbon-text gothic-velvet-text' : 'ribbon-text'} dy={gothic ? '.32em' : '7'}>
               <textPath ref={ribbonTextRef} href={`#ribbon-${ribbonId}`}>
                 {ribbonLine}
               </textPath>
@@ -746,7 +791,7 @@ export function HangingSignsHero({
           <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
             width={silkWidth} twist={0} wave={1.45} twistSpeed={0.5} pauseWhileScrolling artStyle={gothic ? artStyle : undefined}
             onReady={() => {
-              if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
+              if (ribbonLayerRef.current && (gothic || !reducedMotionRef.current)) ribbonLayerRef.current.dataset.silkReady = 'true';
             }}
             onNotReady={() => restoreRibbonRef.current()}
             onFallback={() => restoreRibbonRef.current()} />

@@ -2,10 +2,10 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions } from './silk-renderer';
+import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions, SilkWeave } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
-export type { SilkRibbonHandle } from './silk-renderer';
+export type { SilkRibbonHandle, SilkWeave } from './silk-renderer';
 
 export interface SilkRibbonProps {
   points: RibbonPoint[];
@@ -39,7 +39,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   points, ribbonText, width = 48, twist = Math.PI, twistSpeed = 0, wave = 0, segments = 160, artStyle, lite, paused = false, pauseWhileScrolling = false,
   onReady, onNotReady, onFallback, className, style,
 }, ref) {
-  const supported = useSilkSupport();
+  const supported = useSilkSupport(artStyle === 'gothic');
   const [failed, setFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const controller = useRef<ReturnType<typeof import('./silk-renderer').createSilkRenderer> | null>(null);
@@ -54,10 +54,12 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   if (propPath.current === null) propPath.current = points.map((p) => [p[0], p[1], p[2]]);
   const notified = useRef(false);
   const frameRef = useRef<SilkFrame | null>(null);
+  const weaveRef = useRef<SilkWeave | null>(null);
   useImperativeHandle(ref, () => ({
     setPath(next) { latest.current.points = next; controller.current?.setPath(next); },
     setReveal(reveal, onTip) { revealRef.current = { reveal, onTip }; controller.current?.setReveal(reveal, onTip); },
     setFrame(frame) { frameRef.current = frame; controller.current?.setFrame?.(frame); },
+    setWeave(weave) { weaveRef.current = weave; controller.current?.setWeave?.(weave); },
     setPathAndFrame(next, frame, flush = false) {
       latest.current.points = next; frameRef.current = frame;
       controller.current?.setPathAndFrame(next, frame, flush);
@@ -91,6 +93,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       };
       controller.current = createSilkRenderer(target, options);
       controller.current.setReveal(revealRef.current.reveal, revealRef.current.onTip);
+      if (weaveRef.current) controller.current.setWeave?.(weaveRef.current);
     }).catch(() => { if (!cancelled) setFailed(true); });
     return () => {
       cancelled = true;

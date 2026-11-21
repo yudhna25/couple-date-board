@@ -1,10 +1,13 @@
 // Imported only by SilkRibbon's client effect, after the capability check.
 import * as THREE from 'three';
+import { fillRibbonSplineBuffer } from '@/lib/ribbon-math';
 import { fillStrip, isValidRibbonPath, layoutRibbonText, ribbonTipAt, type RibbonPoint } from '@/lib/silk-ribbon';
 import { getWorldPack } from '@/worlds';
 import { LITE_IDLE_FRAME_MS } from '@/lib/physics';
 import { shouldUseSilk } from './useSilkSupport';
 import { silkFragment, silkVertex } from './silk-shaders';
+import { velvetFragment, velvetMoteFragment, velvetMoteVertex, velvetVertex } from './velvet-shaders';
+import { buildVelvetTile } from './velvet-tile';
 
 export interface SilkRendererOptions {
   points: RibbonPoint[];
@@ -27,6 +30,8 @@ export interface SilkRendererOptions {
 }
 
 export interface SilkFrame { phase: number; offset: number }
+/** Shuttle fronts and the velvet front in CSS pixels along the path. Amp is 0..1. */
+export interface SilkWeave { lanes: readonly [number, number, number, number, number]; form: number; amp: number }
 export type RibbonTipCallback = (x: number, y: number, tx: number, ty: number) => void;
 export interface SilkRibbonHandle {
   /** Pixel coordinates: x right, y down, positive z toward the viewer. */
@@ -37,12 +42,149 @@ export interface SilkRibbonHandle {
   setReveal(reveal: number, onTip?: RibbonTipCallback): void;
   /** Hold/paint a shared fabric frame; null resumes without a phase jump. */
   setFrame?(frame: SilkFrame | null): void;
+  setWeave?(weave: SilkWeave | null): void;
   /** Queue one path/frame update for RAF; flush only at the ownership boundary. */
   setPathAndFrame?(points: RibbonPoint[], frame: SilkFrame, flush?: boolean): void;
   getFrame?(): SilkFrame | null;
 }
 
 const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
+
+const FINISHED_WEAVE: SilkWeave = { lanes: [1e5, -1e5, 1e5, -1e5, 1e5], form: 1e5, amp: 1 };
+
+function makeVelvet(segments: number, width: number) {
+  const count = segments + 1;
+  const k = width / 32;
+  const band = 32 * k, halo = 26 * k, hw = band / 2;
+  const centers = new Float32Array(count * 3);
+  const distances = new Float32Array(count);
+  const offsets = new Float32Array(4), depths = new Float32Array(4);
+  const dynamic = (length: number, size: number) =>
+    new THREE.BufferAttribute(new Float32Array(length * size), size).setUsage(THREE.DynamicDrawUsage);
+  const attrs = {
+    position: dynamic(count * 4, 3), aNormal: dynamic(count * 4, 3),
+    aS: dynamic(count * 4, 1), aPx: dynamic(count * 4, 1), aHalf: dynamic(count * 4, 1),
+  };
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(attrs)) geometry.setAttribute(name, attr);
+  const indices = [];
+  for (let i = 0; i < segments; i++) {
+    for (let row = 0; row < 3; row++) {
+      const a = i * 4 + row, b = a + 1, c = a + 4, d = a + 5;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  geometry.setIndex(indices);
+
+  const uniforms = {
+    uTile: { value: null as THREE.CanvasTexture | null }, uTime: { value: 0 }, uSweep: { value: -1e5 },
+    uReveal: { value: 1e5 }, uLane: { value: FINISHED_WEAVE.lanes }, uCut: { value: 1e5 },
+    uBreathe: { value: 0.5 }, uTileLen: { value: 100 }, uOffset: { value: 0 },
+    uSparkle: { value: 1 }, uPxScale: { value: k }, uDpr: { value: 1 }, uSheen: { value: 0.6 },
+    uMoon: { value: new THREE.Vector3(0.86, 0.9, 0.96) },
+  };
+  const blend = {
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor,
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms, vertexShader: velvetVertex, fragmentShader: velvetFragment,
+    ...blend, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  const moteCount = 90;
+  const moteGeometry = new THREE.BufferGeometry();
+  const moteBase = dynamic(moteCount, 2), moteS = dynamic(moteCount, 1);
+  const moteRand = new THREE.BufferAttribute(new Float32Array(moteCount * 4), 4);
+  moteGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(moteCount * 3), 3));
+  moteGeometry.setAttribute('aBase', moteBase);
+  moteGeometry.setAttribute('aMS', moteS);
+  moteGeometry.setAttribute('aRand', moteRand);
+  const moteMaterial = new THREE.ShaderMaterial({
+    uniforms, vertexShader: velvetMoteVertex, fragmentShader: velvetMoteFragment,
+    ...blend, blendDst: THREE.OneFactor,
+  });
+  const motes = new THREE.Points(moteGeometry, moteMaterial);
+  motes.frustumCulled = false;
+  motes.renderOrder = 1;
+  const group = new THREE.Group();
+  group.add(mesh, motes);
+
+  let seed = 7;
+  const random = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const origins = Array.from({ length: moteCount }, (_, m) => {
+    const i = Math.floor(random() * count), side = random() < 0.72 ? -1 : 1;
+    const offset = side * (hw + (5 + random() * 28) * k);
+    moteRand.setXYZW(m, random(), random(), random(), random());
+    return { i, offset };
+  });
+  const sides = new Float32Array(count * 2);
+  return {
+    group, uniforms,
+    dispose() { geometry.dispose(); material.dispose(); moteGeometry.dispose(); moteMaterial.dispose(); },
+    update(points: RibbonPoint[], activeTime: number, weave: SilkWeave | null, still: boolean, reveal: number) {
+      fillRibbonSplineBuffer(points, centers, segments);
+      for (let i = 1; i < count; i++) {
+        const p = i * 3;
+        distances[i] = distances[i - 1] + Math.hypot(centers[p] - centers[p - 3], centers[p + 1] - centers[p - 2]);
+      }
+      const length = distances[segments];
+      const state = still ? FINISHED_WEAVE : weave ?? FINISHED_WEAVE;
+      const t = still ? 6 : activeTime;
+      const twist = still ? 2.4 : t;
+      for (let i = 0; i < count; i++) {
+        const p = i * 3, prev = Math.max(0, p - 3), next = Math.min(segments * 3, p + 3);
+        const dx = centers[next] - centers[prev], dy = centers[next + 1] - centers[prev + 1];
+        const d = Math.hypot(dx, dy);
+        const tx = d > 0 ? dx / d : 1, ty = d > 0 ? dy / d : 0;
+        const sx = -ty, sy = tx, s = distances[i] / k;
+        const wave = state.amp * 2.2 * k * Math.sin(s * 0.02 - twist * 0.9);
+        const a = state.amp * (0.5 * Math.sin(s * 0.0105 - twist * 0.55) + 0.2 * Math.sin(s * 0.027 + twist * 0.8 + 1.3));
+        const ca = Math.cos(a), sa = Math.sin(a), hb = hw * ca;
+        const x = centers[p] + sx * wave, y = centers[p + 1] + sy * wave;
+        offsets[0] = -(hb + halo); offsets[1] = -hb; offsets[2] = hb; offsets[3] = hb + halo;
+        depths[1] = -hw * sa; depths[2] = hw * sa;
+        sides[i * 2] = sx; sides[i * 2 + 1] = sy;
+        for (let row = 0; row < 4; row++) {
+          const v = i * 4 + row, o = offsets[row];
+          attrs.position.setXYZ(v, x + sx * o, -(y + sy * o), depths[row]);
+          attrs.aNormal.setXYZ(v, ty * sa, -tx * sa, ca);
+          attrs.aS.setX(v, distances[i]);
+          attrs.aPx.setX(v, o);
+          attrs.aHalf.setX(v, hb);
+        }
+      }
+      for (const attr of Object.values(attrs)) attr.needsUpdate = true;
+
+      const sweepPhase = t >= 9 ? (t - 9) % 7 / 2.6 : 1;
+      const forming = weave && state.form > -90 * k && state.form < length + 250 * k;
+      uniforms.uSweep.value = still ? -1e5 : forming ? state.form - 45 * k
+        : sweepPhase < 1 ? -150 * k + (length + 300 * k) * (0.5 - 0.5 * Math.cos(Math.PI * sweepPhase)) : -1e5;
+      uniforms.uTime.value = t;
+      uniforms.uBreathe.value = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 5.2);
+      uniforms.uOffset.value = still ? 0 : t * 16 * k;
+      uniforms.uSparkle.value = still ? 0 : state.amp;
+      uniforms.uReveal.value = state.form;
+      uniforms.uLane.value = state.lanes;
+      uniforms.uCut.value = reveal === 1 ? 1e5 : length * reveal;
+      motes.visible = !still;
+      if (motes.visible) {
+        for (let m = 0; m < moteCount; m++) {
+          const { i, offset } = origins[m];
+          moteBase.setXY(m, centers[i * 3] + sides[i * 2] * offset, centers[i * 3 + 1] + sides[i * 2 + 1] * offset);
+          moteS.setX(m, distances[i]);
+        }
+        moteBase.needsUpdate = moteS.needsUpdate = true;
+      }
+    },
+  };
+}
 
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
@@ -58,11 +200,15 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
   let geometry: THREE.BufferGeometry | undefined;
   let material: THREE.ShaderMaterial | undefined;
   let edgeMaterial: THREE.ShaderMaterial | undefined;
+  let velvet: ReturnType<typeof makeVelvet> | undefined;
   try {
     let raf = 0, last: number | null = null, activeMs = 0, samples = 0, measured = false, offset = 0;
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let scrolling = false, revision = 0, refreshRaf = 0;
     let dirty = true, stripDirty = false, sinceDraw = 0, ready = false;
+    let usingVelvet = false, still = false, velvetTime = 0, reducedStill = false, slowVelvet = false;
+    let weave: SilkWeave | null = null;
+    let motionQuery: MediaQueryList | undefined;
     let externalFrame = options.frame ?? null;
     if (externalFrame) { stripOptions.phase = externalFrame.phase; offset = externalFrame.offset; stripDirty = true; }
     const scene = new THREE.Scene();
@@ -104,11 +250,16 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       if (disposed || failed) return;
       failed = true; onTip = undefined; stop(); options.onFallback();
     };
-    const canDraw = () => !disposed && !failed && !document.hidden && visible && !paused && !scrolling && (hasPath || needsClear) && !!uniforms.uText.value;
+    const canDraw = () => !disposed && !failed && !document.hidden && visible && !paused && !scrolling &&
+      (hasPath || needsClear) && !!uniforms.uText.value && (!usingVelvet || !still || dirty);
     let onTip: RibbonTipCallback | undefined;
     const tip = new Float32Array(4);
     /** One GPU draw; reports the reveal tip of a painted path. False after fallback. */
     const draw = () => {
+      if (usingVelvet && velvet) {
+        velvet.group.visible = hasPath;
+        if (hasPath) velvet.update(currentPoints, velvetTime, weave, still, uniforms.uProgress.value);
+      }
       try { renderer.render(scene, camera); } catch { fallback(); return false; }
       if (onTip && hasPath) {
         ribbonTipAt(currentPoints, uniforms.uProgress.value, tip);
@@ -120,6 +271,13 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       if (!canDraw()) stop();
       else if (!raf) raf = requestAnimationFrame(frame);
     };
+    // Velvet stands still under reduced motion, and on a GPU too slow to animate it, except while the loom weaves it.
+    const syncStill = () => { still = reducedStill || (slowVelvet && !weave); };
+    const onMotionChange = () => {
+      reducedStill = motionQuery?.matches ?? false;
+      syncStill();
+      last = null; dirty = true; sync();
+    };
     function frame(time: number) {
       raf = 0;
       if (!canDraw()) { last = null; return; }
@@ -129,19 +287,25 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         activeMs += delta; samples++;
         if (activeMs >= 1000) {
           measured = true;
-          if (!shouldUseSilk({ webgl: true, reducedMotion: false, averageFrameMs: activeMs / samples })) { fallback(); return; }
+          if (!shouldUseSilk({ webgl: true, reducedMotion: false, averageFrameMs: activeMs / samples })) {
+            // Velvet keeps its look on a slow GPU as one still draw (the loom handoff still animates it);
+            // the other materials take the SVG fallback.
+            if (!usingVelvet) { fallback(); return; }
+            slowVelvet = true; syncStill(); dirty = true;
+          }
         }
       }
       if (!externalFrame) {
         offset = (offset + delta * 0.000035) % 1;
         stripOptions.phase = (stripOptions.phase + delta * 0.001 * twistSpeed) % (2 * Math.PI);
       }
+      if (usingVelvet && !still) velvetTime += delta / 1000;
       uniforms.uOffset.value = offset;
       sinceDraw += delta;
       if (externalFrame ? dirty : (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS)) {
         // Reuse the path, scratch buffers and GPU attributes. Paused time never
         // advances the roll, and lite mode only refills on an actual draw.
-        if (hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();
+        if (!usingVelvet && hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();
         if (!draw()) return;
         if (hasPath && !ready) { ready = true; options.onReady?.(); }
         hasDrawn = hasPath; needsClear = false;
@@ -152,10 +316,13 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     function resize() {
       dirty = true;
       const { width, height } = canvas.getBoundingClientRect();
-      renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+      const dpr = Math.min(1.5, devicePixelRatio || 1);
+      if (velvet) velvet.uniforms.uDpr.value = dpr;
+      renderer.setPixelRatio(dpr);
       renderer.setSize(Math.max(1, width), Math.max(1, height), false);
       camera.right = Math.max(1, width); camera.bottom = -Math.max(1, height);
       camera.updateProjectionMatrix();
+      if (usingVelvet) sync();
     }
     function updateRepeat(tileWidth: number, tileHeight: number) {
       // Arc length was accumulated while filling the centerline, independent of twist.
@@ -182,6 +349,35 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         const world = getWorldPack(options.artStyle ?? root.dataset.artStyle);
         const fabric = world.silk;
         const computed = getComputedStyle(root);
+        if (fabric.kind === 'velvet') {
+          const font = computed.getPropertyValue('--gothic-label').trim() || '"Spectral SC", "Palatino Linotype", Georgia, serif';
+          const key = JSON.stringify([world.id, font]);
+          if (key === fabricKey) return;
+          try { await document.fonts.load(`600 112px ${font}`, options.ribbonText || 'OUR DATE BOARD'); } catch { /* Draw with the fallback face. */ }
+          if (disposed || failed || ticket !== revision) return;
+          const tile = buildVelvetTile(options.ribbonText, font);
+          if (!velvet) {
+            velvet = makeVelvet(segments, options.width);
+            scene.add(velvet.group);
+            velvet.uniforms.uDpr.value = renderer.getPixelRatio();
+            motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+            motionQuery.addEventListener('change', onMotionChange);
+          }
+          const texture = new THREE.CanvasTexture(tile);
+          texture.flipY = false;
+          texture.wrapS = THREE.RepeatWrapping;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          uniforms.uText.value?.dispose();
+          uniforms.uText.value = velvet.uniforms.uTile.value = texture;
+          velvet.uniforms.uTileLen.value = tile.width / tile.height * options.width * 0.86;
+          velvet.uniforms.uSheen.value = fabric.sheen;
+          usingVelvet = true;
+          mesh.visible = neonEdges.visible = false;
+          fabricKey = key;
+          onMotionChange();
+          return;
+        }
         const colors: Record<string, string> = {};
         // Resolve each token in its element context (including var()/colour names)
         // through three's CSS parser, then use normalized sRGB for WCAG/Canvas2D.
@@ -223,6 +419,10 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         uniforms.uStripe.value.set(colors[fabric.stripe ?? fabric.base]);
         uniforms.uKind.value = kinds.indexOf(fabric.kind);
         uniforms.uSheen.value = fabric.sheen; uniforms.uSteps.value = Math.max(2, fabric.steps ?? 4);
+        if (velvet) velvet.group.visible = false;
+        if (usingVelvet) stripDirty = true;
+        usingVelvet = false;
+        mesh.visible = true;
         neonEdges.visible = fabric.kind === 'neon';
         mesh.material.transparent = fabric.kind === 'neon';
         mesh.material.depthWrite = fabric.kind !== 'neon';
@@ -253,6 +453,8 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
+      motionQuery?.removeEventListener('change', onMotionChange);
+      velvet?.dispose();
       uniforms.uText.value?.dispose(); geometry?.dispose(); material?.dispose(); edgeMaterial?.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     }
@@ -279,7 +481,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         uniforms.uOffset.value = offset;
         dirty = stripDirty = true;
         if (flush && canDraw()) {
-          if (hasPath) updateStrip();
+          if (hasPath && !usingVelvet) updateStrip();
           if (!draw()) return;
           if (hasPath && !ready) { ready = true; options.onReady?.(); }
           hasDrawn = hasPath; needsClear = false; dirty = false; sinceDraw = 0;
@@ -295,13 +497,19 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         // Choreography updates every tick. Keep RAF timing intact so its first
         // active second can still detect a slow GPU. Only resuming resets time.
         if (!next) last = null;
-        if (hasPath) updateStrip();
+        if (hasPath && !usingVelvet) updateStrip();
         // The ownership swap happens in one JS turn, before the browser paints.
         // A ready hero must contain this exact frame before its layer is shown.
         if (canDraw()) {
           if (!draw()) return;
         }
         sync();
+      },
+      setWeave(next: SilkWeave | null) {
+        if (disposed || failed) return;
+        weave = next;
+        syncStill();
+        if (usingVelvet) { dirty = true; sync(); }
       },
       setPath(next: RibbonPoint[]) {
         if (disposed || failed) return;
@@ -310,7 +518,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         needsClear = !hasPath && hasDrawn;
         geometry!.setDrawRange(0, hasPath ? strip.indices.length : 0);
         dirty = true;
-        if (hasPath) {
+        if (hasPath && !usingVelvet) {
           updateStrip();
         }
         sync();
@@ -329,6 +537,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     // renderer and every resource successfully created before the failure.
     if (!disposed) {
       geometry?.dispose(); material?.dispose(); edgeMaterial?.dispose();
+      velvet?.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     }
     throw error;

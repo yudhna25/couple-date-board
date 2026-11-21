@@ -5,9 +5,8 @@ import {
   acquireHeroHandoff,
   getHeroHandoff,
   subscribeHeroHandoff,
+  type HeroHandoffLease,
 } from '@/lib/hero-handoff';
-
-type HeroHandoffLease = NonNullable<ReturnType<typeof acquireHeroHandoff>>;
 import { parseIntroMemory } from '@/lib/intro-memory';
 import { introStage, type Box, type IntroStage } from '@/lib/intro-stage';
 import { resolveArtAsset } from '@/lib/art-worlds';

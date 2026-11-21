@@ -13,14 +13,15 @@ export function shouldUseSilk(env: SilkEnvironment): boolean {
 }
 
 /** null on the server and until the client has checked its capabilities. */
-export function useSilkSupport(): boolean | null {
+export function useSilkSupport(allowStill = false): boolean | null {
   const [supported, setSupported] = useState<boolean | null>(null);
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let webgl = false;
-    // Reduced motion must not allocate a GL context at all.
+    // Only materials with a static render need WebGL in reduced motion.
     const check = () => {
-      if (!motion.matches && !webgl) {
+      const reducedMotion = motion.matches && !allowStill;
+      if (!reducedMotion && !webgl) {
         try {
           const canvas = document.createElement('canvas');
           // three r170 requires WebGL2; do not download it for WebGL1-only devices.
@@ -29,11 +30,11 @@ export function useSilkSupport(): boolean | null {
           gl?.getExtension('WEBGL_lose_context')?.loseContext();
         } catch { webgl = false; }
       }
-      setSupported(shouldUseSilk({ webgl, reducedMotion: motion.matches }));
+      setSupported(shouldUseSilk({ webgl, reducedMotion }));
     };
     check();
     motion.addEventListener('change', check);
     return () => motion.removeEventListener('change', check);
-  }, []);
+  }, [allowStill]);
   return supported;
 }

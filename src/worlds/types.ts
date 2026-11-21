@@ -26,7 +26,7 @@ export interface IntroSignature {
 export type IntroScript = 'manga' | 'scene';
 
 export type SilkMaterial = {
-  kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel';
+  kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel' | 'velvet';
   /** CSS custom-property names, resolved from the active palette at runtime. */
   base: string;
   edge: string;

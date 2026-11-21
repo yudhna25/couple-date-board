@@ -254,6 +254,7 @@ vi.mock('three', async (original) => {
     }
   }, WebGLRenderer: class {
     render = vi.fn(); dispose = vi.fn(); forceContextLoss = vi.fn(); setPixelRatio = vi.fn(); setSize = vi.fn();
+    getPixelRatio = () => 1.5; capabilities = { getMaxAnisotropy: () => 1 };
     constructor() { gpu.instances.push(this); }
   } };
 });
@@ -507,6 +508,26 @@ describe('silk renderer lifecycle', () => {
     expect(frames.size).toBe(0);
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     expect(fallback).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+  it('stills a slow velvet ribbon instead of falling back, and keeps it weaving while the loom drives it', async () => {
+    const fallback = vi.fn();
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    doc.createElement = vi.fn(() => ({ getContext: () => new Proxy({}, any), width: 0, height: 0 }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('Path2D', class {});
+    const { controller } = await start(fallback, { artStyle: 'gothic' });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    for (let time = 0; time <= 1050; time += 30) tick(time);
+    expect(fallback).not.toHaveBeenCalled();
+    const render = gpu.instances[0].render;
+    tick(1080);
+    const stilled = render.mock.calls.length;
+    tick(1110); tick(1140);
+    expect(render.mock.calls.length).toBe(stilled);
+    // The loom sends a new weave every frame.
+    for (const time of [1170, 1200]) { controller.setWeave!({ lanes: [time - 1000, 300, -1, 300, -1], form: -1, amp: 0 }); tick(time); }
+    expect(render.mock.calls.length).toBeGreaterThanOrEqual(stilled + 2);
     controller.dispose();
   });
   it('falls back immediately on context loss without waiting for slow-frame detection', async () => {

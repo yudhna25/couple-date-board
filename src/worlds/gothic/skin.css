@@ -144,10 +144,37 @@
   height: 100%;
   pointer-events: none;
 }
-:root[data-art-style='gothic'] .gothic-home-stage > .ribbon { z-index: -2; }
-:root[data-art-style='gothic'] .gothic-home-stage .ribbon-body { stroke: var(--gothic-silk-base); stroke-width: 28; }
-:root[data-art-style='gothic'] .gothic-home-stage .ribbon-outline { stroke: var(--gothic-silk-edge); stroke-width: 32; }
-:root[data-art-style='gothic'] .gothic-home-stage .ribbon-text { fill: var(--gothic-silk-edge); font-size: 16px; }
+:root[data-art-style='gothic'] .gothic-home-stage > .ribbon { z-index: -2; --gothic-velvet-width: 36px; }
+@media (min-width: 600px) {
+  :root[data-art-style='gothic'] .gothic-home-stage > .ribbon { --gothic-velvet-width: 52px; }
+}
+:root[data-art-style='gothic'] .gothic-velvet-band {
+  stroke: var(--gothic-silk-base);
+  stroke-width: calc(var(--gothic-velvet-width) * .93);
+}
+:root[data-art-style='gothic'] .gothic-velvet-rim {
+  stroke: var(--gothic-silk-edge);
+  stroke-width: var(--gothic-velvet-width);
+  filter: drop-shadow(0 0 2px #dbe6f5b3) drop-shadow(0 0 7px #dbe6f54d);
+}
+:root[data-art-style='gothic'] .gothic-velvet-thorns {
+  fill: none;
+  stroke: #b7bfcb;
+  stroke-width: calc(var(--gothic-velvet-width) * .03);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+:root[data-art-style='gothic'] .gothic-velvet-text {
+  fill: var(--gothic-silk-edge);
+  font: 600 calc(var(--gothic-velvet-width) * .5) var(--gothic-label);
+  letter-spacing: .2em;
+  filter: drop-shadow(0 0 2px #dbe6f56e);
+}
+:root[data-art-style='gothic'] .ribbon[data-velvet-weaving] > .ribbon-fallback { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] .ribbon[data-silk-ready='true'] > .ribbon-fallback { visibility: hidden; }
+  :root[data-art-style='gothic'] .ribbon[data-silk-ready='true'] > canvas { visibility: visible; }
+}
 :root[data-art-style='gothic'] .gothic-home-stage .sign-rail {
   width: min(100%, 560px);
   margin: 0 auto;
@@ -251,8 +278,6 @@
   }
   :root[data-art-style='gothic'] .gothic-hero-shade { background: linear-gradient(#000 0%, #0009 12%, transparent 30% 56%, #000b 70%, #000 90%); }
   :root[data-art-style='gothic'] .gothic-home-stage .sign-rail { padding-inline: 110px; }
-  :root[data-art-style='gothic'] .gothic-home-stage .ribbon-body { stroke-width: 38; }
-  :root[data-art-style='gothic'] .gothic-home-stage .ribbon-outline { stroke-width: 42; }
 }
 @media (max-width: 899px) {
   :root[data-art-style='gothic'] .gothic-home-stage { margin-inline: -16px; }
