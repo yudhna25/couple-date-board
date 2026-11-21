@@ -430,6 +430,11 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 > - **Tranh cảnh theo cùng chất liệu.** `c.jpg` đã đúng chất liệu này.
 > - **Không đổi:** không thập giá (kể cả kiếm bắt chéo hay kiếm cắm xuống đất), hào quang, vương miện gai, cánh, rune, ký hiệu tôn giáo, đầu lâu, tài sản của game, và không có gì phản cảm.
 > - Các quy tắc "viền trắng" và "ảnh mẫu dùng để giữ đúng mặt" bên dưới không còn áp dụng cho mascot.
+> - **Bản hoàn chỉnh (21/11, chờ Jue duyệt):** 12 hình 1024×1024. Bản lưu (webp) ở `docs/superpowers/art/gothic-mascots-v3/`.
+>   - Kiểm tra máy đạt: đúng kích thước, đen trắng tuyệt đối, mép đen.
+>   - `sulk` đã vẽ lại thành cảnh chung ô.
+>   - `love` đã thêm gọng kính và tóc ngắn cho Jue.
+>   - Cài vào `public/chars/worlds/gothic/` thuộc phần triển khai (cần đăng ký world gothic trong code).
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
