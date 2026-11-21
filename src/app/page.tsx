@@ -52,6 +52,7 @@ export default function CoupleDateBoardApp() {
   const [introKey, setIntroKey] = useState(0);
   const [previewStyle, setPreviewStyle] = useState<ArtStyle | undefined>(undefined);
   const gothic = previewStyle === 'gothic';
+  const [gothicBloomKey, setGothicBloomKey] = useState<string | null>(null);
   const [gothicBoard, setGothicBoard] = useState<'ready' | 'loading' | 'failed'>('ready');
   const boardLoaded = useRef(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
@@ -519,6 +520,7 @@ export default function CoupleDateBoardApp() {
               ribbonText={theme.ribbonText}
               nowMs={nowMs}
               onRateDateClick={(d) => setRatingTargetDate(d)}
+              onGothicBloomKey={setGothicBloomKey}
               onCreateDateClick={() => {
                 setEditingDate(null);
                 setShowCreateModal(true);
@@ -534,6 +536,7 @@ export default function CoupleDateBoardApp() {
                   eventLogs={eventLogs}
                   viewerId={viewerId}
                   nowMs={nowMs}
+                  gothicBloomKey={gothicBloomKey}
                   onToggleTodo={handleToggleTodo}
                 />
               )}

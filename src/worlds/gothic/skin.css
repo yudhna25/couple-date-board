@@ -90,6 +90,310 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='gothic'] .rose .p { transition: none; }
 }
+
+/* Home and rose journey */
+:root[data-art-style='gothic'] .hero-block:has(.gothic-home-stage) { container: gothic-home / inline-size; }
+:root[data-art-style='gothic'] .gothic-home-stage {
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  min-height: max(590px, calc(100svh - 126px));
+  padding: 0 0 38px;
+}
+:root[data-art-style='gothic'] .gothic-home-stage > .hero-art {
+  z-index: -4;
+  inset: 0;
+  overflow: hidden;
+  animation: none;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+:root[data-art-style='gothic'] .gothic-hero-art img {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  height: 107%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+:root[data-art-style='gothic'] .gothic-hero-shade {
+  position: absolute;
+  z-index: -3;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#000 9%, #0006 26%, transparent 38% 58%, #000b 73%, #000 92%);
+}
+:root[data-art-style='gothic'] .gothic-lantern {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 2600px;
+  height: 2600px;
+  margin: -1300px 0 0 -1300px;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 70px, rgb(0 0 0 / .35) 212px);
+}
+:root[data-art-style='gothic'] .gothic-petals {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-home-stage > .ribbon { z-index: -2; }
+:root[data-art-style='gothic'] .gothic-home-stage .ribbon-body { stroke: var(--gothic-silk-base); stroke-width: 28; }
+:root[data-art-style='gothic'] .gothic-home-stage .ribbon-outline { stroke: var(--gothic-silk-edge); stroke-width: 32; }
+:root[data-art-style='gothic'] .gothic-home-stage .ribbon-text { fill: var(--gothic-silk-edge); font-size: 16px; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign-rail {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 0 11% 102px;
+  margin-bottom: -90px;
+  gap: 16px;
+  overflow-x: auto;
+  justify-content: flex-start;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .sign-rail.count-1 { justify-content: center; }
+:root[data-art-style='gothic'] .gothic-home-stage .hang-slot {
+  width: min(100%, 340px);
+  padding-top: 64px;
+  scroll-snap-align: center;
+  pointer-events: auto;
+  transition: none;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .signwrap { touch-action: pan-x; }
+:root[data-art-style='gothic'] .gothic-home-stage .slot-strings path { stroke-width: 1.35; stroke-linejoin: round; }
+:root[data-art-style='gothic'] .gothic-static-vine { position: absolute; z-index: 2; top: 0; width: 20px; height: 70px; fill: none; stroke: var(--ink); stroke-width: 1.35; pointer-events: none; }
+:root[data-art-style='gothic'] .gothic-static-vine.l { left: 26px; }
+:root[data-art-style='gothic'] .gothic-static-vine.r { right: 26px; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign.just-unlocked { animation: none; }
+:root[data-art-style='gothic'] .gothic-home-stage .hang-slot .sign {
+  padding: 16px 18px;
+  color: var(--ink);
+  background: rgb(4 4 4 / .94);
+  border: 0;
+  text-align: center;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .eye {
+  top: 15px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #aaa;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .eye.l { left: 33px; }
+:root[data-art-style='gothic'] .gothic-home-stage .eye.r { right: 33px; }
+:root[data-art-style='gothic'] .gothic-sign-date {
+  margin: 0 22px 7px;
+  font: 600 12px/1.15 var(--gothic-label);
+  color: var(--muted);
+  letter-spacing: .13em;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .sign-head { margin-bottom: 3px; gap: 4px; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign-pill {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 600 11px/1.1 var(--gothic-label);
+  letter-spacing: .08em;
+}
+:root[data-art-style='gothic'] .gothic-home-stage .sign-pill.is-live::before { background: var(--ink); animation: none; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign-title { font-size: clamp(23px, 6vw, 30px); margin-bottom: 6px; }
+:root[data-art-style='gothic'] .gothic-home-stage :is(.sign-caption, .sign-note) { font: italic 400 14px/1.3 var(--font-sans); color: var(--muted); }
+:root[data-art-style='gothic'] .gothic-home-stage .cd-unit { min-width: min(10vw, 42px); }
+:root[data-art-style='gothic'] .gothic-home-stage :is(.cd-num, .cd-sep) { font: 600 23px/1 var(--gothic-label); }
+:root[data-art-style='gothic'] .gothic-home-stage .cd-label { font: italic 400 11px/1.3 var(--font-sans); color: var(--muted); }
+:root[data-art-style='gothic'] .gothic-home-stage .sign-progress { height: 2px; border: 0; background: #555; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign-progress > div { background: var(--ink); transition-duration: 300ms; }
+:root[data-art-style='gothic'] .gothic-home-stage .sign button { min-height: 44px; }
+:root[data-art-style='gothic'] .gothic-home-stage .tactile-btn.ink { color: var(--ink); background: #0f0f0f; }
+:root[data-art-style='gothic'] .gothic-hero-foot { z-index: 1; position: relative; margin: auto 16px 0; padding-top: 12px; text-align: center; }
+:root[data-art-style='gothic'] .gothic-hero-names {
+  font: 400 clamp(36px, 11vw, 56px)/1.15 var(--font-hand);
+  text-shadow: 0 2px 18px #000;
+}
+:root[data-art-style='gothic'] .gothic-hero-names span { font-size: .8em; }
+:root[data-art-style='gothic'] .gothic-hero-foot .gothic-sheet-rule { margin: 6px auto 8px; }
+:root[data-art-style='gothic'] .gothic-hero-countdown { margin: 0; color: var(--muted); font: italic 400 16px/1.4 var(--font-sans); text-wrap: balance; }
+:root[data-art-style='gothic'] .gothic-home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 14px/1 var(--gothic-label);
+  letter-spacing: .12em;
+  color: var(--ink);
+  text-decoration: none;
+  background: linear-gradient(#fff, #fff) left 85% / var(--gothic-link-line, 0%) 1px no-repeat,
+    linear-gradient(#fff6, #fff6) left 85% / 100% 1px no-repeat;
+  transition: background-size 320ms var(--gothic-in), text-shadow 160ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-home-link:is(:active, :focus-visible) { --gothic-link-line: 100%; text-shadow: 0 0 12px #fff9; }
+@container gothic-home (min-width: 900px) {
+  :root[data-art-style='gothic'] .gothic-home-stage { min-height: 800px; padding-bottom: 78px; }
+  :root[data-art-style='gothic'] .gothic-home-stage > :is(.hero-art, .gothic-hero-shade) {
+    inset-inline: calc(50% - 280px);
+  }
+  :root[data-art-style='gothic'] .gothic-hero-art img { top: 3%; height: 112%; }
+  :root[data-art-style='gothic'] .gothic-home-stage > .hero-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(transparent, #fff6 20% 80%, transparent) left / 1px 100% no-repeat,
+      linear-gradient(transparent, #fff6 20% 80%, transparent) right / 1px 100% no-repeat;
+  }
+  :root[data-art-style='gothic'] .gothic-hero-shade { background: linear-gradient(#000 0%, #0009 12%, transparent 30% 56%, #000b 70%, #000 90%); }
+  :root[data-art-style='gothic'] .gothic-home-stage .sign-rail { padding-inline: 110px; }
+  :root[data-art-style='gothic'] .gothic-home-stage .ribbon-body { stroke-width: 38; }
+  :root[data-art-style='gothic'] .gothic-home-stage .ribbon-outline { stroke-width: 42; }
+}
+@media (max-width: 899px) {
+  :root[data-art-style='gothic'] .gothic-home-stage { margin-inline: -16px; }
+}
+
+:root[data-art-style='gothic'] .tab1-grid:has(#gothic-journey) { display: block; max-width: 640px; margin-inline: auto; }
+:root[data-art-style='gothic'] #gothic-journey { scroll-margin-top: 18px; }
+:root[data-art-style='gothic'] #gothic-journey.brief { background: none; box-shadow: none; border: 0; }
+:root[data-art-style='gothic'] .gothic-journey { position: relative; padding-bottom: 36px; }
+:root[data-art-style='gothic'] .gothic-journey-head { position: relative; height: clamp(274px, 84vw, 440px); }
+:root[data-art-style='gothic'] .gothic-journey-head img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 50%;
+  mask-image: linear-gradient(#000 66%, transparent);
+}
+:root[data-art-style='gothic'] .gothic-journey-day {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 10px #000, 0 0 4px #000;
+}
+:root[data-art-style='gothic'] .gothic-journey-day b { display: block; font: 600 40px/1 var(--gothic-label); letter-spacing: .08em; }
+:root[data-art-style='gothic'] .gothic-journey-day small { font: 600 13px/1.2 var(--gothic-label); letter-spacing: .18em; }
+:root[data-art-style='gothic'] .gothic-journey-title { position: relative; margin-top: -12px; padding-inline: 12px; }
+:root[data-art-style='gothic'] .gothic-journey-title h2 { margin: 0; font: 800 clamp(30px, 8vw, 40px)/1.1 var(--font-display); }
+:root[data-art-style='gothic'] .gothic-journey-title p { margin: 5px 0 0; color: var(--muted); font-style: italic; }
+:root[data-art-style='gothic'] .gothic-stops { padding: 0; margin: 20px 0 0; list-style: none; }
+:root[data-art-style='gothic'] .gothic-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px 12px 16px 4px;
+}
+:root[data-art-style='gothic'] .gothic-stop::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 54px;
+  height: 1px;
+  background: linear-gradient(90deg, #fff3, transparent);
+}
+:root[data-art-style='gothic'] .gothic-stop-band {
+  position: absolute;
+  inset: 0 -12px;
+  opacity: var(--gothic-band, 0);
+  background: linear-gradient(90deg, transparent, #fff6 42%, transparent) top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #fff6 42%, transparent) bottom / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, #ffffff16 24% 76%, transparent);
+  pointer-events: none;
+  transition: opacity 300ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-stop:is(:active, [data-state='now']) { --gothic-band: 1; }
+:root[data-art-style='gothic'] .gothic-stop:active { --gothic-lore: var(--muted); --gothic-rose-shadow: drop-shadow(0 0 5px #fff8); }
+:root[data-art-style='gothic'] .gothic-stop-mark { position: relative; display: grid; justify-items: center; }
+:root[data-art-style='gothic'] .gothic-stop-rose { width: 38px; height: 42px; filter: var(--gothic-rose-shadow, none); transition: filter 300ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-stop:last-child .gothic-branch { visibility: hidden; }
+:root[data-art-style='gothic'] .gothic-branch { position: absolute; top: 43px; height: calc(100% - 13px); overflow: visible; }
+:root[data-art-style='gothic'] .gothic-branch-stem { stroke: #fff; stroke-width: 1; fill: none; stroke-linecap: round; }
+:root[data-art-style='gothic'] .gothic-branch-dim { opacity: .34; }
+:root[data-art-style='gothic'] .gothic-branch-lit { opacity: .8; transition: height 300ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-stop-body { position: relative; min-width: 0; }
+:root[data-art-style='gothic'] .gothic-stop-body h3 { margin: 0; }
+:root[data-art-style='gothic'] .gothic-stop-opener { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+:root[data-art-style='gothic'] .gothic-stop-time { display: block; color: var(--muted); font: 600 13px/1.3 var(--gothic-label); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+:root[data-art-style='gothic'] .gothic-stop-name { display: block; font: 700 21px/1.2 var(--font-sans); overflow-wrap: anywhere; }
+:root[data-art-style='gothic'] .gothic-stop-location { display: block; color: #cfcfcf; font-size: 15px; }
+:root[data-art-style='gothic'] .gothic-stop[data-state='bud'] :is(.gothic-stop-name, .gothic-stop-location) { color: #bdbdbd; }
+:root[data-art-style='gothic'] .gothic-stop-lore { margin: 4px 0 0; color: var(--gothic-lore, #9c9c9c); font: italic 400 14px/1.4 var(--font-sans); transition: color 300ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-stop-here {
+  display: flex;
+  align-items: center;
+  gap: 5px 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font: 600 13px/1.2 var(--gothic-label);
+  letter-spacing: .08em;
+}
+:root[data-art-style='gothic'] .gothic-stop-here::before { content: ''; width: 7px; height: 7px; background: var(--hot); rotate: 45deg; }
+:root[data-art-style='gothic'] .gothic-stop-here small { font: italic 400 13px/1.2 var(--font-sans); color: var(--muted); }
+:root[data-art-style='gothic'] .gothic-stop-vibe { display: block; width: 100%; height: clamp(138px, 33vw, 204px); object-fit: cover; object-position: 50% 32%; mask-image: linear-gradient(#000 65%, transparent); }
+:root[data-art-style='gothic'] .gothic-stop-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 300ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-stop[data-expanded] .gothic-stop-details { grid-template-rows: 1fr; }
+:root[data-art-style='gothic'] .gothic-stop-details > div { overflow: hidden; }
+:root[data-art-style='gothic'] .gothic-stop-details ul { margin: 6px 0 0; padding: 0; list-style: none; }
+:root[data-art-style='gothic'] .gothic-stop-details p { margin: 6px 0 0; color: var(--muted); }
+:root[data-art-style='gothic'] .gothic-stop-todo { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+:root[data-art-style='gothic'] .gothic-stop-todo input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+:root[data-art-style='gothic'] .gothic-tick { position: relative; display: grid; width: 24px; height: 24px; flex: none; }
+:root[data-art-style='gothic'] .gothic-tick > svg { grid-area: 1 / 1; width: 100%; height: 100%; }
+:root[data-art-style='gothic'] .gothic-tick > svg:first-child { fill: none; stroke: var(--ink); stroke-width: .9; }
+:root[data-art-style='gothic'] .gothic-tick .rose { opacity: 0; transform: scale(.62); transition: opacity 140ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-stop-todo input:checked + .gothic-tick .rose { opacity: 1; }
+:root[data-art-style='gothic'] .gothic-stop-todo input:focus-visible + .gothic-tick { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-art-style='gothic'] .gothic-stop-task {
+  background: linear-gradient(currentColor, currentColor) left center / 0% 1px no-repeat;
+  transition: background-size 220ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-stop-todo input:checked ~ .gothic-stop-task { background-size: 100% 1px; }
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-art-style='gothic'] .gothic-home-link:hover { --gothic-link-line: 100%; text-shadow: 0 0 12px #fff9; }
+  :root[data-art-style='gothic'] .gothic-stop:hover { --gothic-band: 1; --gothic-lore: var(--muted); --gothic-rose-shadow: drop-shadow(0 0 5px #fff8); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-hero-countdown { animation: gothic-ink-in 280ms var(--gothic-in) both; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-home-stage .sign.just-unlocked { animation: gothic-ink-in 280ms var(--gothic-in) both; }
+  @supports (animation-timeline: view()) {
+    :root[data-art-style='gothic']:not(.rm) .gothic-home-stage { view-timeline-name: --gothic-painting; }
+    :root[data-art-style='gothic']:not(.rm) .gothic-hero-art img {
+      animation: gothic-painting-scroll linear both;
+      animation-timeline: --gothic-painting;
+      animation-range: exit 0% exit 100%;
+    }
+  }
+  :root[data-art-style='gothic']:not(.rm) .gothic-stop[data-in-view] .r-glow circle {
+    transform-origin: 0 -4px;
+    transform-box: view-box;
+    animation: gothic-rose-breathe 2s ease-in-out infinite alternate;
+  }
+  @media (hover: none), (pointer: coarse) {
+    :root[data-art-style='gothic']:not(.rm) .gothic-lantern:not([data-follow]) {
+      animation: gothic-lantern-drift 14s ease-in-out infinite, gothic-lantern-flicker 900ms ease-in-out infinite;
+    }
+    :root[data-art-style='gothic'] .gothic-lantern[data-paused] { animation-play-state: paused; }
+  }
+}
+@keyframes gothic-lantern-drift { 50% { translate: 0 -140px; } }
+@keyframes gothic-lantern-flicker { 30%, 70% { opacity: .88; } 53% { opacity: .97; } }
+@keyframes gothic-painting-scroll { from { translate: 0 0; } to { translate: 0 36%; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] :is(.gothic-petals, #gothic-burst) { display: none; }
+  :root[data-art-style='gothic'] :is(.gothic-home-link, .gothic-stop-band, .gothic-stop-lore, .gothic-stop-rose,
+    .gothic-branch-lit, .gothic-stop-details, .gothic-tick .rose, .gothic-stop-task, .gothic-home-stage .sign-progress > div) {
+    transition: none;
+  }
+}
 :root[data-art-style='gothic'] {
   --gothic-in: cubic-bezier(0.16,1,0.3,1);
   --gothic-out: cubic-bezier(0.7,0,0.84,0);

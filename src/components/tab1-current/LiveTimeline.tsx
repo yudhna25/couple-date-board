@@ -2,6 +2,8 @@
 
 import { CoupleArt } from '@/components/CoupleArt';
 import { useArtStyle } from '@/components/ArtWorldProvider';
+import { GothicJourney } from '@/components/gothic/GothicJourney';
+import { GOTHIC_JOURNEY_ID } from '@/components/gothic/GothicHero';
 import { MangaDay } from './MangaDay';
 import { StageCard } from './StageCard';
 import { poseForVibe, timelinePanels } from '@/lib/timeline-panels';
@@ -18,12 +20,13 @@ import {
   PartnerId,
 } from '@/types/domain';
 
-interface LiveTimelineProps {
+export interface LiveTimelineProps {
   date: DatePlan;
   coupleDates?: DatePlan[];
   eventLogs?: readonly DateEventLog[];
   viewerId: PartnerId;
   nowMs: number;
+  gothicBloomKey?: string | null;
   onToggleTodo: (dateId: string, stageId: string, todoId: string) => void;
 }
 
@@ -33,10 +36,13 @@ export function LiveTimeline({
   eventLogs,
   viewerId,
   nowMs,
+  gothicBloomKey,
   onToggleTodo,
 }: LiveTimelineProps) {
   const [expandedStageIds, setExpandedStageIds] = useState<Record<string, boolean>>({});
-  const anime = useArtStyle() === 'anime';
+  const artStyle = useArtStyle();
+  const anime = artStyle === 'anime';
+  const gothic = artStyle === 'gothic';
   const state = resolveDateState(date, viewerId, nowMs);
 
   function toggleExpand(stageId: string) {
@@ -45,7 +51,8 @@ export function LiveTimeline({
 
   if (state.isSecretLocked) {
     return (
-      <div className="brief" data-testid="secret-lock-brief">
+      <div className="brief" data-testid="secret-lock-brief" id={gothic ? GOTHIC_JOURNEY_ID : undefined}
+        tabIndex={gothic ? -1 : undefined}>
         <CoupleArt art="shy" decorative style={{ width: 120, height: 'auto', margin: '0 auto 8px', display: 'block' }} />
         <h3 className="display-title" style={{ fontSize: '1.65rem', marginBottom: 6 }}>
           Kế hoạch đang được giữ kín
@@ -66,6 +73,10 @@ export function LiveTimeline({
       <MangaDay date={date} coupleDates={coupleDates} eventLogs={eventLogs} stages={stages} nowMs={nowMs} viewerId={viewerId}
         expandedStageIds={expandedStageIds} onToggleExpand={toggleExpand} onToggleTodo={onToggleTodo} />
     );
+  }
+  if (gothic) {
+    return <GothicJourney key={date.id} date={date} stages={stages} nowMs={nowMs} viewerId={viewerId}
+      onToggleTodo={onToggleTodo} gothicBloomKey={gothicBloomKey} />;
   }
 
   const panels = timelinePanels(stages, state.activeStage?.id ?? null);

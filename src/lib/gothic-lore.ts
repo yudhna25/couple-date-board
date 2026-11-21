@@ -1,4 +1,5 @@
 import type { DatePlan, DateStage, StageVibe } from '@/types/domain';
+import { VN_TIMEZONE } from './time';
 
 export const STAGE_LORE: Record<StageVibe, readonly string[]> = {
   food: [
@@ -81,6 +82,20 @@ export function toRoman(n: number): string {
     n %= value;
   }
   return result;
+}
+
+const calendar = new Intl.DateTimeFormat('vi-VN', {
+  weekday: 'long', day: 'numeric', month: 'numeric', timeZone: VN_TIMEZONE,
+});
+
+export function gothicDateParts(dateMs: number) {
+  if (!Number.isFinite(dateMs)) return null;
+  const parts = calendar.formatToParts(dateMs);
+  return {
+    weekday: parts.find(({ type }) => type === 'weekday')!.value,
+    day: toRoman(Number(parts.find(({ type }) => type === 'day')!.value)),
+    month: toRoman(Number(parts.find(({ type }) => type === 'month')!.value)),
+  };
 }
 
 const NUMBER_WORDS = [

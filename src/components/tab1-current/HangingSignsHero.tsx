@@ -17,6 +17,7 @@ import type { RibbonTipCallback } from '@/components/silk/silk-renderer';
 import {
   formatCountdownParts,
   formatVnDateTime,
+  getFirstStageStartMs,
   ResolvedDateState,
   resolveDateState,
 } from '@/lib/time';
@@ -29,6 +30,13 @@ import { MangaInk } from '@/components/manga/MangaInk';
 import { BOARD_GROMMET_X, boardGrommets } from '@/lib/manga-ink';
 import { burstHearts } from '@/lib/hearts';
 import { MangaBoardFace, MangaChapter, MangaSplashArt, MangaSplashPaper, mangaChapters, type CoverPartners } from './MangaTitlePage';
+import { GothicHero, GothicHeroArt } from '@/components/gothic/GothicHero';
+import { thornPath, wave as thornWave } from '@/components/gothic/thorns';
+import { gothicSound } from '@/components/gothic/sound';
+import { petalBurst, reducedMotion as gothicReducedMotion } from '@/components/gothic/motion';
+import type { ShedPetals } from '@/components/gothic/Petals';
+import { gothicDateParts } from '@/lib/gothic-lore';
+import { gothicWorld } from '@/worlds/gothic/world';
 
 interface HangingSignsHeroProps {
   heroDates: DatePlan[];
@@ -41,6 +49,7 @@ interface HangingSignsHeroProps {
   onCreateDateClick?: () => void;
   coupleDates?: DatePlan[];
   partners?: CoverPartners;
+  onGothicBloomKey?: (key: string | null) => void;
 }
 
 const MAX_SIGNS = 3;
@@ -48,6 +57,11 @@ const EYE_INSET_X = 36;
 const EYE_Y = 18;
 const NAIL_INSET = BOARD_GROMMET_X + 5;
 const RIBBON_REPEATS = 8;
+const gothicRibbon = {
+  '--gothic-silk-base': `var(${gothicWorld.silk.base})`,
+  '--gothic-silk-edge': `var(${gothicWorld.silk.edge})`,
+} as React.CSSProperties;
+const emptyVine = thornPath(thornWave([10, 0], [10, 70], 2.5, 1.2), { steps: 24, every: 4, len: 3.6 });
 
 interface SignBox {
   w: number;
@@ -69,8 +83,11 @@ export function HangingSignsHero({
   onCreateDateClick,
   coupleDates,
   partners,
+  onGothicBloomKey,
 }: HangingSignsHeroProps) {
-  const anime = useArtStyle() === 'anime';
+  const artStyle = useArtStyle();
+  const anime = artStyle === 'anime';
+  const gothic = artStyle === 'gothic';
   const chapters = useMemo(() => anime ? mangaChapters(coupleDates) : undefined, [anime, coupleDates]);
   const ribbonId = useId().replace(/:/g, '');
   const heroRef = useRef<HTMLDivElement | null>(null);
@@ -88,6 +105,7 @@ export function HangingSignsHero({
   const ribbonBodyRef = useRef<SVGPathElement | null>(null);
   const ribbonTextRef = useRef<SVGTextPathElement | null>(null);
   const artRefs = useRef<Array<HTMLImageElement | null>>([null, null]);
+  const shedPetals = useRef<ShedPetals>(null);
 
   const springs = useRef<SpringSignState[]>(Array.from({ length: MAX_SIGNS }, restState));
   const boxes = useRef<SignBox[]>(Array.from({ length: MAX_SIGNS }, () => ({ w: 0, h: 0, top: 0 })));
@@ -149,7 +167,7 @@ export function HangingSignsHero({
       devicePixelRatio: window.devicePixelRatio || 1,
     });
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reducedMotion = motionQuery.matches;
+    let reducedMotion = gothic ? gothicReducedMotion() : motionQuery.matches;
     reducedMotionRef.current = reducedMotion;
 
     let heroW = heroEl.clientWidth;
@@ -166,7 +184,8 @@ export function HangingSignsHero({
       heroH = heroEl.clientHeight;
       ribbonW = ribbonLayerRef.current?.clientWidth || heroW;
       // Rounded to 8px: the silk canvas is rebuilt on width change, so a window drag must not do it every pixel.
-      ribbonWidth = Math.max(64, Math.min(116, Math.round(window.innerWidth * 0.075 / 8) * 8));
+      ribbonWidth = gothic ? (ribbonW < 600 ? 36 : 52)
+        : Math.max(64, Math.min(116, Math.round(window.innerWidth * 0.075 / 8) * 8));
       setSilkWidth(ribbonWidth);
       signRefs.current.forEach((el, i) => {
         if (!el) return;
@@ -176,8 +195,8 @@ export function HangingSignsHero({
       // Every viewport: bottom-left → top-right. Point 0 is pinned on screen at
       // the hero's bottom-left corner: the page ribbon continues from there.
       // Phones climb steeper so the band crosses the sign corner to corner.
-      ribbonOptions.centerY = undefined;
-      ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * 0.55) : undefined;
+      ribbonOptions.centerY = gothic ? heroH * (ribbonW < 600 ? .72 : .65) : undefined;
+      ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * (gothic ? .35 : .55)) : undefined;
       ribbonOptions.startAt = { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
       const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
       if (textEl && typeof textEl.getComputedTextLength === 'function') {
@@ -189,7 +208,7 @@ export function HangingSignsHero({
       const el = signRefs.current[i];
       if (!el) return;
       const s = springs.current[i];
-      const still = anime && reducedMotion;
+      const still = (anime || gothic) && reducedMotion;
       const { x, y, r } = still ? { x: 0, y: 0, r: 0 } : s;
       const rotY = Math.max(-16, Math.min(16, x * 0.12));
       const rotX = Math.max(-10, Math.min(10, -y * 0.1));
@@ -219,7 +238,7 @@ export function HangingSignsHero({
         const nail = anime ? (side === 0 ? NAIL_INSET : box.w - NAIL_INSET) : ex;
         let dx = ex - cx, dy = box.top + ey - cy;
         let scale = 1;
-        if (anime) {
+        if (anime || gothic) {
           // Project the attachment through the same X/Y tilt and perspective as the board.
           const z = dy * Math.sin(rotXRad);
           scale = 1000 / (1000 - z * Math.cos(rotYRad) + dx * Math.sin(rotYRad));
@@ -230,7 +249,9 @@ export function HangingSignsHero({
         const y2 = cy + (dx * sin + dy * cos + y) * scale;
         // A slack string: the control point hangs below the midpoint when the sign is lifted.
         const sag = Math.max(0, box.top - (y2 - 0)) * 0.35;
-        path.setAttribute('d', `M${nail},0 Q${((nail + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+        path.setAttribute('d', gothic
+          ? thornPath(thornWave([nail, 0], [x2, y2], 2.5, 1.2, side * 2), { steps: 24, every: 4, len: 3.6 })
+          : `M${nail},0 Q${((nail + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
       }
     };
 
@@ -437,7 +458,7 @@ export function HangingSignsHero({
     };
     document.addEventListener('visibilitychange', onVisibility);
     const onMotionChange = () => {
-      reducedMotion = motionQuery.matches;
+      reducedMotion = gothic ? gothicReducedMotion() : motionQuery.matches;
       reducedMotionRef.current = reducedMotion;
       if (reducedMotion) {
         if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
@@ -467,11 +488,11 @@ export function HangingSignsHero({
       restoreRibbonRef.current = () => {};
     };
     // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
-  }, [heroDates.length, ribbonText, anime]);
+  }, [heroDates.length, ribbonText, anime, gothic]);
 
   // A newly chosen sign gets a little swing so selection feels physical.
   useEffect(() => {
-    if (anime && window.innerWidth >= 900) {
+    if ((anime && window.innerWidth >= 900) || gothic) {
       const rail = railRef.current;
       const slot = signRefs.current[selectedIndex]?.parentElement;
       if (rail && slot) {
@@ -486,9 +507,10 @@ export function HangingSignsHero({
     if (!s || s.dragging) return;
     springs.current[selectedIndex] = { ...s, vy: s.vy - 220, vr: s.vr + 40 };
     ensureLoopRef.current();
-  }, [selectedIndex, anime]);
+  }, [selectedIndex, anime, gothic]);
 
   function kick(i: number, vx: number, vy: number) {
+    if (gothic && gothicReducedMotion()) return;
     springs.current[i] = applyWindPush(springs.current[i], vx, vy);
     ensureLoopRef.current();
   }
@@ -551,14 +573,36 @@ export function HangingSignsHero({
     if (e && d.travel < 6) {
       const now = performance.now();
       if (lastTap.current.i === i && now - lastTap.current.t < 320) {
-        if (!anime || !reducedMotionRef.current) burstHearts(e.clientX, e.clientY, 14);
-        springs.current[i] = { ...springs.current[i], vy: springs.current[i].vy - 260 };
+        if (gothic) {
+          gothicSound.play('dbl');
+          void petalBurst(e.clientX, e.clientY);
+        } else if (!anime || !reducedMotionRef.current) {
+          burstHearts(e.clientX, e.clientY, 14);
+        }
+        if (!gothic || !gothicReducedMotion()) {
+          springs.current[i] = { ...springs.current[i], vy: springs.current[i].vy - 260 };
+        }
         lastTap.current = { i: -1, t: 0 };
       } else {
         lastTap.current = { i, t: now };
       }
     }
     const s = springs.current[i];
+    if (gothic && e && d.travel >= 28 && Math.max(Math.hypot(s.x, s.y), Math.hypot(d.velX, d.velY) / 16) >= 36) {
+      gothicSound.play('creak');
+      if (!gothicReducedMotion()) {
+        const vine = stringRefs.current[i][s.x < 0 ? 0 : 1];
+        if (vine) {
+          const point = vine.getPointAtLength(vine.getTotalLength() * .72);
+          const matrix = vine.getScreenCTM();
+          if (matrix) {
+            const { x, y } = point.matrixTransform(matrix);
+            shedPetals.current?.(x, y, Math.min(3, Math.ceil(d.travel / 45)));
+            gothicSound.play('leaves');
+          }
+        }
+      }
+    }
     const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
     springs.current[i] = {
       ...s,
@@ -639,21 +683,28 @@ export function HangingSignsHero({
   }
 
   const selectedDate = heroDates[selectedIndex];
-  const art = selectedDate ? pickHeroArt(selectedDate, resolveDateState(selectedDate, viewerId, nowMs)) : null;
+  const selected = selectedDate ? resolveDateState(selectedDate, viewerId, nowMs) : undefined;
+  const art = selectedDate && selected && !gothic ? pickHeroArt(selectedDate, selected) : null;
   const adjacentDate = heroDates[selectedIndex + 1] ?? heroDates[selectedIndex - 1];
   const adjacentChapter = adjacentDate && chapters?.get(adjacentDate.id);
 
   const ribbonLine = Array.from({ length: RIBBON_REPEATS }, () => ribbonText.trim()).join('   ✦   ');
 
   if (heroDates.length === 0) {
-    return (
-      <div className="hero-stage hero-empty">
-        <span className="hero-art right">
+    const empty = (
+      <div className={gothic ? 'hero-stage hero-empty gothic-home-stage' : 'hero-stage hero-empty'}>
+        {gothic ? <GothicHeroArt /> : <span className="hero-art right">
           <CoupleArt art="adventure" decorative />
-        </span>
+        </span>}
         <div className="hang-slot is-selected" style={{ paddingTop: 52 }}>
-          <span className="static-string l" aria-hidden="true" />
-          <span className="static-string r" aria-hidden="true" />
+          {gothic ? (['l', 'r'] as const).map(side => (
+            <svg key={side} className={`gothic-static-vine ${side}`} viewBox="0 0 20 70" aria-hidden="true">
+              <path id={`vine-${side}`} d={emptyVine} />
+            </svg>
+          )) : <>
+            <span className="static-string l" aria-hidden="true" />
+            <span className="static-string r" aria-hidden="true" />
+          </>}
           <div className="sign">
             <WorldFrame part="sign" />
             <div className="eye l" />
@@ -669,26 +720,29 @@ export function HangingSignsHero({
             )}
           </div>
         </div>
+        {gothic && <GothicHero heroDates={heroDates} viewerId={viewerId} nowMs={nowMs} partners={partners} />}
       </div>
     );
+    return gothic ? <section className="hero-block" aria-label="Các buổi hẹn sắp tới">{empty}</section> : empty;
   }
 
   return (
     <section className={anime ? 'hero-block manga-cover' : 'hero-block'} aria-label="Các buổi hẹn sắp tới">
-      <div ref={heroRef} className={anime ? 'hero-stage manga-splash' : 'hero-stage'}>
+      <div ref={heroRef} className={anime ? 'hero-stage manga-splash' : gothic ? 'hero-stage gothic-home-stage' : 'hero-stage'}>
         {anime && <MangaSplashPaper />}
-        <div ref={ribbonLayerRef} className="ribbon" aria-hidden="true">
+        {gothic && <GothicHeroArt shed={shedPetals} />}
+        <div ref={ribbonLayerRef} className="ribbon" aria-hidden="true" style={gothic ? gothicRibbon : undefined}>
           <svg className="ribbon-fallback" aria-hidden="true">
             <path ref={ribbonOutlineRef} className="ribbon-outline" />
             <path ref={ribbonBodyRef} id={`ribbon-${ribbonId}`} className="ribbon-body" />
-            <text className="ribbon-text" dy="7">
+            <text className="ribbon-text" dy={gothic ? '5' : '7'}>
               <textPath ref={ribbonTextRef} href={`#ribbon-${ribbonId}`}>
                 {ribbonLine}
               </textPath>
             </text>
           </svg>
           <SilkRibbon ref={silkRef} points={ribbonPathRef.current} ribbonText={ribbonText}
-            width={silkWidth} twist={0} wave={1.45} twistSpeed={0.5} pauseWhileScrolling
+            width={silkWidth} twist={0} wave={1.45} twistSpeed={0.5} pauseWhileScrolling artStyle={gothic ? artStyle : undefined}
             onReady={() => {
               if (ribbonLayerRef.current && !reducedMotionRef.current) ribbonLayerRef.current.dataset.silkReady = 'true';
             }}
@@ -715,11 +769,12 @@ export function HangingSignsHero({
           {heroDates.slice(0, MAX_SIGNS).map((date, i) => {
             const isSelected = i === selectedIndex;
             const resolved = resolveDateState(date, viewerId, nowMs);
+            const day = gothic && !resolved.isSecretLocked ? gothicDateParts(getFirstStageStartMs(date)) : null;
             return (
               <div key={date.id} className={`hang-slot ${isSelected ? 'is-selected' : ''}`}>
                 <svg className="slot-strings" aria-hidden="true">
-                  <path ref={(el) => { stringRefs.current[i][0] = el; }} />
-                  <path ref={(el) => { stringRefs.current[i][1] = el; }} />
+                  <path id={gothic && isSelected ? 'vine-l' : undefined} ref={(el) => { stringRefs.current[i][0] = el; }} />
+                  <path id={gothic && isSelected ? 'vine-r' : undefined} ref={(el) => { stringRefs.current[i][1] = el; }} />
                   {anime && (
                     <>
                       <circle className="manga-nail" cx={NAIL_INSET} r="3.5" />
@@ -764,6 +819,7 @@ export function HangingSignsHero({
                         <WorldFrame part="sign" />
                         <div className="eye l" />
                         <div className="eye r" />
+                        {day && <p className="gothic-sign-date">{day.weekday} · {day.day} · {day.month}</p>}
                         <div className="face-compact">
                           <CompactFace date={date} resolved={resolved} nowMs={nowMs} />
                         </div>
@@ -779,8 +835,10 @@ export function HangingSignsHero({
           })}
         </div>
         {anime && art && <MangaSplashArt art={art[1]} partners={partners} />}
+        {gothic && <GothicHero heroDates={heroDates} viewerId={viewerId} nowMs={nowMs} selected={selected}
+          partners={partners} onBloomKey={onGothicBloomKey} />}
       </div>
-      <p className="hero-hint">
+      {!gothic && <p className="hero-hint">
         {anime ? (
           <>
             ↑ kéo thử đi, bảng đung đưa đó~
@@ -794,7 +852,7 @@ export function HangingSignsHero({
             Kéo thử, bảng sẽ đung đưa
           </>
         )}
-      </p>
+      </p>}
     </section>
   );
 }
