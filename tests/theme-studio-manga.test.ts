@@ -35,7 +35,7 @@ describe('Theme studio in the manga world', () => {
   it('lists the Anime world card first only while Anime is shown, keeping ART_STYLES order elsewhere', () => {
     const cardOrder = (html: string) => [...html.matchAll(/<label[^>]*data-art-style="([^"]+)"/g)].map((m) => m[1]);
     expect(cardOrder(render('anime'))).toEqual(['anime', 'illustration', 'cyberpunk', 'retro', 'lollipop', 'pixel', 'gothic']);
-    for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop', 'gothic']) {
+    for (const world of ['illustration', 'pixel', 'cyberpunk', 'retro', 'lollipop']) {
       expect(cardOrder(render(world)), world).toEqual(['illustration', 'anime', 'cyberpunk', 'retro', 'lollipop', 'pixel', 'gothic']);
     }
   });

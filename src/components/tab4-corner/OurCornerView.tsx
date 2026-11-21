@@ -1,10 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
 import { useArtStyle } from '@/components/ArtWorldProvider';
 import { CoupleArt } from '@/components/CoupleArt';
+import { Icon } from '@/components/Icon';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { Sheet } from '@/components/Sheet';
+import { Rose } from '@/components/gothic/Rose';
+import { buzz, petalBurst, reducedMotion, vineBetween } from '@/components/gothic/motion';
+import { gothicSound } from '@/components/gothic/sound';
 import { InkBalloon } from '@/components/manga/InkBalloon';
 import { Kakimoji } from '@/components/manga/Kakimoji';
 import { MangaInk } from '@/components/manga/MangaInk';
@@ -50,6 +55,48 @@ function calendarInput(value: string, nowMs: number): string {
   if (validateRelationshipDate(value, nowMs).ok) return value;
   if (daysTogether(value, nowMs) === 0) return '';
   return new Date(Date.parse(value) + GMT7_MS).toISOString().slice(0, 10);
+}
+
+function LetterCount({ value, suffix = '', label }: { value: number | null; suffix?: string; label: string }) {
+  const number = useRef<HTMLElement>(null);
+  const final = value === null ? '—' : `${value}${suffix}`;
+
+  useEffect(() => {
+    const el = number.current;
+    if (!el || value === null || value === 0 || reducedMotion()) return;
+    const progress = { value: 0 };
+    const precision = Number.isInteger(value) ? 0 : 2;
+    el.textContent = `0${suffix}`;
+    const tween = gsap.to(progress, {
+      value, duration: 0.9, ease: 'power2.out',
+      onUpdate: () => { el.textContent = `${progress.value.toFixed(precision)}${suffix}`; },
+      onComplete: () => { el.textContent = final; },
+    });
+    return () => { tween.kill(); el.textContent = final; };
+  }, [final, suffix, value]);
+
+  return (
+    <div>
+      <b aria-hidden="true" ref={number} key={final}>{final}</b>
+      <span className="visually-hidden">{final}</span>
+      <small>{label}</small>
+    </div>
+  );
+}
+
+function LetterHeart() {
+  const heart = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = heart.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return <span className="gothic-beat" data-visible={visible} ref={heart}><Icon name="heart" size={30} /></span>;
 }
 
 function RelationshipSheet({ start, nowMs, onSave, onClose, onSaved }: {
@@ -143,7 +190,9 @@ export function OurCornerView({
   onSaveRelationship,
   onInteraction,
 }: OurCornerViewProps) {
-  const manga = useArtStyle() === 'anime';
+  const style = useArtStyle();
+  const manga = style === 'anime';
+  const gothic = style === 'gothic';
   const [boingPartner, setBoingPartner] = useState<PartnerId | null>(null);
   const [editingOwn, setEditingOwn] = useState(false);
   const [nickDraft, setNickDraft] = useState<Record<PartnerId, string>>({ partner_a: '', partner_b: '' });
@@ -233,6 +282,19 @@ export function OurCornerView({
     if (!mounted.current) return;
     // Celebrate only after the shared server command has succeeded.
     setInteractionMessage(kind === 'hug' ? `Đã gửi một cái ôm cho ${partners[other].displayName}.` : `Đã chọc yêu ${partners[other].displayName}.`);
+    if (gothic) {
+      gothicSound.play(kind);
+      buzz(kind === 'hug' ? [10, 30, 10, 30, 40] : 15);
+      try {
+        const from = avatarRefs.current[viewerId];
+        const to = avatarRefs.current[other];
+        if (kind === 'hug' && from && to) await vineBetween(from, to);
+        if (kind === 'poke' && point) await petalBurst(point.x, point.y, { n: 1, heart: false, power: 1.4 });
+      } catch {
+        // The send already succeeded even if an effect cannot play.
+      }
+      return;
+    }
     if (manga && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     triggerBuddyBoing(other);
     try {
@@ -308,29 +370,25 @@ export function OurCornerView({
     </p>
   );
 
-  return (
-    <section aria-labelledby="corner-heading" className={manga ? 'couple-details corner-details corner-cast' : 'couple-details corner-details'}>
-      <div className="page-head">
-        <h2 id="corner-heading" className="display-title page-title">
-          {manga ? 'Nhân vật chính' : 'Góc đôi mình'}
-        </h2>
-        <p className="page-lead">{manga
-          ? 'Chạm vào người kia để họ nhún nhảy. Đặt biệt danh, hoặc gửi một cái ôm.'
-          : 'Chạm vào người kia để họ nhún nhảy. Thêm biệt danh cho nhau, hoặc gửi một cái ôm.'}</p>
-        {manga && <span className="corner-cast-title" aria-hidden="true" lang="ja">登場人物</span>}
-      </div>
+  const hugButton = (
+    <button type="button" className={manga ? 'corner-cast-hug' : 'tactile-btn hot'} onClick={() => void sendInteraction('hug')} disabled={interactionDisabled} aria-busy={interactionPending === 'hug'}>
+      {manga && <MangaInk kind="burst" seed={7} options={{ n: 18, inner: 0.84, fill: 'var(--hot)' }} />}
+      {interactionPending ? 'Đang gửi…' : cooldownSeconds ? `Đợi ${cooldownSeconds}s` : 'Gửi một cái ôm'}
+    </button>
+  );
 
-      <div className="buddy-grid">
+  const portraits = (
+      <div className={gothic ? 'gothic-letter-portraits' : 'buddy-grid'}>
         {(['partner_a', 'partner_b'] as PartnerId[]).map((pid) => {
           const p = partners[pid];
           const isMe = pid === viewerId;
           const fullArt = p.gender === 'female' ? 'girl' : p.gender === 'male' ? 'boy' : null;
           const details = (
             <>
-              <h3 className="display-title buddy-name">
+              {!gothic && <h3 className="display-title buddy-name">
                 {p.displayName}
                 {isMe && !manga && <span className="buddy-me">bạn</span>}
-              </h3>
+              </h3>}
               {manga && (
                 <p className="corner-cast-role">
                   {CAST_ROLES[pid][0]}<span aria-hidden="true" lang="ja">{CAST_ROLES[pid][1]}</span>
@@ -352,7 +410,7 @@ export function OurCornerView({
                 <InkBalloon kind="round" className="corner-cast-quote" seed={isMe ? 11 : 13} options={{ tail: [-11, 39], curveHeight: 64 }}>
                   “{p.catchphrase}”
                 </InkBalloon>
-              ) : <div className="bbub">“{p.catchphrase}”</div>)}
+              ) : gothic ? <p className="gothic-letter-quote">“{p.catchphrase}”</p> : <div className="bbub">“{p.catchphrase}”</div>)}
 
               <div className="buddy-actions">
                 {isMe ? (
@@ -361,10 +419,7 @@ export function OurCornerView({
                   </button>
                 ) : (
                   <>
-                    <button type="button" className={manga ? 'corner-cast-hug' : 'tactile-btn hot'} onClick={() => void sendInteraction('hug')} disabled={interactionDisabled} aria-busy={interactionPending === 'hug'}>
-                      {manga && <MangaInk kind="burst" seed={7} options={{ n: 18, inner: 0.84, fill: 'var(--hot)' }} />}
-                      {interactionPending ? 'Đang gửi…' : cooldownSeconds ? `Đợi ${cooldownSeconds}s` : 'Gửi một cái ôm'}
-                    </button>
+                    {!gothic && hugButton}
                     <form
                       className="todo-add nick-add"
                       onSubmit={(e) => {
@@ -394,13 +449,13 @@ export function OurCornerView({
             </>
           );
           return (
-            <article key={pid} className={`bcard buddy ${boingPartner === pid ? 'boing' : ''}`}>
-              {!manga && fullArt && !p.avatarUrl && (
+            <article key={pid} className={gothic ? 'gothic-letter-partner' : `bcard buddy ${boingPartner === pid ? 'boing' : ''}`}>
+              {!manga && !gothic && fullArt && !p.avatarUrl && (
                 <CoupleArt art={fullArt} decorative className="buddy-mascot" />
               )}
               <button
                 type="button"
-                className="buddy-face"
+                className={gothic ? 'gothic-letter-name' : 'buddy-face'}
                 disabled={!isMe && interactionDisabled}
                 aria-busy={!isMe && interactionPending === 'poke'}
                 onClick={(e) => {
@@ -418,12 +473,47 @@ export function OurCornerView({
               >
                 <PartnerAvatar partner={p} size={96} ref={(el) => { avatarRefs.current[pid] = el; }} />
                 {manga && boingPartner === pid && <Kakimoji name="kyun" color="var(--hot)" rotate={-10} className="corner-cast-kyun" />}
+                {gothic && <span>{p.displayName}</span>}
               </button>
               {manga ? <div className="corner-cast-bio">{details}</div> : details}
             </article>
           );
         })}
+        {gothic && <LetterHeart />}
       </div>
+  );
+
+  return (
+    <section aria-labelledby="corner-heading" className={manga ? 'couple-details corner-details corner-cast' : gothic ? 'couple-details corner-details gothic-corner' : 'couple-details corner-details'}>
+      <div className="page-head">
+        <h2 id="corner-heading" className="display-title page-title">
+          {manga ? 'Nhân vật chính' : gothic ? 'Đôi mình' : 'Góc đôi mình'}
+        </h2>
+        <p className="page-lead">{manga
+          ? 'Chạm vào người kia để họ nhún nhảy. Đặt biệt danh, hoặc gửi một cái ôm.'
+          : gothic ? 'Một lá thư viết mãi chưa xong.'
+          : 'Chạm vào người kia để họ nhún nhảy. Thêm biệt danh cho nhau, hoặc gửi một cái ôm.'}</p>
+        {manga && <span className="corner-cast-title" aria-hidden="true" lang="ja">登場人物</span>}
+      </div>
+
+      {gothic ? (
+        <div className="gothic-letter">
+          {portraits}
+          <div className="gothic-letter-rule"><Rose state="open" stem={false} /></div>
+          <div className="gothic-letter-counts">
+            <LetterCount value={stats.daysTogether || null} label="ngày bên nhau" />
+            <LetterCount value={stats.completedDatesCount} label="buổi hẹn hoàn thành" />
+            <LetterCount value={stats.overallHappinessAvg} suffix="/10" label="điểm hạnh phúc trung bình" />
+          </div>
+          <div className="gothic-letter-rule"><Rose state="open" stem={false} /></div>
+          <p className="gothic-letter-quote">Gai mọc quanh vườn, hoa vẫn nở giữa hai người.</p>
+          {hugButton}
+          <p className="field-hint">Chạm vào tên {partners[other].displayName} để chọc yêu.</p>
+          <p className="field-hint">Vibe yêu thích nhất · {favoriteVibe}</p>
+          {editStartDate}
+          {savedStartDate}
+        </div>
+      ) : portraits}
 
       <div className="corner-feedback">
         {interactionError && <p className="form-error" role="alert">{interactionError}</p>}
@@ -475,7 +565,7 @@ export function OurCornerView({
             </tbody>
           </table>
         </>
-      ) : <div className="couple-stats-grid">
+      ) : gothic ? null : <div className="couple-stats-grid">
         <div className="tactile-card" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--muted)' }}>
             SỐ NGÀY BÊN NHAU
@@ -516,7 +606,7 @@ export function OurCornerView({
       </div>}
 
       {/* Recent Low-Score Notes Reminder */}
-      <div className={manga ? 'corner-afterword' : 'tactile-card'}>
+      <div className={manga ? 'corner-afterword' : gothic ? 'gothic-letter-notes' : 'tactile-card'}>
         <h3 className="display-title" style={manga ? undefined : { fontSize: '1.5rem', marginBottom: 4 }}>
           Lời nhắn cho lần sau
           {manga && <span className="corner-afterword-title" aria-hidden="true" lang="ja">あとがき</span>}

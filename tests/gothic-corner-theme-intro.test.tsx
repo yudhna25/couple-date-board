@@ -1,5 +1,62 @@
-import { expect, it } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it, vi } from 'vitest';
+import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import { loadScene } from '@/components/intro/scenes';
+import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
+import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
+import { getArtWorld } from '@/lib/art-worlds';
+import type { ThemeConfig } from '@/types/domain';
+
+it('keeps the Theme tab save bar free of the shared closed box (spec §4)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  const rule = /:root\[data-art-style='gothic'\][^{]*\.theme-actions\s*\{([^}]*)\}/.exec(css);
+  expect(rule?.[1]).toMatch(/border:\s*0/);
+});
+
+function render(view: React.ReactElement) {
+  return renderToStaticMarkup(<ArtWorldProvider artStyle="gothic">{view}</ArtWorldProvider>);
+}
+
+function themeProps(overrides: Partial<ThemeConfig> = {}) {
+  const theme: ThemeConfig = {
+    artStyle: 'gothic', palettePreset: 'warm_sun', mascotPack: 'elements',
+    ribbonText: 'OUR DATE BOARD', fontPair: getArtWorld('gothic').fontPair,
+    applyScope: 'both', lowScoreThreshold: 6, ...overrides,
+  };
+  return { theme, onSaveTheme: vi.fn(), onPreviewTheme: vi.fn(), onReplayIntro: vi.fn() };
+}
+
+it('writes the love letter: names in script, counters, the accent heart', () => {
+  const html = render(<OurCornerView
+    partners={{
+      partner_a: { id: 'partner_a', displayName: 'Jue', gender: 'male', email: '', avatarUrl: '', catchphrase: '' },
+      partner_b: { id: 'partner_b', displayName: 'Minthư', gender: 'female', email: '', avatarUrl: '', catchphrase: '' },
+    }}
+    dates={[]} ratings={[]} relationshipStartIso="2026-11-20"
+    nowMs={Date.parse('2026-11-21T10:00:00+07:00')} threshold={6} viewerId="partner_a"
+    onChangeThreshold={vi.fn()} onResolveNote={vi.fn()} onSaveProfile={vi.fn()}
+    onSaveRelationship={vi.fn()} onInteraction={vi.fn()} />);
+  expect(html).toContain('gothic-letter');
+  expect(html).toContain('gothic-beat');
+  expect(html).toMatch(/>2<.*ngày bên nhau/);
+  expect(html).toContain('aria-label="Chọc yêu Minthư"');
+  expect(html).not.toContain('class="bcard buddy');
+});
+
+it('lists gothic first, offers its four spot colours, and the two sound switches', () => {
+  const html = render(<ThemeStudioView {...themeProps()} />);
+  expect([...html.matchAll(/data-world="([^"]+)"/g)].slice(0, 2).map((match) => match[1]))
+    .toEqual(['gothic', 'illustration']);
+  for (const label of ['Đỏ máu', 'Hồng tro', 'Tím đêm', 'Vàng đồng', 'Âm thanh', 'Nhạc nền']) expect(html).toContain(label);
+  expect(html.match(/role="switch"/g)).toHaveLength(2);
+});
+
+it('shows the lift note for a dark custom spot', () => {
+  const html = render(<ThemeStudioView {...themeProps({ palettePreset: 'custom', customVars: { '--hot': '#1A0000' } })} />);
+  expect(html).toContain('Màu này hơi tối trên nền đen, nên đã được nâng sáng một chút để vẫn nhìn rõ.');
+});
 
 it('registers the gothic intro scene with the spec beats', async () => {
   const scene = await loadScene('gothic');

@@ -7,8 +7,13 @@ import {
   resolveThemeVariables, themesEqual,
 } from '@/lib/theme';
 import { CoupleArt } from '@/components/CoupleArt';
+import { reducedMotion } from '@/components/gothic/motion';
+import { Rose } from '@/components/gothic/Rose';
+import { gothicSound, readSoundPrefs, writeSoundPrefs, type SoundPrefs } from '@/components/gothic/sound';
+import { circ, rectLoop, thornPath } from '@/components/gothic/thorns';
 import { rebaseThemeEdit } from '@/lib/theme-edit';
 import type { ApplyScope, ArtStyle, FontPair, PalettePreset, ThemeConfig } from '@/types/domain';
+import { GOTHIC_SCENES } from '@/worlds/gothic/world';
 import './theme-studio-manga.css';
 
 export interface ThemeStudioViewProps {
@@ -25,6 +30,55 @@ const COLOR_LABELS = {
   '--bg': 'Nền', '--card': 'Thẻ', '--sun': 'Bảng hiệu', '--hot': 'Ruy-băng', '--violet': 'Điểm nhấn',
 } as const;
 
+const SWATCH_RING = thornPath(circ(26, 26, 22), { steps: 48, every: 4, len: 3, start: 2 });
+const WORLD_FRAME = thornPath(rectLoop(240, 180, 4), { steps: 120, every: 6, len: 3.4, start: 2 });
+const WORLD_DRAW_MS = 350;
+const SOUND_SWITCHES = [
+  { key: 'sound', label: 'Âm thanh', description: 'Hộp nhạc, chuông, tiếng giấy và tiếng nến theo từng thao tác.' },
+  { key: 'music', label: 'Nhạc nền', description: 'Một điệu valse hộp nhạc chơi khẽ.' },
+] as const;
+
+function GothicSoundSwitches() {
+  const [prefs, setPrefs] = useState<SoundPrefs>({ sound: true, music: false });
+  const id = useId();
+  useEffect(() => { setPrefs(readSoundPrefs()); }, []);
+
+  function toggle(key: keyof SoundPrefs) {
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    writeSoundPrefs(next);
+    if (key === 'sound') gothicSound.setEnabled(next.sound);
+    else gothicSound.setMusic(next.music);
+  }
+
+  return (
+    <fieldset className="gothic-sound-options">
+      <legend className="display-title card-title">Âm thanh</legend>
+      {SOUND_SWITCHES.map(({ key, label, description }) => (
+        <div key={key} className="gothic-sound-row">
+          <div>
+            <span id={`${id}-${key}`}>{label}</span>
+            <p id={`${id}-${key}-description`}>{description}</p>
+          </div>
+          <button type="button" role="switch" className="gothic-sound-switch" aria-checked={prefs[key]}
+            aria-labelledby={`${id}-${key}`} aria-describedby={`${id}-${key}-description`} onClick={() => toggle(key)}>
+            <span><Rose state="open" stem={false} /></span>
+          </button>
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+function GothicSwatch({ color, selected }: { color: string; selected: boolean }) {
+  return (
+    <span className="gothic-swatch" aria-hidden="true">
+      <span className="gothic-swatch-dot" style={{ background: color }} />
+      {selected && <svg viewBox="0 0 52 52"><path d={SWATCH_RING} pathLength="1" /></svg>}
+    </span>
+  );
+}
+
 export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIntro }: ThemeStudioViewProps) {
   const [draft, setDraft] = useState<ThemeConfig>(theme);
   const [saved, setSaved] = useState<ThemeConfig>(theme);
@@ -37,6 +91,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const previewRef = useRef(onPreviewTheme);
   const mountedRef = useRef(false);
   const savingRef = useRef(false);
+  const worldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [switchingTo, setSwitchingTo] = useState<ArtStyle | null>(null);
   const id = useId();
   const [readable, setReadable] = useState(false);
   previewRef.current = onPreviewTheme;
@@ -46,6 +102,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const style = resolveArtStyle(draft.artStyle);
   // Manga page marks (設定, kana, 選 seal, screentone swatches) follow the world being shown.
   const manga = style === 'anime';
+  const gothic = style === 'gothic';
+  const pickedWorld = switchingTo ?? style;
   const world = getArtWorld(style);
   const accentOnly = world.paletteScope === 'accent';
   const customColorKeys = accentOnly ? ['--hot'] as const : CUSTOM_COLOR_KEYS;
@@ -53,6 +111,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const palettes = getPalettePresets(style);
   const worldOptions = manga
     ? (['anime', ...ART_STYLES.filter((key) => key !== 'anime')] as readonly ArtStyle[])
+    : gothic ? (['gothic', ...ART_STYLES.filter((key) => key !== 'gothic')] as readonly ArtStyle[])
     : ART_STYLES;
   const adjustedCard = !accentOnly && draft.palettePreset === 'custom'
     && normalizeCustomColor(draft.customVars?.['--card']) !== undefined
@@ -81,6 +140,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (worldTimer.current) clearTimeout(worldTimer.current);
       previewRef.current(savedRef.current);
     };
   }, []);
@@ -105,14 +165,27 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   }
 
   function selectWorld(artStyle: ArtStyle) {
-    edit((current) => ({
-      ...current, artStyle, palettePreset: 'warm_sun', customVars: {},
-      fontPair: getArtWorld(artStyle).fontPair,
-    }));
+    if (worldTimer.current) clearTimeout(worldTimer.current);
+    function applyWorld() {
+      worldTimer.current = null;
+      setSwitchingTo(null);
+      if (artStyle === style) return;
+      edit((current) => ({
+        ...current, artStyle, palettePreset: 'warm_sun', customVars: {},
+        fontPair: getArtWorld(artStyle).fontPair,
+      }));
+    }
+    if (gothic && artStyle !== style && !reducedMotion()) {
+      // Let the thorn frame draw while the Gothic skin still owns the picker.
+      setSwitchingTo(artStyle);
+      worldTimer.current = setTimeout(applyWorld, WORLD_DRAW_MS);
+    } else applyWorld();
   }
 
   function selectCustom() {
+    if (gothic) gothicSound.play('swatch');
     edit((current) => {
+      if (gothic) return { ...current, palettePreset: 'custom', customVars: { '--hot': customSpot ?? vars['--hot'] } };
       const colors = resolveThemeVariables(current.customVars ? { ...current, palettePreset: 'custom' } : current);
       const customVars = { ...current.customVars, ...Object.fromEntries(customColorKeys.map((key) => [key, colors[key]])) };
       return { ...current, palettePreset: 'custom', customVars };
@@ -121,6 +194,9 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
 
   function cancel() {
     if (savingRef.current) return;
+    if (worldTimer.current) clearTimeout(worldTimer.current);
+    worldTimer.current = null;
+    setSwitchingTo(null);
     setDraft(savedRef.current);
     editBaseRef.current = savedRef.current;
     setError(null);
@@ -129,7 +205,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
 
   async function handleApply(event: React.FormEvent) {
     event.preventDefault();
-    if (savingRef.current || themesEqual(draftRef.current, savedRef.current)) return;
+    if (savingRef.current || worldTimer.current || themesEqual(draftRef.current, savedRef.current)) return;
     const submitted = draftRef.current;
     const beforeSave = savedRef.current;
     savingRef.current = true;
@@ -158,7 +234,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   }
 
   return (
-    <section className="theme-studio" aria-labelledby={`${id}-heading`}>
+    <section className={gothic ? 'theme-studio gothic-theme' : 'theme-studio'} aria-labelledby={`${id}-heading`}>
       <div className="page-head">
         <h2 id={`${id}-heading`} className="display-title page-title">Giao diện</h2>
         {manga ? <span className="manga-vjp" aria-hidden="true">設定</span> : null}
@@ -174,20 +250,31 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
               const option = getArtWorld(key);
               const previewVars = resolveThemeVariables({ ...draft, artStyle: key, palettePreset: 'warm_sun', customVars: undefined, fontPair: option.fontPair });
               return (
-                <label key={key} className={`art-world-card ${style === key ? 'is-on' : ''}`} data-art-style={key} style={previewVars as React.CSSProperties}>
-                  <input type="radio" name="art-world" value={key} className="visually-hidden" checked={style === key}
+                <label key={key} className={`art-world-card ${pickedWorld === key ? 'is-on' : ''}`} data-art-style={key}
+                  data-world={gothic ? key : undefined} style={previewVars as React.CSSProperties}>
+                  <input type="radio" name="art-world" value={key} className="visually-hidden" checked={pickedWorld === key}
                     aria-describedby={`${id}-${key}-description`} onChange={() => selectWorld(key)} />
                   <span className="art-world-scene" aria-hidden="true">
-                    <span className="art-world-mini-sign">Hẹn hò nhé</span>
-                    <CoupleArt art="love" artStyle={key} decorative loading="lazy" />
+                    {gothic && key === 'gothic' ? (
+                      <img className="gothic-world-crop" src={GOTHIC_SCENES.home} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <>
+                        <span className="art-world-mini-sign">Hẹn hò nhé</span>
+                        <CoupleArt art="love" artStyle={key} decorative loading="lazy" />
+                      </>
+                    )}
                   </span>
-                  <span className="art-world-label"><span>{option.label}</span><span className="art-world-check" aria-hidden="true">{style === key ? '✓' : '○'}</span></span>
+                  <span className="art-world-label"><span>{option.label}</span>{!gothic && <span className="art-world-check" aria-hidden="true">{style === key ? '✓' : '○'}</span>}</span>
                   <span id={`${id}-${key}-description`} className="art-world-description">{option.description}</span>
                   {manga && style === key ? (
                     <>
                       <span className="manga-select-seal" aria-hidden="true">選</span>
                       <span className="manga-select-status">ĐANG DÙNG</span>
                     </>
+                  ) : gothic && pickedWorld === key ? (
+                    <svg className="gothic-world-frame" viewBox="0 0 240 180" preserveAspectRatio="none" aria-hidden="true">
+                      <path d={WORLD_FRAME} pathLength="1" vectorEffect="non-scaling-stroke" />
+                    </svg>
                   ) : null}
                 </label>
               );
@@ -206,28 +293,37 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         </div>
 
         <fieldset className="tactile-card" disabled={saving}>
-          <legend className="display-title card-title">{manga ? 'Màu điểm' : 'Bảng màu'}{manga ? <i className="manga-kana" aria-hidden="true">特色</i> : null}</legend>
+          <legend className="display-title card-title">{manga ? 'Màu điểm' : gothic ? 'Điểm màu' : 'Bảng màu'}{manga ? <i className="manga-kana" aria-hidden="true">特色</i> : null}</legend>
           {manga ? <p className="manga-palette-hint">Trang manga in hai màu: mực đen và một màu điểm. Màu bạn chọn tô cho chữ hiệu ứng, con dấu và tim trên logo.</p> : null}
           <div className="palette-grid">
             {(Object.keys(palettes) as Array<Exclude<PalettePreset, 'custom'>>).map((key) => {
               const colors = resolveThemeVariables({ ...draft, palettePreset: key });
               return (
                 <label key={key} className={`palette-card ${draft.palettePreset === key ? 'is-on' : ''}`}
-                  style={{ background: colors['--bg'], color: colors['--ink'], borderColor: colors['--border'] }}>
+                  style={gothic ? undefined : { background: colors['--bg'], color: colors['--ink'], borderColor: colors['--border'] }}>
                   <input type="radio" name="palette" value={key} className="visually-hidden" checked={draft.palettePreset === key}
-                    onChange={() => edit((current) => ({ ...current, palettePreset: key }))} />
-                  <span className="palette-sign" aria-hidden="true"
+                    onChange={() => {
+                      if (gothic) gothicSound.play('swatch');
+                      edit((current) => ({ ...current, palettePreset: key }));
+                    }} />
+                  {gothic ? <GothicSwatch color={colors['--hot']} selected={draft.palettePreset === key} /> : (
+                    <span className="palette-sign" aria-hidden="true"
                     style={{ background: colors['--sun'], borderColor: colors['--border'], ...(manga ? { '--sw': colors['--hot'] } : {}) } as React.CSSProperties}>
                     <span className="palette-ribbon" style={{ background: colors['--hot'], borderColor: colors['--border'] }} />
                     <span className="palette-dot" style={{ background: colors['--violet'], borderColor: colors['--border'] }} />
-                  </span>
+                    </span>
+                  )}
                   <span className="palette-name">{palettes[key].label}</span>
                 </label>
               );
             })}
             <label className={`palette-card is-custom ${draft.palettePreset === 'custom' ? 'is-on' : ''}`}>
               <input type="radio" name="palette" value="custom" className="visually-hidden" checked={draft.palettePreset === 'custom'} onChange={selectCustom} />
-              <span className="palette-sign custom" aria-hidden="true" /><span className="palette-name">Tự pha màu</span>
+              {gothic ? (
+                <GothicSwatch selected={draft.palettePreset === 'custom'}
+                  color={draft.palettePreset === 'custom' ? vars['--hot'] : `conic-gradient(${Object.values(palettes).map(({ vars: colors }) => colors['--hot']).join(', ')}, ${palettes.warm_sun.vars['--hot']})`} />
+              ) : <span className="palette-sign custom" aria-hidden="true" />}
+              <span className="palette-name">Tự pha màu</span>
             </label>
           </div>
           {draft.palettePreset === 'custom' ? (
@@ -238,6 +334,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                     <input type="color" value={normalizeCustomColor(draft.customVars?.[key]) || vars[key]}
                       onChange={(event) => {
                         const value = event.target.value;
+                        if (gothic) gothicSound.play('swatch');
                         edit((current) => ({ ...current, customVars: { ...current.customVars, [key]: value } }));
                       }} />
                     <span>{accentOnly ? 'Điểm nhấn' : COLOR_LABELS[key]}</span>
@@ -246,7 +343,9 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
               </div>
               {!accentOnly ? <p className="theme-color-help">Màu chữ tự cân để dễ đọc trên nền và thẻ.</p> : null}
               {adjustedCard ? <p className="theme-color-help" role="status">Màu thẻ đang dùng màu nền để giữ chữ rõ. Chọn hai màu nền gần nhau để pha riêng màu thẻ.</p> : null}
-              {adjustedSpot ? <p className="theme-color-help" role="status">Màu điểm này quá nhạt trên giấy nên được in đậm hơn để con dấu và chữ hiệu ứng vẫn rõ.</p> : null}
+              {adjustedSpot ? <p className="theme-color-help" role="status">{gothic
+                ? 'Màu này hơi tối trên nền đen, nên đã được nâng sáng một chút để vẫn nhìn rõ.'
+                : 'Màu điểm này quá nhạt trên giấy nên được in đậm hơn để con dấu và chữ hiệu ứng vẫn rõ.'}</p> : null}
             </>
           ) : null}
         </fieldset>
@@ -264,7 +363,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                   <input type="radio" name="font" value={key} className="visually-hidden" checked={draft.fontPair === key}
                     onChange={() => edit((current) => ({ ...current, fontPair: key }))} />
                   <span className="font-sample" style={{ fontFamily: fontVars['--font-display'] }}>Hẹn hò nhé</span>
-                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `${manga ? 'Mặc định' : 'Font của style'} · ${world.fonts.display}` : fonts.label}</span>
+                  <span className="font-name" style={{ fontFamily: fontVars['--font-sans'] }}>{key === world.fontPair ? `${manga || gothic ? 'Mặc định' : 'Font của style'} · ${world.fonts.display}` : fonts.label}</span>
                 </label>
               );
             })}
@@ -276,6 +375,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
             </label>
           ) : null}
         </fieldset>
+
+        {gothic && <GothicSoundSwitches />}
 
         <div className="tactile-card">
           <label htmlFor={`${id}-ribbon`} className="display-title card-title">Chữ trên ruy-băng</label>
@@ -300,7 +401,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
         {error ? <p id={`${id}-error`} className="form-error theme-save-error" role="alert">{error}</p> : null}
         <div className="theme-actions">
           {dirty ? <button type="button" className="tactile-btn ghost" disabled={saving} onClick={cancel}>Hoàn tác</button> : null}
-          <button type="submit" disabled={saving || !dirty} className="tactile-btn hot">
+          <button type="submit" disabled={saving || switchingTo !== null || !dirty} className="tactile-btn hot">
             {saving ? 'Đang lưu…' : dirty ? 'Lưu giao diện' : 'Đã lưu'}
           </button>
         </div>

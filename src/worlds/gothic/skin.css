@@ -1444,3 +1444,310 @@
 }
 @keyframes gothic-rose-contact { from { transform: rotate(-8deg); } to { transform: rotate(-12deg); } }
 @keyframes gothic-rose-flatten { from { transform: scale(1); } to { transform: scale(1.18, .45); } }
+:root[data-art-style='gothic'] :is(.gothic-corner, .gothic-theme) .page-head {
+  text-align: center;
+}
+
+:root[data-art-style='gothic'] :is(.gothic-corner, .gothic-theme) .page-lead {
+  margin-inline: auto;
+  color: var(--muted);
+  font-style: italic;
+  text-wrap: balance;
+}
+
+/* The letter is open on both sides, with the figures set between rose rules. */
+:root[data-art-style='gothic'] .gothic-letter {
+  max-width: 42rem;
+  margin: 1.5rem auto 0;
+  text-align: center;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-portraits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-partner:nth-child(2) { grid-column: 3; }
+:root[data-art-style='gothic'] .gothic-letter-partner :is(.buddy-actions, .nick-chip) { padding-inline: 0; }
+:root[data-art-style='gothic'] .gothic-letter-partner .buddy-actions { margin-top: 4px; }
+:root[data-art-style='gothic'] .gothic-letter-partner .nick-chip { animation: none; border: 0; background: none; }
+:root[data-art-style='gothic'] .gothic-letter-partner .nick-add { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+:root[data-art-style='gothic'] .gothic-letter-partner .nick-add input { flex: 1 1 8rem; min-width: 0; }
+:root[data-art-style='gothic'] .gothic-letter-partner .nick-add .tactile-btn::before { content: none; }
+
+:root[data-art-style='gothic'] .gothic-letter-name {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px 4px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: 400 clamp(2rem, 9vw, 3.5rem)/1.16 var(--ff-imperial-script, 'Imperial Script'), 'Segoe Script', cursive;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-name .avatar {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-name .avatar:not(.is-photo) img { transform: none; }
+:root[data-art-style='gothic'] .gothic-letter-name:disabled { cursor: default; }
+:root[data-art-style='gothic'] .gothic-letter-name:active:not(:disabled) { text-shadow: 0 0 12px #fff9; }
+:root[data-art-style='gothic'] .gothic-letter-quote {
+  margin: 8px 0;
+  color: var(--muted);
+  font: italic 400 1rem/1.45 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+
+:root[data-art-style='gothic'] .gothic-beat {
+  grid-area: 1 / 2;
+  display: grid;
+  place-items: center;
+  margin-top: calc(96px + .8rem);
+  color: var(--gothic-accent);
+  transform-origin: 50% 60%;
+}
+
+:root[data-art-style='gothic'] .gothic-beat svg { fill: currentColor; stroke: #000; }
+
+:root[data-art-style='gothic'] .gothic-letter-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-rule::before,
+:root[data-art-style='gothic'] .gothic-letter-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fff7);
+}
+
+:root[data-art-style='gothic'] .gothic-letter-rule::after { transform: scaleX(-1); }
+:root[data-art-style='gothic'] .gothic-letter-rule .rose { flex: none; width: 22px; height: 22px; }
+
+:root[data-art-style='gothic'] .gothic-letter-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-counts b {
+  display: block;
+  font: 600 clamp(1.35rem, 6vw, 2.15rem)/1.15 var(--gothic-label);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:root[data-art-style='gothic'] .gothic-letter-counts small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font: italic 400 .85rem/1.3 var(--font-sans);
+}
+
+:root[data-art-style='gothic'] .gothic-letter > .field-hint { margin-block: 4px; overflow-wrap: anywhere; }
+:root[data-art-style='gothic'] .gothic-letter-notes .letter {
+  border: 0;
+  box-shadow: none;
+  padding-inline: 0;
+  background: linear-gradient(90deg, transparent, #fff5, transparent) left top / 100% 1px no-repeat;
+}
+
+/* Wear the current world's art inside a monochrome picker. */
+:root[data-art-style='gothic'] .gothic-theme :is(.tactile-card, .theme-live-preview, .theme-preview-sign, .theme-notice, .gothic-sound-options) {
+  min-width: 0;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* The save bar: the shared rule draws a closed 1 px box around it (spec §4). */
+:root[data-art-style='gothic'] .gothic-theme .theme-actions {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .card-title {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 0;
+  color: #f2f2f2;
+  text-align: center;
+  font: 600 1rem/1.3 var(--gothic-label);
+  letter-spacing: .12em;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .art-world-card {
+  justify-content: flex-start;
+  padding: 8px;
+  color: #f2f2f2;
+  background: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  transform: none;
+  text-align: center;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .art-world-label {
+  justify-content: center;
+  font: 600 1rem/1.2 var(--gothic-label);
+}
+
+:root[data-art-style='gothic'] .gothic-theme .art-world-description { color: #bdbdbd; }
+:root[data-art-style='gothic'] .gothic-theme .art-world-card.is-on .couple-art { animation: none; }
+:root[data-art-style='gothic'] .gothic-world-crop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+
+:root[data-art-style='gothic'] .gothic-world-frame,
+:root[data-art-style='gothic'] .gothic-swatch svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #e8e8e8;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .theme-preview-ribbon {
+  background: none;
+  border: 0;
+  color: #f2f2f2;
+  transform: none;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .palette-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+:root[data-art-style='gothic'] .gothic-theme .font-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+
+:root[data-art-style='gothic'] .gothic-theme :is(.palette-card, .font-card, .chip) {
+  min-height: 44px;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .palette-card { align-items: center; gap: 3px; padding: 0 4px; text-align: center; }
+:root[data-art-style='gothic'] .gothic-theme .palette-name { font: 600 .8rem/1.2 var(--gothic-label); }
+
+:root[data-art-style='gothic'] .gothic-swatch { position: relative; display: grid; place-items: center; width: 52px; height: 52px; }
+:root[data-art-style='gothic'] .gothic-swatch-dot { width: 30px; height: 30px; border-radius: 50%; }
+:root[data-art-style='gothic'] .gothic-theme :is(.palette-card, .font-card, .chip).is-on { color: var(--ink); }
+
+:root[data-art-style='gothic'] .gothic-theme .font-card {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 4px;
+  background: linear-gradient(90deg, transparent, #fff4, transparent) left bottom / 100% 1px no-repeat;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .font-card.is-on .font-sample::before,
+:root[data-art-style='gothic'] .gothic-theme .chip.is-on::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 3px;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+
+:root[data-art-style='gothic'] .gothic-theme :is(.art-world-card, .palette-card, .font-card, .chip):has(input:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+:root[data-art-style='gothic'] .gothic-theme :is(.art-world-card, .palette-card, .font-card, .chip):active {
+  text-shadow: 0 0 10px #fff9;
+}
+
+:root[data-art-style='gothic'] .gothic-theme .custom-colors { justify-content: center; }
+:root[data-art-style='gothic'] .gothic-theme .color-field input { border: 0; }
+:root[data-art-style='gothic'] .gothic-theme .theme-color-help { text-align: center; }
+
+:root[data-art-style='gothic'] .gothic-sound-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+:root[data-art-style='gothic'] .gothic-sound-row p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font: italic 400 .9rem/1.45 var(--font-sans);
+}
+
+:root[data-art-style='gothic'] .gothic-sound-switch {
+  display: grid;
+  align-items: center;
+  flex: 0 0 56px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(90deg, transparent, #fff8, transparent) center / 100% 1px no-repeat;
+  cursor: pointer;
+}
+
+:root[data-art-style='gothic'] .gothic-sound-switch span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: #000;
+  opacity: .55;
+}
+
+:root[data-art-style='gothic'] .gothic-sound-switch .rose { width: 22px; height: 22px; }
+:root[data-art-style='gothic'] .gothic-sound-switch[aria-checked='true'] span { transform: translateX(32px); opacity: 1; }
+:root[data-art-style='gothic'] .gothic-sound-switch:active span { filter: brightness(1.4); }
+
+@media (hover: hover) {
+  :root[data-art-style='gothic'] .gothic-letter-name:hover:not(:disabled) { text-shadow: 0 0 12px #fff9; }
+  :root[data-art-style='gothic'] .gothic-theme :is(.art-world-card, .palette-card, .font-card, .chip):hover { text-shadow: 0 0 10px #fff9; }
+  :root[data-art-style='gothic'] .gothic-sound-switch:hover span { filter: brightness(1.4); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-beat { animation: gothic-letter-beat 1.2s ease-in-out infinite paused; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-beat[data-visible='true'] { animation-play-state: running; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-world-frame path { animation: gothic-thorn-draw 350ms var(--gothic-in) both; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-swatch path { animation: gothic-thorn-draw 600ms var(--gothic-in) both; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-sound-switch span { transition: transform 240ms var(--gothic-in), opacity 240ms ease; }
+}
+
+@keyframes gothic-thorn-draw {
+  from { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+}
+
+@keyframes gothic-letter-beat {
+  0%, 40%, 70%, 100% { transform: scale(1); }
+  20% { transform: scale(1.15); }
+  53% { transform: scale(1.08); }
+}
