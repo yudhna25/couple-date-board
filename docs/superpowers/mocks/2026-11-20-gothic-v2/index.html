@@ -24,7 +24,8 @@
     <h1>Hoa hồng và gai · bản 2</h1>
     <p>Chiếc điện thoại dưới đây là bản chạy thật. Chạm, nhấn giữ, kéo, chạm đúp, hoặc rê chuột nếu đang dùng máy tính. Mỗi khoảnh khắc lớn có nút chạy lại ở bên dưới.</p>
     <div class="switches">
-      <button class="switch" id="sw-sound" type="button" aria-pressed="false"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span>Âm thanh</button>
+      <button class="switch" id="sw-sound" type="button" aria-pressed="true"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span>Âm thanh</button>
+      <button class="switch" id="sw-music" type="button" aria-pressed="false"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span>Nhạc nền</button>
       <button class="switch" id="sw-rm" type="button" aria-pressed="false"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span>Giảm chuyển động</button>
       <div class="seg" role="group" aria-label="Kích thước">
         <button type="button" id="sz-phone" aria-pressed="true">Điện thoại</button>
@@ -181,8 +182,12 @@
               </ul>
               <h3 class="section-h">Âm thanh</h3>
               <div class="toggle-row">
-                <p>Chuông khi có khoảnh khắc lớn, tiếng giấy khi lật trang. Mặc định tắt.</p>
-                <button class="switch" id="sw-sound-2" type="button" aria-pressed="false"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span><span class="visually-hidden">Âm thanh</span></button>
+                <p>Hộp nhạc, chuông, tiếng giấy và tiếng nến theo từng thao tác. Mặc định bật.</p>
+                <button class="switch" id="sw-sound-2" type="button" aria-pressed="true"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span><span class="visually-hidden">Âm thanh</span></button>
+              </div>
+              <div class="toggle-row">
+                <p>Nhạc nền: một điệu valse hộp nhạc chơi khẽ. Mặc định tắt.</p>
+                <button class="switch" id="sw-music-2" type="button" aria-pressed="false"><span class="knob"><svg viewBox="0 0 18 18" data-mini-rose></svg></span><span class="visually-hidden">Nhạc nền</span></button>
               </div>
             </div>
           </section>

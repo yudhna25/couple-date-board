@@ -126,45 +126,211 @@
     return bloom(svg, 'open');
   }
 
-  /* ---------------- sound (Web Audio, nothing to download) ---------------- */
+  /* ---------------- sound: a music box in a stone hall (spec 7.5) ----------------
+     Everything pitched is synthesised in D minor around one waltz motif. Recorded foley
+     (paper, candle, thorn creak, cloth, wind) plays from sounds/<name>.mp3 once a name is
+     listed in FOLEY_READY; until then each name has a synthesised stand-in below. */
+  const NOTE = { A2: 110, D3: 146.83, G3: 196, A3: 220, Bb3: 233.08, Cs4: 277.18, D4: 293.66, E4: 329.63, F4: 349.23, A4: 440, Bb4: 466.16, Cs5: 554.37, D5: 587.33, E5: 659.26, F5: 698.46, G5: 783.99, A5: 880, Bb5: 932.33, Cs6: 1108.73, D6: 1174.66, E6: 1318.51, F6: 1396.91, A6: 1760 };
+  const FOLEY_READY = []; // e.g. ['page', 'unfold', 'wind', 'match', 'wick', 'snuff', 'creak', 'leaves', 'cloth', 'bookshut']
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const Sound = {
-    on: false, ctx: null,
+    on: true, music: false, ctx: null, bus: null, mbus: null, buffers: {}, last: {}, wick: null, mTimer: 0,
     ac() {
-      if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this.ctx = new C(); }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (!this.ctx) {
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (_) { /* older Safari */ }
+        const c = this.ctx = new C();
+        const comp = c.createDynamicsCompressor();
+        comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.25;
+        const master = c.createGain(); master.gain.value = 0.9; comp.connect(master); master.connect(c.destination);
+        const verb = c.createConvolver(); verb.buffer = this.hall(c);
+        const wet = c.createGain(); wet.gain.value = 0.5; verb.connect(wet); wet.connect(comp);
+        const lane = (dry) => { const g = c.createGain(), d = c.createGain(); d.gain.value = dry; g.connect(d); d.connect(comp); g.connect(verb); return g; };
+        this.bus = lane(0.8); this.mbus = lane(0.55); this.mbus.gain.value = 0;
+        FOLEY_READY.forEach((n) => fetch(`sounds/${n}.mp3`).then((r) => r.arrayBuffer()).then((a) => c.decodeAudioData(a)).then((b) => { this.buffers[n] = b; }).catch(() => {}));
+      }
+      if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
       return this.ctx;
     },
-    tone(c, f, t, a, d, type = 'sine', dest = c.destination) {
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.05);
+    // the stone hall: 3.2 s of noise that darkens as it decays, after a few early reflections
+    hall(c) {
+      const sr = c.sampleRate, len = Math.floor(sr * 3.2), pre = Math.floor(sr * 0.018), b = c.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = b.getChannelData(ch); let lp = 0;
+        for (let i = pre; i < len; i++) {
+          const t = (i - pre) / sr, k = 0.5 + 0.45 * Math.min(1, t / 2.4);
+          lp += (1 - k) * (Math.random() * 2 - 1 - lp);
+          d[i] = lp * Math.exp(-t * 2.15);
+        }
+        [0.011, 0.023, 0.037, 0.052, 0.071].forEach((s, j) => { d[pre + Math.floor((s + ch * 0.003) * sr)] += (0.6 - j * 0.09) * (j % 2 ? -1 : 1); });
+      }
+      return b;
     },
-    bell() {
-      const c = this.ac(); if (!c) return; const t = c.currentTime;
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800; lp.connect(c.destination);
-      [[1, 0.22, 4.2], [2, 0.1, 2.8], [2.76, 0.07, 2.2], [4.07, 0.04, 1.5], [5.43, 0.025, 1]].forEach(([m, a, d]) => this.tone(c, 146.8 * m, t, a, d, 'sine', lp));
+    white() {
+      if (!this._w) { const c = this.ctx, n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this._w = b; }
+      return this._w;
     },
-    chime() {
-      const c = this.ac(); if (!c) return; const t = c.currentTime;
-      this.tone(c, 1318.5, t, 0.06, 0.9); this.tone(c, 1975.5, t + 0.09, 0.05, 1.1); this.tone(c, 2637, t + 0.18, 0.025, 0.8, 'triangle');
+    env(g, t, v, a, d) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); },
+    // a music-box tine: fundamental plus the clamped-bar overtones (6.27x, 17.55x) and a tiny pluck
+    box(n, t, v = 0.14, { dest = this.bus, len = 1 } = {}) {
+      const c = this.ctx, f = (NOTE[n] || n) * (1 + (Math.random() - 0.5) * 0.006);
+      [[1, 1, 1.8], [2, 0.07, 0.9], [6.27, 0.2, 0.22], [17.55, 0.05, 0.07]].forEach(([m, a, d]) => {
+        if (f * m > 15000) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = f * m; this.env(g, t, a * v, 0.002, d * len);
+        o.connect(g); g.connect(dest); o.start(t); o.stop(t + d * len + 0.05);
+      });
+      this.noise(t, 0.012, { f: 5200, q: 1.2, v: v * 0.35, dest });
     },
-    rustle() {
-      const c = this.ac(); if (!c) return; const t = c.currentTime, n = Math.floor(c.sampleRate * 0.45);
-      const buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.6) * (0.55 + 0.45 * Math.sin((i / n) * 38));
-      const s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
-      s.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 2300; bp.Q.value = 0.7; g.gain.value = 0.22;
-      s.connect(bp); bp.connect(g); g.connect(c.destination); s.start(t);
+    // an old bell: hum, prime, minor-third tierce, quint, nominal and the upper partials, slightly beating
+    bell(n, t, v = 0.07, dest = this.bus) {
+      const c = this.ctx, f = NOTE[n] || n, lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 3600; lp.connect(dest);
+      [[0.5, 0.5, 6], [0.502, 0.3, 6.5], [1, 0.55, 4.2], [1.003, 0.3, 4], [1.2, 0.42, 3.2], [1.5, 0.2, 2.6], [2, 0.5, 2.6], [2.5, 0.12, 1.6], [2.67, 0.1, 1.4], [3, 0.12, 1.2], [4.07, 0.06, 0.8]].forEach(([m, a, d]) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = f * m; this.env(g, t, a * v, 0.004, d);
+        o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + 0.05);
+      });
+      this.noise(t, 0.05, { f: 2400, q: 0.6, v: v * 0.5, dest });
     },
-    thud() {
-      const c = this.ac(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.2);
-      g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.3);
+    noise(t, dur, { f = 3000, q = 0.8, type = 'bandpass', v = 0.1, a = 0.002, dest = this.bus, sweep = 0 } = {}) {
+      const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this.white(); s.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+      if (sweep) fl.frequency.exponentialRampToValueAtTime(f * sweep, t + a + dur);
+      this.env(g, t, v, a, dur);
+      s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + a + dur + 0.05);
     },
-    play(name) { if (!this.on) return; try { this[name](); } catch (_) { /* audio blocked */ } },
+    // paper, petals, leaves: many tiny grains of filtered noise
+    grains(t, dur, n, lo, hi, v, dest = this.bus) {
+      for (let i = 0; i < n; i++) this.noise(t + Math.random() * dur, 0.015 + Math.random() * 0.05, { f: lo + Math.random() * (hi - lo), q: 1.4, v: v * (0.4 + Math.random() * 0.6), dest });
+    },
+    thud(t, v = 0.3, dest = this.bus) {
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.22);
+      this.env(g, t, v, 0.004, 0.3); o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.36);
+      this.noise(t, 0.07, { type: 'lowpass', f: 1400, v: v * 0.4, dest });
+    },
+    // stand-ins for the recorded foley, used until the files are in FOLEY_READY
+    fake: {
+      page(t, v, r, dest) { this.grains(t, 0.3, 14, 1600, 4800, v * 0.34, dest); this.noise(t + 0.04, 0.26, { f: 1200, q: 0.5, v: v * 0.12, a: 0.06, sweep: 2.4, dest }); },
+      unfold(t, v, r, dest) { this.grains(t, 0.55, 22, 2000, 6500, v * 0.2, dest); },
+      leaves(t, v, r, dest) { this.grains(t, 0.6, 18, 2600, 7500, v * 0.12, dest); },
+      cloth(t, v, r, dest) { this.noise(t, 0.3, { f: 700, q: 0.7, v: v * 0.22, a: 0.12, sweep: 2, dest }); },
+      match(t, v, r, dest) { this.grains(t, 0.12, 8, 3000, 7500, v * 0.3, dest); this.noise(t + 0.1, 0.6, { type: 'lowpass', f: 900, v: v * 0.25, a: 0.05, dest }); },
+      snuff(t, v, r, dest) { this.noise(t, 0.35, { type: 'lowpass', f: 1300, v: v * 0.3, a: 0.02, sweep: 0.4, dest }); },
+      bookshut(t, v, r, dest) { this.thud(t, v * 0.45, dest); },
+      creak(t, v, rate = 1, dest = this.bus) {
+        const c = this.ctx, o = c.createOscillator(), bp = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth'; bp.type = 'bandpass'; bp.frequency.value = 950 * rate; bp.Q.value = 9;
+        const f0 = 70 * rate; o.frequency.setValueAtTime(f0, t);
+        for (let k = 1; k <= 8; k++) o.frequency.setValueAtTime(f0 * (0.8 + Math.random() * 0.5), t + k * 0.045); // stick-slip
+        this.env(g, t, v * 1.5, 0.05, 0.4); o.connect(bp); bp.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.5);
+      },
+      wind(t, v, r, dest = this.bus) {
+        const c = this.ctx, s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = this.white(); s.loop = true; lp.type = 'lowpass'; lp.Q.value = 3;
+        lp.frequency.setValueAtTime(320, t); lp.frequency.linearRampToValueAtTime(620, t + 1.6); lp.frequency.linearRampToValueAtTime(380, t + 3.2); lp.frequency.linearRampToValueAtTime(540, t + 4.6);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.16, t + 1.2); g.gain.linearRampToValueAtTime(v * 0.1, t + 3.8); g.gain.linearRampToValueAtTime(0, t + 5.4);
+        s.connect(lp); lp.connect(g); g.connect(dest); s.start(t); s.stop(t + 5.5);
+      },
+      wick(t, v) {
+        // a candle wick: soft random crackles until stopped
+        let alive = true;
+        const pop = () => { if (!alive || !this.on) return; this.noise(this.ctx.currentTime, 0.006, { f: 2500 + Math.random() * 3000, q: 2, v: v * (0.05 + Math.random() * 0.08) }); setTimeout(pop, 90 + Math.random() * 420); };
+        setTimeout(pop, Math.max(0, (t - this.ctx.currentTime) * 1000));
+        return { stop() { alive = false; } };
+      },
+    },
+    foley(name, t, { v = 1, rate = 1, loop = false, dest = this.bus } = {}) {
+      const b = this.buffers[name];
+      if (!b) return this.fake[name]?.call(this, t, v, rate, dest);
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+      s.buffer = b; s.loop = loop; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 0.04); g.gain.value = v * (0.9 + Math.random() * 0.2);
+      s.connect(g); g.connect(dest); s.start(t);
+      return { stop() { g.gain.setTargetAtTime(0, c.currentTime, 0.05); s.stop(c.currentTime + 0.3); } };
+    },
+    arp(notes, t, step, v, dest = this.bus) { notes.forEach((n, i) => this.box(n, t + i * step, v, { dest })); },
+    // one handler per moment; each gets the start time first
+    ev: {
+      pinKey(t, i) { this.box(['A4', 'D5', 'F5', 'E5'][i] || 'D5', t, 0.16); },
+      pinOk(t) {
+        [['D5', 0], ['Cs5', 0.3], ['D5', 0.55], ['E5', 0.8], ['D5', 1.12]].forEach(([n, at]) => this.box(n, t + at, 0.15));
+        this.box('D3', t + 1.12, 0.12, { len: 1.6 }); this.box('A3', t + 1.12, 0.06, { len: 1.4 });
+        this.bell('D4', t + 1.12, 0.06); this.foley('match', t + 0.95, { v: 0.7 });
+      },
+      pinBad(t) { this.thud(t, 0.28); this.box('E5', t + 0.02, 0.07, { len: 0.18 }); this.box('F5', t + 0.02, 0.07, { len: 0.18 }); },
+      error(t) { this.thud(t, 0.18); },
+      banner(t) {
+        this.bell('D4', t, 0.07); this.arp(['D4', 'F4', 'A4', 'D5'], t + 0.08, 0.12, 0.1);
+        if (this.music) { this.mbus.gain.setTargetAtTime(0.2, t, 0.1); this.mbus.gain.setTargetAtTime(0.55, t + 2.6, 0.6); }
+      },
+      bloom(t) { this.arp(pick([['D5', 'F5', 'A5'], ['A4', 'D5', 'F5'], ['F5', 'A5', 'D6']]), t, 0.075, 0.11); },
+      reveal(t) { this.foley('creak', t, { v: 0.8, rate: 1.2 }); this.foley('unfold', t + 0.3, { v: 0.8 }); this.bell('A4', t + 0.45, 0.05); this.arp(['D5', 'F5', 'A5', 'D6'], t + 0.5, 0.09, 0.08); },
+      del(t) { this.foley('match', t, { v: 0.8 }); this.wick?.stop(); this.wick = this.foley('wick', t + 0.5, { v: 1, loop: true }); },
+      snuff(t) { this.wick?.stop(); this.wick = null; this.foley('snuff', t, { v: 0.8 }); },
+      undo(t) { this.wick?.stop(); this.wick = null; this.ev.bloom.call(this, t + 0.25); },
+      create(t) { this.foley('match', t, { v: 0.7 }); this.foley('creak', t + 0.45, { v: 0.7, rate: 0.85 }); this.ev.bloom.call(this, t + 1.15); },
+      bookOpen(t) { this.foley('page', t, { v: 0.9, rate: 0.8 }); this.box('D4', t + 0.5, 0.05, { len: 1.4 }); },
+      page(t) { this.foley('page', t, { v: 0.9, rate: 0.95 + Math.random() * 0.1 }); },
+      press(t) { this.foley('bookshut', t, { v: 0.9 }); this.box('D5', t + 0.05, 0.09); this.box('A4', t + 0.05, 0.06); },
+      creak(t, k = 1) { this.foley('creak', t, { v: 0.5 + 0.5 * k, rate: 0.85 + 0.3 * k }); },
+      leaves(t) { this.foley('leaves', t, { v: 0.8 }); },
+      dbl(t) { this.arp(pick([['A5', 'F5', 'D5'], ['D6', 'A5', 'F5']]), t, 0.05, 0.08); this.foley('leaves', t, { v: 0.6 }); },
+      hug(t) { this.foley('cloth', t, { v: 0.9 }); this.box('D5', t + 1.0, 0.1); this.box('F5', t + 1.0, 0.09); },
+      poke(t) { this.box(pick(['A5', 'D6', 'E6', 'F6', 'Cs6']), t, 0.09, { len: 0.7 }); },
+      petal(t) { this.box('D6', t, 0.05, { len: 0.8 }); },
+      tab(t, i) { this.box(['D5', 'E5', 'F5', 'A5', 'D6'][i] || 'D5', t, 0.06, { len: 0.8 }); },
+      cloth(t) { this.foley('cloth', t, { v: 0.7 }); },
+      tick(t, i) { this.box(['D5', 'E5', 'F5', 'G5', 'A5'][i] || 'A5', t, 0.08, { len: 0.6 }); },
+      swatch(t) { this.box('A5', t, 0.06); this.box('D6', t + 0.06, 0.05); },
+      intro(t) {
+        // wind rises, the motif plays slowly, the bell lands with the couple at 2.7 s
+        const c = this.ctx, g = c.createGain(); g.connect(this.bus);
+        this.foley('wind', t, { v: 0.9, dest: g });
+        const beat = 0.36, motif = [['A4', 0], ['D5', 1], ['F5', 2], ['E5', 3], ['D5', 5], ['Cs5', 6], ['D5', 7], ['E5', 8], ['D5', 9]];
+        motif.forEach(([n, b]) => this.box(n, t + 0.5 + b * beat, 0.13, { dest: g }));
+        this.bell('D4', t + 2.7, 0.07, g); this.foley('leaves', t + 2.75, { v: 0.6, dest: g });
+        this.box('D3', t + 0.5 + 9 * beat, 0.1, { dest: g, len: 1.6 }); this.box('A3', t + 0.5 + 9 * beat, 0.05, { dest: g, len: 1.4 });
+        return { stop: () => g.gain.setTargetAtTime(0, c.currentTime, 0.12) };
+      },
+    },
+    play(name, ...args) {
+      if (!this.on) return null;
+      const c = this.ac(); if (!c) return null;
+      const now = performance.now(); if (now - (this.last[name] || 0) < 60) return null; this.last[name] = now;
+      try { return this.ev[name]?.call(this, c.currentTime + 0.01, ...args) ?? null; } catch (_) { return null; }
+    },
+    // background waltz: bass on one, two soft chord notes on two and three, a melody from the motif
+    startMusic() {
+      const c = this.ac(); if (!c) return;
+      this.music = true; this.mbus.gain.cancelScheduledValues(c.currentTime); this.mbus.gain.setTargetAtTime(0.55, c.currentTime, 0.8);
+      if (this.mTimer) return;
+      const beat = 60 / 84, CH = { Dm: ['D3', 'F4', 'A4', ['D5', 'F5', 'A5']], A: ['A2', 'Cs4', 'E4', ['Cs5', 'E5', 'A5']], Gm: ['G3', 'Bb3', 'D4', ['D5', 'G5', 'Bb5']], Bb: ['Bb3', 'D4', 'F4', ['D5', 'F5', 'Bb5']] };
+      const A = [['Dm', [['A4', 0], ['D5', 1], ['F5', 2]]], ['A', [['E5', 0], ['D5', 2]]], ['A', [['Cs5', 0], ['D5', 1], ['E5', 2]]], ['Dm', [['D5', 0]]]];
+      const B = ['Gm', 'Dm', 'Bb', 'A'];
+      let next = c.currentTime + 0.15, bar = 0;
+      const schedule = () => {
+        while (next < c.currentTime + 0.6) {
+          const i = bar % 8, [ch, mel] = i < 4 ? A[i] : [B[i - 4], pick([[0, 1, 2], [0, 2], [0, 1], [0]]).map((b) => [pick(CH[B[i - 4]][3]), b])];
+          const [bass, p1, p2] = CH[ch], d = this.mbus;
+          this.box(bass, next, 0.11, { dest: d, len: 1.4 });
+          [1, 2].forEach((b) => { this.box(p1, next + b * beat, 0.035, { dest: d, len: 0.6 }); this.box(p2, next + b * beat, 0.03, { dest: d, len: 0.6 }); });
+          const up = bar % 16 >= 8 && i < 4 ? 2 : 1; // the second time round the motif sits an octave higher
+          mel.forEach(([n, b]) => { const f = NOTE[n] * up; if (b === 0 && Math.random() < 0.25) this.box(f * 1.1225, next - 0.07, 0.04, { dest: d, len: 0.3 }); this.box(f, next + b * beat, 0.09, { dest: d }); });
+          next += 3 * beat; bar++;
+        }
+      };
+      schedule(); this.mTimer = setInterval(schedule, 120);
+    },
+    stopMusic() {
+      this.music = false; if (!this.ctx) return;
+      this.mbus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+      setTimeout(() => { if (!this.music) { clearInterval(this.mTimer); this.mTimer = 0; } }, 1500);
+    },
   };
+  // browsers only start audio after a gesture; the first touch anywhere wakes it
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { if (Sound.on || Sound.music) Sound.ac(); }, { capture: true, passive: true }));
+  window.GothicSound = Sound; // mock only: lets the sound check render each moment offline
 
   /* ---------------- fill static marks ---------------- */
   function frameMarkup() {
@@ -199,7 +365,7 @@
     bannerTl?.kill();
     p.innerHTML = main.split(' ').map((w) => `<span>${w} </span>`).join('');
     s.textContent = sub; b.hidden = false;
-    Sound.play('bell');
+    Sound.play('banner');
     if (RM()) {
       bannerTl = gsap.timeline().set(b, { opacity: 1 }).to(b, { opacity: 0, duration: 0.3, delay: 3 }).add(() => { b.hidden = true; });
       return bannerTl;
@@ -325,7 +491,7 @@
       art.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') resume(200); });
       art.addEventListener('pointerdown', (e) => {
         const [px, py] = toApp(e.clientX, e.clientY), cr = $('#petals').getBoundingClientRect(), [cx, cy] = toApp(cr.left, cr.top);
-        if (Petals.hit(px - cx, py - cy)) return;
+        if (Petals.hit(px - cx, py - cy)) { Sound.play('petal'); return; }
         if (RM() || e.pointerType === 'mouse') return;
         held = true; drift?.pause(); clearTimeout(resumeT); follow(e);
       });
@@ -417,16 +583,17 @@
         dragging = false;
         if (!moved) {
           const now = performance.now();
-          if (now - lastTap < 320) { const [x, y] = toApp(e.clientX, e.clientY); petalBurst(x, y, { n: 16 }); buzz(10); lastTap = 0; } else lastTap = now;
+          if (now - lastTap < 320) { const [x, y] = toApp(e.clientX, e.clientY); petalBurst(x, y, { n: 16 }); buzz(10); Sound.play('dbl'); lastTap = 0; } else lastTap = now;
           return;
         }
-        if (Math.abs(ang) > 7) shedPetals(Math.min(3, 1 + Math.floor(Math.abs(ang) / 6)));
+        if (Math.abs(ang) > 4) Sound.play('creak', Math.min(1, Math.abs(ang) / 16));
+        if (Math.abs(ang) > 7) { shedPetals(Math.min(3, 1 + Math.floor(Math.abs(ang) / 6))); Sound.play('leaves'); }
         kick(0);
       };
       sign.addEventListener('pointerup', end); sign.addEventListener('pointercancel', end);
       $$('#sign-dots button').forEach((b, i) => b.addEventListener('click', () => {
         if (i === face) return;
-        kick(i > face ? -60 : 60); face = i; renderFace(i, true);
+        kick(i > face ? -60 : 60); face = i; renderFace(i, true); Sound.play('creak', 0.5);
       }));
     }
     function descend() {
@@ -475,7 +642,7 @@
       if (td) {
         const on = td.getAttribute('aria-checked') !== 'true';
         td.setAttribute('aria-checked', String(on));
-        if (on) { buzz(8); if (!RM()) gsap.fromTo($('.tb .rose', td), { rotation: -30 }, { rotation: 0, transformOrigin: '50% 70%', smoothOrigin: false, duration: 0.3 }); }
+        if (on) { buzz(8); Sound.play('tick', $$('.todo', td.closest('.stop')).indexOf(td)); if (!RM()) gsap.fromTo($('.tb .rose', td), { rotation: -30 }, { rotation: 0, transformOrigin: '50% 70%', smoothOrigin: false, duration: 0.3 }); }
       }
     });
     holdClass($('#stops'), '.stop', 'held');
@@ -525,6 +692,7 @@
   function deleteChapter() {
     const li = $('#chapters .chapter[data-i="1"]');
     if (!li || li.classList.contains('gone')) return;
+    Sound.play('del');
     const rose = $('.rose', li);
     const [x, y] = centerOf(rose);
     wither(rose);
@@ -546,19 +714,21 @@
     const tick = () => {
       const left = Math.max(0, total - Math.floor((Date.now() - start) / 1000));
       $('#fuse-time').textContent = `Còn ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} để lấy lại`;
-      if (!left) closeUndo();
+      if (!left) closeUndo(true);
     };
     tick(); undoTimer = setInterval(tick, 1000);
   }
-  function closeUndo() {
+  function closeUndo(expired) {
+    if (expired) Sound.play('snuff');
     clearInterval(undoTimer); fuseTl?.kill();
     gsap.to('#undo', { opacity: 0, duration: 0.25, onComplete: () => { $('#undo').hidden = true; } });
   }
   $('#undo-btn').addEventListener('click', () => {
     const li = $('#chapters .chapter[data-i="1"]');
     closeUndo();
+    Sound.play('undo');
     li.classList.remove('gone');
-    setTimeout(() => { revive($('.rose', li)); Sound.play('chime'); }, 250);
+    setTimeout(() => { revive($('.rose', li)); }, 250);
     toast('Đã lấy lại “Đi Đà Lạt”.');
   });
 
@@ -567,9 +737,10 @@
     const li = $('#chapters .chapter[data-i="2"]'); if (!li || li.dataset.open) return;
     li.dataset.open = '1';
     const c = chapters[2].open, coilPath = $('.coil path', li), rose = $('.rose', li), name = $('.name', li), when = $('.when', li);
+    Sound.play('reveal');
     const tl = gsap.timeline();
     tl.add(drawOut(coilPath, 0.8), 0)
-      .add(() => { rose.dataset.state = 'bud'; bloom(rose, 'open'); Sound.play('chime'); buzz(12); }, 0.45)
+      .add(() => { rose.dataset.state = 'bud'; bloom(rose, 'open'); buzz(12); }, 0.45)
       .to([name, when], { opacity: 0, filter: 'blur(6px)', duration: 0.25, ease: 'power2.in' }, 0.3)
       .add(() => { name.textContent = c.name; when.textContent = c.when; $('.oath', li).outerHTML = `<span class="lore">${c.lore}</span>`; li.classList.remove('secret'); }, 0.56)
       .to([name, when], { opacity: 1, filter: 'blur(0px)', duration: 0.65 }, 0.6)
@@ -593,7 +764,7 @@
     function openBook() {
       if (open || busy) return Promise.resolve();
       busy = true; open = true;
-      Sound.play('rustle');
+      Sound.play('bookOpen');
       tilt.style.transform = '';
       return new Promise((res) => {
         gsap.timeline({ onComplete: () => { cover.style.visibility = 'hidden'; busy = false; $('#book-nav').hidden = false; $('#book-close').hidden = false; res(); } })
@@ -604,7 +775,7 @@
     function turn(dir) {
       if (!open || busy) return Promise.resolve();
       const to = page + dir; if (to < 0 || to > 2) return Promise.resolve();
-      busy = true; Sound.play('rustle');
+      busy = true; Sound.play('page');
       const leaf = dir > 0 ? leaves[page] : leaves[to];
       if (dir < 0) leaf.style.visibility = 'visible';
       return new Promise((res) => {
@@ -640,7 +811,7 @@
       let last = 0, lastT = 0;
       leaves.forEach((leaf) => leaf.addEventListener('pointerup', (e) => {
         const r = leaf.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, now = performance.now();
-        if (now - lastT < 320 && Math.abs(e.clientX - last) < 30) { const [x, y] = toApp(e.clientX, e.clientY); petalBurst(x, y, { n: 14 }); lastT = 0; return; }
+        if (now - lastT < 320 && Math.abs(e.clientX - last) < 30) { const [x, y] = toApp(e.clientX, e.clientY); petalBurst(x, y, { n: 14 }); Sound.play('dbl'); lastT = 0; return; }
         lastT = now; last = e.clientX;
         if (fx > 0.72) turn(1); else if (fx < 0.18) turn(-1);
       }));
@@ -657,9 +828,10 @@
     gsap.set($$('.r-core, .stem, .s', svg), { stroke: 'rgba(40,10,16,.75)' });
     gsap.set($('.r-bud', svg), { opacity: 0 });
     const tl = gsap.timeline();
-    if (RM()) tl.set(svg, { opacity: 1 }).set(g, { scaleY: 0.45, scaleX: 1.15, transformOrigin: '50% 60%', smoothOrigin: false });
+    if (RM()) tl.set(svg, { opacity: 1 }).set(g, { scaleY: 0.45, scaleX: 1.15, transformOrigin: '50% 60%', smoothOrigin: false }).add(() => Sound.play('press'));
     else {
       tl.fromTo(svg, { opacity: 0, y: -260, rotation: -40 }, { opacity: 1, y: 0, rotation: -8, duration: 0.9, ease: 'power2.in' })
+        .add(() => Sound.play('press'))
         .to(g, { scaleY: 0.45, scaleX: 1.18, transformOrigin: '50% 60%', smoothOrigin: false, duration: 0.18, ease: 'power4.out' })
         .to(svg, { rotation: -12, duration: 0.18 }, '<')
         .add(() => { const [x, y] = centerOf(svg); petalBurst(x, y, { n: 6, heart: false, power: 0.5 }); buzz(14); });
@@ -690,9 +862,10 @@
     svg.insertAdjacentHTML('beforeend', `<g class="hug-rose" transform="translate(${b[0].toFixed(1)} ${(b[1] - 14).toFixed(1)})"><g class="rose" data-state="bud">${roseInner({ stem: false })}</g></g>`);
     const hr = $('.hug-rose .rose', svg);
     buzz([10, 30, 10, 30, 40]);
+    Sound.play('hug');
     const tl = gsap.timeline();
     tl.add(drawIn(path, 1.1, 0, 'power2.inOut'), 0)
-      .add(() => { bloom(hr, 'open'); Sound.play('chime'); }, 1.0);
+      .add(() => { bloom(hr, 'open'); }, 1.0);
     if (!RM()) {
       const L = path.getTotalLength(), layer = $('#burst'), [vx0, vy0] = toApp(vr.left, vr.top);
       for (let i = 0; i < 6; i++) {
@@ -712,7 +885,7 @@
   $('#hug-btn').addEventListener('click', hug);
   $('#who-minthu').addEventListener('click', (e) => {
     const [x, y] = e.clientX ? toApp(e.clientX, e.clientY) : centerOf(e.currentTarget);
-    petalBurst(x, y, { n: 1, heart: false, power: 1.4 }); buzz(15);
+    petalBurst(x, y, { n: 1, heart: false, power: 1.4 }); buzz(15); Sound.play('poke');
     toast('Đã chọc yêu Minthư.');
   });
 
@@ -739,9 +912,10 @@
     const clear = () => sws.forEach((o) => { if (o.tagName === 'BUTTON') o.setAttribute('aria-pressed', 'false'); gsap.set($('svg path', o), { opacity: 0 }); });
     sws.forEach((b) => {
       if (b.tagName !== 'BUTTON') return;
-      b.addEventListener('click', () => { clear(); b.setAttribute('aria-pressed', 'true'); ringOn(b); setAccent(hexToRgb(b.dataset.c)); $('#lift-note').textContent = ''; });
+      b.addEventListener('click', () => { clear(); b.setAttribute('aria-pressed', 'true'); ringOn(b); setAccent(hexToRgb(b.dataset.c)); $('#lift-note').textContent = ''; Sound.play('swatch'); });
     });
     const custom = $('#custom-color'), cl = $('#sw-custom');
+    custom.addEventListener('change', () => Sound.play('swatch'));
     custom.addEventListener('input', () => {
       const raw = hexToRgb(custom.value), ok = lift(raw), lifted = ok.join() !== raw.join();
       clear(); ringOn(cl);
@@ -782,6 +956,7 @@
   let sheetOpen = false;
   function openSheet() {
     if (sheetOpen) return; sheetOpen = true;
+    Sound.play('cloth');
     const sh = $('#sheet'), sc = $('#scrim');
     sh.hidden = false; sc.hidden = false; requestAnimationFrame(() => sc.classList.add('on'));
     $('#f-title').classList.remove('bad');
@@ -809,7 +984,7 @@
       e.preventDefault();
       const title = $('#in-title').value.trim(), f = $('#f-title');
       if (!title) {
-        f.classList.add('bad'); buzz([20, 40, 20]);
+        f.classList.add('bad'); buzz([20, 40, 20]); Sound.play('error');
         if (!RM()) gsap.fromTo(f, { x: 0 }, { keyframes: { x: [-6, 6, -4, 4, 0] }, duration: 0.32, ease: 'none' });
         $('#in-title').focus();
         return;
@@ -825,6 +1000,7 @@
       await go('v-now');
       $('#v-now').scrollTo({ top: 0, behavior: RM() ? 'auto' : 'smooth' });
       renderFace(0, false);
+      Sound.play('create');
       Sign.descend();
       toast('Đã treo lịch hẹn mới lên bảng.');
     });
@@ -855,13 +1031,13 @@
     if (code.length >= 4) return;
     const b = buds[code.length]; code += k;
     gsap.to(b, { scale: 1.16, filter: 'drop-shadow(0 0 4px rgba(255,255,255,.7))', duration: 0.18, transformOrigin: '50% 60%' });
-    buzz(6);
+    buzz(6); Sound.play('pinKey', code.length - 1);
     if (code.length === 4) setTimeout(checkPin, 220);
   });
   function checkPin() {
     const buds = $$('#pin-buds .rose');
     if (code === '0000') {
-      Sound.play('thud'); buzz([20, 40, 20]);
+      Sound.play('pinBad'); buzz([20, 40, 20]);
       $('#pin-msg').textContent = 'Mã chưa đúng. Cổng gai vẫn khép.';
       const tl = gsap.timeline({ onComplete: () => { code = ''; } });
       if (!RM()) tl.to('#pin-buds', { keyframes: { x: [-8, 8, -6, 6, -3, 0] }, duration: 0.42, ease: 'none' });
@@ -871,7 +1047,8 @@
     $('#pin-msg').textContent = 'Cổng đang mở…';
     const tl = gsap.timeline({ onComplete: () => { $('#pin').hidden = true; pinDone?.(); } });
     buds.forEach((b, i) => tl.add(() => { gsap.set(b, { scale: 1, filter: 'none' }); bloom(b, 'open'); }, i * 0.14));
-    tl.add(() => { Sound.play('chime'); buzz(12); }, 0.2);
+    Sound.play('pinOk');
+    tl.add(() => { buzz(12); }, 0.2);
     if (RM()) tl.to('#pin', { opacity: 0, duration: 0.3 }, 0.8);
     else {
       tl.to('#gate .l', { x: '-105%', duration: 0.8, ease: 'power3.inOut' }, 0.95)
@@ -911,6 +1088,7 @@
       gsap.set('#intro-mini', { yPercent: -120, xPercent: -50, x: 0, y: 0, scale: 1, opacity: 1, top: 0, left: '50%' });
       const finish = () => { intro.hidden = true; res(); };
       if (RM()) { finish(); return; }
+      const snd = Sound.play('intro');
       const vine = $('#sc-vine'), arches = $$('.sc-arch'), roses = $$('.sc-rose .rose');
       arches.forEach((a) => prime(a)); prime(vine);
       introTl?.kill();
@@ -920,7 +1098,7 @@
         .to(arches, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', stagger: 0.08 }, 0.8);
       roses.forEach((r, i) => introTl.add(() => { gsap.set(r, { opacity: 1 }); bloom(r, 'open'); }, 1.6 + i * 0.1));
       introTl.fromTo('#intro-couple', { opacity: 0, scale: 1.05, filter: 'blur(10px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 1, ease: 'power2.out' }, 2.6)
-        .add(() => { Sound.play('bell'); const r = $('#intro-couple').getBoundingClientRect(); const [x, y] = toApp(r.left + r.width / 2, r.top + r.height * 0.4); petalBurst(x, y, { n: 18, heart: false, power: 1.6 }); }, 2.7)
+        .add(() => { const r = $('#intro-couple').getBoundingClientRect(); const [x, y] = toApp(r.left + r.width / 2, r.top + r.height * 0.4); petalBurst(x, y, { n: 18, heart: false, power: 1.6 }); }, 2.7)
         .fromTo('#intro-title', { opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.8 }, 2.9)
         .to('#intro-mini', { yPercent: 0, top: '15%', duration: 0.6, ease: 'power3.out' }, 3.6)
         // tail: the board flies to the real sign while the scene fades
@@ -932,7 +1110,7 @@
         .to(intro, { backgroundColor: 'rgba(0,0,0,0)', duration: 0.8 }, 4.3)
         .to('#intro-mini', { opacity: 0, duration: 0.35 }, 5.1)
         .add(() => { Sign.kick(20, 20); }, 5.2);
-      $('#intro-skip').onclick = () => { introTl.kill(); finish(); };
+      $('#intro-skip').onclick = () => { introTl.kill(); snd?.stop(); finish(); };
     });
   }
 
@@ -951,6 +1129,7 @@
       const btn = navBtns.find((b) => b.dataset.view === id);
       navBtns.forEach((b) => b.removeAttribute('aria-current')); btn.setAttribute('aria-current', 'page');
       placeDiamond(btn, true);
+      Sound.play('tab', navBtns.indexOf(btn));
       if (!RM()) gsap.fromTo($('svg', btn), { strokeDasharray: 90, strokeDashoffset: 90 }, { strokeDashoffset: 0, duration: 0.26, ease: 'power2.out', clearProps: 'strokeDasharray,strokeDashoffset' });
       gsap.to(cur, { opacity: 0, duration: RM() ? 0.01 : 0.16, ease: 'power1.in', onComplete: () => {
         cur.hidden = true; gsap.set(cur, { clearProps: 'opacity' });
@@ -983,7 +1162,7 @@
     const rose = $('.mk .rose', li);
     rose.classList.remove('breathe');
     gsap.delayedCall(0.2, () => {
-      bloom(rose, 'open'); Sound.play('chime'); buzz(12);
+      bloom(rose, 'open'); Sound.play('bloom'); buzz(12);
       const [x, y] = centerOf(rose); petalBurst(x, y, { n: 7, heart: false, power: 0.7 });
       li.classList.remove('now'); li.classList.add('past');
       $('.opener .t', li).textContent = 'III · 12:00 – 13:30';
@@ -1022,13 +1201,18 @@
   }));
 
   /* ---------------- switches ---------------- */
+  const paintSwitch = (sel, on) => $$(sel).forEach((b) => { b.setAttribute('aria-pressed', String(on)); const r = $('.rose', b); if (r) r.dataset.state = on ? 'now' : 'open'; });
   function setSound(on) {
-    Sound.on = on;
-    $$('#sw-sound, #sw-sound-2').forEach((b) => { b.setAttribute('aria-pressed', String(on)); const r = $('.rose', b); if (r) r.dataset.state = on ? 'now' : 'open'; });
-    if (on) { Sound.ac(); Sound.play('chime'); }
+    Sound.on = on; paintSwitch('#sw-sound, #sw-sound-2', on);
+    if (on) Sound.play('bloom');
   }
-  $('#sw-sound').addEventListener('click', () => setSound(!Sound.on));
-  $('#sw-sound-2').addEventListener('click', () => setSound(!Sound.on));
+  function setMusic(on) {
+    paintSwitch('#sw-music, #sw-music-2', on);
+    if (on) Sound.startMusic(); else Sound.stopMusic();
+  }
+  $$('#sw-sound, #sw-sound-2').forEach((b) => b.addEventListener('click', () => setSound(!Sound.on)));
+  $$('#sw-music, #sw-music-2').forEach((b) => b.addEventListener('click', () => setMusic(!Sound.music)));
+  paintSwitch('#sw-sound, #sw-sound-2', Sound.on);
   $('#sw-rm').addEventListener('click', (e) => {
     const on = !html.classList.contains('rm'); html.classList.toggle('rm', on);
     e.currentTarget.setAttribute('aria-pressed', String(on));
@@ -1074,6 +1258,7 @@
     });
   }, { threshold: 0.12 });
   document.addEventListener('visibilitychange', () => {
+    if (Sound.ctx) { if (document.hidden) Sound.ctx.suspend(); else if (Sound.on || Sound.music) Sound.ctx.resume(); }
     if (document.hidden) { Petals.stop(); Lantern.stop(); } else if (!$('#v-now').hidden && heroSeen) { Petals.start(); Lantern.start(); }
   });
 

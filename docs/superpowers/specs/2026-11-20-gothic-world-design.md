@@ -34,6 +34,8 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | Không chép tài sản của game (cây vàng khổng lồ, kiếm cắm trong lửa, dòng chữ hay giao diện của game, nhân vật game). Không thập giá, không rune, không ký hiệu tôn giáo. | 19/11 |
 | Duyệt spec này, kèm yêu cầu: thêm hover, micro animation và micro interaction riêng cho gothic; trải nghiệm phải gây ấn tượng mạnh nhất (mục 7) | 20/11 |
 | Duyệt mock bản 2 (`docs/superpowers/mocks/2026-11-20-gothic-v2/`). **Giữ âm thanh và làm thật hay**, vì đây cũng là một điểm nhấn của world (mục 7.5) | 20/11 |
+| Chọn tờ phác mascot bản 2 nhưng thấy nó vẫn là "anime gothic", chưa ra vibe dark fantasy. **Giữ bản 2 làm bản dự phòng** (`docs/superpowers/art/gothic-mascots-sketch-v2-backup.png`) và **làm lại theo hướng dark fantasy**: 3D hoặc 2D như bốn hình Jue gửi. Đen trắng là chủ đạo, có thể pha màu tối trung tính như xanh mặt trăng, tuỳ Claude quyết (mục 8) | 21/11 |
+| Âm thanh dùng nguồn **C**: Claude tự soạn giai điệu và tiếng chuông bằng code, cộng khoảng 10 file ghi âm thật cho giấy, gió, nến (mục 7.5) | 21/11 |
 
 ## 3. Claude quyết (Jue đổi được khi duyệt spec hoặc mock)
 
@@ -312,18 +314,72 @@ Tranh trang chủ chìm trong bóng tối hơn một chút. Một vùng sáng nh
 - **Focus bằng bàn phím:** viền trắng 2 px kèm hình thoi nhỏ, không bao giờ bị ẩn.
 - **Phần trình duyệt tự vẽ:** vùng bôi đen là nền trắng chữ đen, con trỏ gõ màu trắng, thanh cuộn mảnh tối với tay cầm trắng mờ.
 
-### 7.5 Âm thanh (Jue chốt giữ, 20/11)
+### 7.5 Âm thanh (Jue chốt giữ 20/11, chọn nguồn C 21/11)
 
-Jue đã nghe thử trong mock và chốt giữ âm thanh, kèm yêu cầu "làm thật hay". Bản thiết kế âm thanh chi tiết (nguồn âm, từng âm cho từng khoảnh khắc, nhạc nền) sẽ được ghi thành mục bổ sung ngay dưới đây sau khi Jue chọn nguồn âm. Phần dưới là đề xuất ban đầu, vẫn đúng về nguyên tắc.
+Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật hay", vì đây là một điểm nhấn của world. Thiết kế dưới đây là của Claude. Jue duyệt bằng cách nghe trong mock.
 
-- **Đề xuất:** một lớp âm thanh tuỳ chọn, bật hoặc tắt trong tab Giao diện ("Âm thanh"). Mặc định tắt.
-- **Nguồn âm thanh:** tự tạo bằng Web Audio, nên không cần file âm thanh và không vướng bản quyền.
-- **Các âm:**
-  - một tiếng chuông trầm khi banner hiện;
-  - tiếng giấy sột soạt khi lật trang;
-  - một tiếng leng keng nhỏ khi hoa nở;
-  - một tiếng "cộc" khẽ khi nhập PIN sai.
-- **Jue đã chốt giữ** (20/11).
+**Ý chính: một hộp nhạc trong sảnh đá.**
+- Mọi âm đều nhỏ, gần và có cao độ: hộp nhạc, chuông, giấy, nến, vải.
+- Một tiếng vang của sảnh đá cho chúng không gian.
+- Cả world dùng chung một giọng là **Rê thứ**.
+- Có một **giai điệu chủ đề**: một câu valse nhịp 3/4 dài 4 ô nhịp, `La4 Rê5 Fa5 | Mi5 – Rê5 | Đô♯5 Rê5 Mi5 | Rê5 – –`. Các âm có cao độ ở dưới đều lấy nốt từ câu này, nên khi dùng app người nghe dần nhận ra nó.
+
+**Nguồn âm (Jue chọn C):**
+- **Tự tạo bằng Web Audio**, không tốn byte nào:
+  - hộp nhạc (mỗi nốt có vài hoạ âm lệch nhẹ, đánh nhanh, tắt dần khoảng 1,5 s);
+  - chuông nhà thờ cổ tổng hợp từ các hoạ âm của chuông thật;
+  - tiếng vang sảnh đá: một `ConvolverNode` với phản hồi xung tự sinh, dài 3,2 s, đuôi tối dần;
+  - nhạc nền.
+- **Ghi âm thật, khoảng 10 file**, cho những thứ code không giả được: lật giấy, mở giấy, gió đêm, quẹt diêm, bấc nến cháy, thổi tắt nến, cành gai kẽo kẹt, lá xào xạc, vải lướt, gập sách.
+  - Mỗi file phải có giấy phép cho dùng trong app mà không cần xin: CC0, public domain, hoặc giấy phép Pixabay.
+  - Claude kiểm giấy phép từng file và ghi nguồn vào `public/sounds/gothic/CREDITS.md`.
+  - Mỗi file được cắt gọn, đổi sang mp3 mono 96 kbps. Tổng dưới 1 MB.
+  - Claude tải chỉ sau khi Jue duyệt danh sách file cụ thể (tên, nguồn, dung lượng, giấy phép).
+
+**Âm cho từng khoảnh khắc:**
+
+| Khoảnh khắc | Âm | Nguồn |
+| --- | --- | --- |
+| Gõ số PIN | Mỗi số là một nốt hộp nhạc: bốn nốt đầu của giai điệu chủ đề | Tự tạo |
+| PIN đúng | Ba nốt cuối của giai điệu, một tiếng chuông trầm, tiếng vang dài, và tiếng nến bùng lên | Tự tạo + nến |
+| PIN sai | Một tiếng "cộc" trầm và một nốt lệch nửa cung tắt nhanh | Tự tạo |
+| Intro | Gió đêm hiện dần, giai điệu chủ đề chơi chậm, chuông khi tấm bảng hạ xuống, lá xào xạc khi cánh hồng rơi | Gió, lá + tự tạo |
+| Banner khoảnh khắc lớn | Chuông trầm và hợp âm Rê thứ rải lên | Tự tạo |
+| Hoa nở (chặng xong, hoàn tác) | Ba nốt rải đi lên, khẽ | Tự tạo |
+| Hẹn bí mật mở | Gai kẽo kẹt khi tháo, tiếng mở giấy, một tiếng chuông cao | Gai, giấy + tự tạo |
+| Xoá buổi hẹn | Quẹt diêm. Bấc nến lách tách rất khẽ suốt thanh hoàn tác. Hết giờ thì có tiếng thổi tắt nến | Diêm, bấc, thổi nến |
+| Tạo buổi hẹn | Quẹt diêm, dây gai kẽo kẹt khi bảng hạ xuống, rồi nốt rải | Diêm, gai + tự tạo |
+| Lật trang sách | Tiếng lật giấy, 2–3 biến thể | Giấy |
+| Ép hoa vào sách | Tiếng gập sách trầm và một nốt | Gập sách + tự tạo |
+| Kéo bảng treo | Cành gai kẽo kẹt, cao độ theo tốc độ kéo. Thả mạnh làm rụng cánh thì lá xào xạc | Gai, lá |
+| Chạm đúp | Nốt rải và tiếng cánh hồng xào xạc | Tự tạo + lá |
+| Gửi ôm | Tiếng vải lướt, rồi hai nốt cách nhau quãng ba vang cùng lúc, như hai người | Vải + tự tạo |
+| Chọc yêu | Một nốt cao ngắn, chọn ngẫu nhiên trong gam | Tự tạo |
+| Chuyển tab | Một nốt hộp nhạc rất khẽ. Mỗi tab một bậc trong gam | Tự tạo |
+| Mở sheet | Vải lướt | Vải |
+| Tick việc | Một nốt ngắn, cao dần theo thứ tự việc trong chặng | Tự tạo |
+| Chọn điểm màu | Leng keng nhỏ | Tự tạo |
+| Lỗi | "Cộc" khẽ | Tự tạo |
+| Rê chuột | Không có âm, vì âm khi rê chuột làm người dùng mệt | — |
+
+**Chống nghe lặp và chói:**
+- Mỗi âm có 2–3 biến thể: đổi nốt trong gam, lệch cao độ ±2%, lệch âm lượng ±10%.
+- Cùng một âm không phát lại trong 60 ms.
+- Mọi âm đi qua một bộ nén cuối (`DynamicsCompressor`), nên dù nhiều âm chồng lên nhau cũng không chói.
+
+**Nhạc nền (tuỳ chọn):**
+- Một điệu valse hộp nhạc tự sinh từ giai điệu chủ đề, nhịp 3/4, chậm (84 nhịp mỗi phút).
+- Bè trầm Rê hoặc La ở phách đầu; giai điệu biến tấu ngẫu nhiên trong gam, nên không lặp y hệt.
+- Nhỏ hơn âm giao diện, và tự nhỏ đi khi banner hiện.
+- Có nút riêng "Nhạc nền".
+
+**Bật, tắt và cư xử:**
+- Hai nút "Âm thanh" và "Nhạc nền" nằm trong tab Giao diện, lưu riêng trên từng máy.
+- **"Âm thanh" mặc định bật** trong world gothic. Đây là quyết định của Claude, vì Jue chọn âm thanh làm điểm nhấn; Jue đổi được. **"Nhạc nền" mặc định tắt.**
+- Không phát gì trước lần chạm đầu tiên (trình duyệt cũng chặn). Màn PIN là lần chạm đầu, nên nốt PIN là âm đầu tiên người dùng nghe.
+- Trên iPhone, đặt `navigator.audioSession.type = 'ambient'` khi trình duyệt hỗ trợ: âm thanh theo nút gạt im lặng và không cắt nhạc người dùng đang nghe.
+- Ẩn tab hoặc khoá máy thì dừng ngay; mở lại thì tiếp.
+- File ghi âm chỉ được nạp sau lần chạm đầu và khi "Âm thanh" đang bật.
 
 ### 7.6 Giảm chuyển động
 
@@ -344,6 +400,26 @@ Jue đã nghe thử trong mock và chốt giữ âm thanh, kèm yêu cầu "làm
 - **Công cụ:** GSAP đã có trong app (đang dùng cho tim và sách lật). Dùng GSAP cho các chuỗi nhiều bước, CSS cho trạng thái đơn giản. Không thêm thư viện mới.
 
 ## 8. Tranh (khoảng 20 bức)
+
+> **Đổi chất liệu (21/11, đang thử).** Jue thấy tờ phác mực kiểu Clarke vẫn là "anime gothic", nên tranh được làm lại theo hướng dark fantasy, dựa trên bốn hình Jue gửi:
+> - một hiệp sĩ giơ vương miện dưới trời mây;
+> - một lâu đài nhọn khắc nét kiểu Doré;
+> - một trần nhà thờ baroque;
+> - một tượng đá render 3D dưới ánh sáng viền.
+>
+> Tờ phác mực bản 2 được giữ làm bản dự phòng. Codex đang vẽ thử ba chất liệu cho cảnh valse và cảnh tự sướng:
+> - **A:** 3D điện ảnh;
+> - **B:** tranh khắc kim loại;
+> - **C:** sơn dầu u tối kiểu concept art.
+>
+> Jue chọn một chất liệu, rồi Claude viết lại brief mascot theo nó.
+>
+> Quyết định của Claude, áp cho mọi bức tranh khi Jue chọn xong chất liệu (thay cho các quy tắc mực đen trắng bên dưới):
+> - **Màu:** đen, than, xám bạc và trắng ngà. Màu duy nhất là **xanh mặt trăng** rất nhạt (khoảng `#9fb2c6` ở chỗ sáng nhất, `#3a4656` trong sương), và nó chỉ nằm trong ánh trăng, ánh sáng viền và sương. Bóng tối giữ đen trung tính. Không có màu ấm; hoa hồng trắng hoặc bạc.
+> - **Ánh sáng:** sáng tối mạnh, một nguồn sáng, phần lớn khung tranh chìm trong đen.
+> - **Mascot không còn viền trắng kiểu sticker.** Mép ảnh tối dần về đen tuyệt đối `#000` (màu nền app), để hai bạn như bước ra từ bóng tối. Viền sáng xanh mặt trăng tách dáng người khỏi nền.
+> - **Tranh cảnh theo cùng chất liệu với mascot,** để cả world là một. Hai tranh mực trong mock (`c.jpg`, `c-v.jpg`) sẽ được vẽ lại.
+> - **Không đổi:** không thập giá (kể cả kiếm cắm xuống đất), hào quang, vương miện gai, cánh thiên thần, rune, ký hiệu tôn giáo, đầu lâu, hay tài sản của game.
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
@@ -416,7 +492,7 @@ Intro là một module cảnh mới, `src/components/intro/scenes/gothic.ts`, th
   - Các hiệu ứng dùng chung nằm trong một file `src/components/gothic/motion.ts`: gai mọc, hoa nở, hoa héo, chùm cánh hồng, nhánh gai bay giữa hai điểm, hiện từ nhoè thành nét.
   - Mỗi hiệu ứng tự kiểm tra giảm chuyển động và trả về một Promise khi xong, để chuỗi nhiều bước (banner kèm hoa nở) chờ nhau được.
   - `hearts.ts` rẽ nhánh gothic sang chùm cánh hồng và nhánh gai.
-  - Âm thanh (nếu Jue giữ) nằm riêng trong `src/components/gothic/sound.ts`, chỉ chạy khi nút "Âm thanh" bật.
+  - Âm thanh nằm riêng trong `src/components/gothic/sound.ts`, chỉ chạy khi nút "Âm thanh" bật. File ghi âm nằm ở `public/sounds/gothic/`, kèm `CREDITS.md` (mục 7.5).
 - **Phạm vi CSS:** mọi quy tắc nằm trong `skin.css` và chỉ áp cho `:root[data-art-style='gothic']`.
 - **Tranh:**
   - mascot ở `public/chars/worlds/gothic/` kèm `assets.json`;
@@ -458,7 +534,9 @@ Codex và Gemini không bao giờ commit, push, reset, checkout hay stash.
   - kiểm tra ảnh mascot;
   - khi bật giảm chuyển động, mỗi hiệu ứng trong `motion.ts` kết thúc ngay ở trạng thái cuối mà không chuyển động theo không gian;
   - dây gai tháo ra và hoa nở chỉ chạy một lần cho mỗi buổi hẹn, mỗi chặng, trên mỗi máy;
-  - âm thanh không phát khi nút "Âm thanh" tắt.
+  - âm thanh không phát khi nút "Âm thanh" tắt;
+  - nhạc nền dừng khi tab bị ẩn và tiếp khi tab hiện lại;
+  - mọi file trong `public/sounds/gothic/` có dòng nguồn và giấy phép trong `CREDITS.md`.
 - **Quay chuyển động:** quay từng hiệu ứng ở mục 7 hai lần, một lần thường và một lần bật giảm chuyển động. Xem từng khung hình; không chỉ xem một ảnh chụp.
 - **Chụp bằng Chromium ẩn** ở 375×812 và 1440×900:
   - cả 5 tab, mọi sheet, màn PIN;
