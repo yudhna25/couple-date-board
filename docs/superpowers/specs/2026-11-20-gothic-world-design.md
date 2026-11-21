@@ -36,6 +36,7 @@ Hai lượt mock đầu (G1–G3, D1–D3) bị từ chối. Lý do: đó là c�
 | Duyệt mock bản 2 (`docs/superpowers/mocks/2026-11-20-gothic-v2/`). **Giữ âm thanh và làm thật hay**, vì đây cũng là một điểm nhấn của world (mục 7.5) | 20/11 |
 | Chọn tờ phác mascot bản 2 nhưng thấy nó vẫn là "anime gothic", chưa ra vibe dark fantasy. **Giữ bản 2 làm bản dự phòng** (`docs/superpowers/art/gothic-mascots-sketch-v2-backup.png`) và **làm lại theo hướng dark fantasy**: 3D hoặc 2D như bốn hình Jue gửi. Đen trắng là chủ đạo, có thể pha màu tối trung tính như xanh mặt trăng, tuỳ Claude quyết (mục 8) | 21/11 |
 | Âm thanh dùng nguồn **C**: Claude tự soạn giai điệu và tiếng chuông bằng code, cộng khoảng 10 file ghi âm thật cho giấy, gió, nến (mục 7.5) | 21/11 |
+| Không chọn bản thử nào (3D, tranh khắc, sơn dầu đều lộ mặt). Mascot là **đen trắng, không rõ mặt, như bức tranh trang chủ trong mock**, huyền bí, đúng vibe dark fantasy. Bỏ mọi tư thế không hợp phong cách (véo má, giận dỗi, ngại ngùng); thay bằng tư thế **lãng mạn, nóng bỏng và ngầu**, đúng chất gothic, không cringe (mục 8) | 21/11 |
 
 ## 3. Claude quyết (Jue đổi được khi duyệt spec hoặc mock)
 
@@ -401,25 +402,34 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 
 ## 8. Tranh (khoảng 20 bức)
 
-> **Đổi chất liệu (21/11, đang thử).** Jue thấy tờ phác mực kiểu Clarke vẫn là "anime gothic", nên tranh được làm lại theo hướng dark fantasy, dựa trên bốn hình Jue gửi:
-> - một hiệp sĩ giơ vương miện dưới trời mây;
-> - một lâu đài nhọn khắc nét kiểu Doré;
-> - một trần nhà thờ baroque;
-> - một tượng đá render 3D dưới ánh sáng viền.
+> **Hướng tranh mới (21/11).** Quá trình đổi hướng:
+> - Tờ phác mực kiểu Clarke bị Jue xem là "anime gothic". Nó được giữ làm bản dự phòng.
+> - Bản thử ba chất liệu (3D, tranh khắc, sơn dầu) đều lộ mặt rõ, nên cũng bị bỏ.
 >
-> Tờ phác mực bản 2 được giữ làm bản dự phòng. Codex đang vẽ thử ba chất liệu cho cảnh valse và cảnh tự sướng:
-> - **A:** 3D điện ảnh;
-> - **B:** tranh khắc kim loại;
-> - **C:** sơn dầu u tối kiểu concept art.
->
-> Jue chọn một chất liệu, rồi Claude viết lại brief mascot theo nó.
->
-> Quyết định của Claude, áp cho mọi bức tranh khi Jue chọn xong chất liệu (thay cho các quy tắc mực đen trắng bên dưới):
-> - **Màu:** đen, than, xám bạc và trắng ngà. Màu duy nhất là **xanh mặt trăng** rất nhạt (khoảng `#9fb2c6` ở chỗ sáng nhất, `#3a4656` trong sương), và nó chỉ nằm trong ánh trăng, ánh sáng viền và sương. Bóng tối giữ đen trung tính. Không có màu ấm; hoa hồng trắng hoặc bạc.
-> - **Ánh sáng:** sáng tối mạnh, một nguồn sáng, phần lớn khung tranh chìm trong đen.
-> - **Mascot không còn viền trắng kiểu sticker.** Mép ảnh tối dần về đen tuyệt đối `#000` (màu nền app), để hai bạn như bước ra từ bóng tối. Viền sáng xanh mặt trăng tách dáng người khỏi nền.
-> - **Tranh cảnh theo cùng chất liệu với mascot,** để cả world là một. Hai tranh mực trong mock (`c.jpg`, `c-v.jpg`) sẽ được vẽ lại.
-> - **Không đổi:** không thập giá (kể cả kiếm cắm xuống đất), hào quang, vương miện gai, cánh thiên thần, rune, ký hiệu tôn giáo, đầu lâu, hay tài sản của game.
+> Jue chốt: **đen trắng, không rõ mặt, như bức tranh trang chủ trong mock (`c.jpg`)**. Brief đầy đủ: `docs/superpowers/art/gothic-mascots-brief.md` (bản 3).
+> - **Chất liệu:**
+>   - tranh mực khắc đen trắng tuyệt đối, không pha xanh trăng;
+>   - một nguồn sáng (trăng hoặc cửa sổ cao) ở sau lưng hai bạn, nên hai bạn là dáng tối ngược sáng;
+>   - phần lớn khung là bóng tối;
+>   - vòm đá, hoa hồng trắng, gai.
+> - **Mặt không bao giờ rõ.** Mặt được che bằng cách nhìn từ sau lưng, ngược sáng, quay đi, vùi vào tóc người kia, hoặc chìm trong bóng. Hai bạn được nhận ra qua dáng:
+>   - Minthư: tóc dài, mái bằng, nơ, váy ren;
+>   - Jue: cao hơn, tóc ngắn, áo choàng dài, một vệt trăng trên gọng kính vuông.
+> - **12 tư thế mới**, lãng mạn, nóng bỏng và ngầu, không dễ thương. Tên khoá giữ nguyên vì app gọi theo tên; ý nghĩa đi theo chỗ hiện trong app:
+>   - `greet`: hôn tay mời khiêu vũ;
+>   - `hug`: ôm trong áo choàng;
+>   - `love`: suýt hôn, hai dáng nghiêng trước trăng;
+>   - `shy`: mặt nạ dạ hội, cho hẹn bí mật;
+>   - `sulk`: đứng tựa lưng nhau dưới mưa, tay vẫn đan;
+>   - `selfie`: bóng trong gương;
+>   - `cheers`: cụng ly pha lê;
+>   - `adventure`: nắm tay đi về lâu đài;
+>   - `girl`, `boy`: một mình, ngược sáng;
+>   - `girlFace`, `boyFace`: dáng nghiêng cho ảnh đại diện.
+> - **Mép ảnh** tối dần về đen `#000` (màu nền app), không có viền trắng kiểu sticker.
+> - **Tranh cảnh theo cùng chất liệu.** `c.jpg` đã đúng chất liệu này.
+> - **Không đổi:** không thập giá (kể cả kiếm bắt chéo hay kiếm cắm xuống đất), hào quang, vương miện gai, cánh, rune, ký hiệu tôn giáo, đầu lâu, tài sản của game, và không có gì phản cảm.
+> - Các quy tắc "viền trắng" và "ảnh mẫu dùng để giữ đúng mặt" bên dưới không còn áp dụng cho mascot.
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |
