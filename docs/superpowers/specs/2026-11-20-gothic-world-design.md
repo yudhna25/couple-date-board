@@ -420,7 +420,7 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 >   - `hug`: ôm trong áo choàng;
 >   - `love`: suýt hôn, hai dáng nghiêng trước trăng;
 >   - `shy`: mặt nạ dạ hội, cho hẹn bí mật;
->   - `sulk`: đứng tựa lưng nhau dưới mưa, tay vẫn đan;
+>   - `sulk`: chung một chiếc ô bên lan can dưới mưa (vẽ lại theo ý Jue, 21/11);
 >   - `selfie`: bóng trong gương;
 >   - `cheers`: cụng ly pha lê;
 >   - `adventure`: nắm tay đi về lâu đài;

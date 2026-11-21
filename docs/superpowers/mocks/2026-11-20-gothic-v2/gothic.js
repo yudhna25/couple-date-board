@@ -131,7 +131,9 @@
      (paper, candle, thorn creak, cloth, wind) plays from sounds/<name>.mp3 once a name is
      listed in FOLEY_READY; until then each name has a synthesised stand-in below. */
   const NOTE = { A2: 110, D3: 146.83, G3: 196, A3: 220, Bb3: 233.08, Cs4: 277.18, D4: 293.66, E4: 329.63, F4: 349.23, A4: 440, Bb4: 466.16, Cs5: 554.37, D5: 587.33, E5: 659.26, F5: 698.46, G5: 783.99, A5: 880, Bb5: 932.33, Cs6: 1108.73, D6: 1174.66, E6: 1318.51, F6: 1396.91, A6: 1760 };
-  const FOLEY_READY = []; // e.g. ['page', 'unfold', 'wind', 'match', 'wick', 'snuff', 'creak', 'leaves', 'cloth', 'bookshut']
+  // CC0 recordings from BigSoundBank, cut and peak-normalised to -3 dBFS (sounds/CREDITS.md)
+  const FOLEY_READY = ['page', 'unfold', 'wind', 'match', 'wick', 'snuff', 'creak', 'leaves', 'cloth', 'bookshut'];
+  const FOLEY_GAIN = { page: 0.45, unfold: 0.35, wind: 0.38, match: 0.35, wick: 0.16, snuff: 0.35, creak: 0.35, leaves: 0.22, cloth: 0.45, bookshut: 0.45 };
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const Sound = {
     on: true, music: false, ctx: null, bus: null, mbus: null, buffers: {}, last: {}, wick: null, mTimer: 0,
@@ -245,9 +247,9 @@
       const b = this.buffers[name];
       if (!b) return this.fake[name]?.call(this, t, v, rate, dest);
       const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
-      s.buffer = b; s.loop = loop; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 0.04); g.gain.value = v * (0.9 + Math.random() * 0.2);
+      s.buffer = b; s.loop = loop; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 0.04); g.gain.value = v * (FOLEY_GAIN[name] ?? 1) * (0.9 + Math.random() * 0.2);
       s.connect(g); g.connect(dest); s.start(t);
-      return { stop() { g.gain.setTargetAtTime(0, c.currentTime, 0.05); s.stop(c.currentTime + 0.3); } };
+      return { stop(at = c.currentTime) { g.gain.setTargetAtTime(0, at, 0.05); s.stop(at + 0.3); } };
     },
     arp(notes, t, step, v, dest = this.bus) { notes.forEach((n, i) => this.box(n, t + i * step, v, { dest })); },
     // one handler per moment; each gets the start time first
@@ -266,9 +268,9 @@
       },
       bloom(t) { this.arp(pick([['D5', 'F5', 'A5'], ['A4', 'D5', 'F5'], ['F5', 'A5', 'D6']]), t, 0.075, 0.11); },
       reveal(t) { this.foley('creak', t, { v: 0.8, rate: 1.2 }); this.foley('unfold', t + 0.3, { v: 0.8 }); this.bell('A4', t + 0.45, 0.05); this.arp(['D5', 'F5', 'A5', 'D6'], t + 0.5, 0.09, 0.08); },
-      del(t) { this.foley('match', t, { v: 0.8 }); this.wick?.stop(); this.wick = this.foley('wick', t + 0.5, { v: 1, loop: true }); },
-      snuff(t) { this.wick?.stop(); this.wick = null; this.foley('snuff', t, { v: 0.8 }); },
-      undo(t) { this.wick?.stop(); this.wick = null; this.ev.bloom.call(this, t + 0.25); },
+      del(t) { this.foley('match', t, { v: 0.8 }); this.wick?.stop(t); this.wick = this.foley('wick', t + 0.5, { v: 1, loop: true }); },
+      snuff(t) { this.wick?.stop(t); this.wick = null; this.foley('snuff', t, { v: 0.8 }); },
+      undo(t) { this.wick?.stop(t); this.wick = null; this.ev.bloom.call(this, t + 0.25); },
       create(t) { this.foley('match', t, { v: 0.7 }); this.foley('creak', t + 0.45, { v: 0.7, rate: 0.85 }); this.ev.bloom.call(this, t + 1.15); },
       bookOpen(t) { this.foley('page', t, { v: 0.9, rate: 0.8 }); this.box('D4', t + 0.5, 0.05, { len: 1.4 }); },
       page(t) { this.foley('page', t, { v: 0.9, rate: 0.95 + Math.random() * 0.1 }); },
