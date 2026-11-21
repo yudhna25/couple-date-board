@@ -203,7 +203,14 @@ svg { overflow: visible; }
 .stop.up b.name { color: #cfcfcf; }
 .here { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font: 600 12.5px/1 var(--f-label); letter-spacing: .2em; color: #fff; }
 .here::before { content: ""; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
-.vibe { position: relative; height: 150px; margin: 0 0 12px; background: url("c.jpg") 50% 41% / 175% auto no-repeat; }
+.vibe { position: relative; height: 150px; margin: 0 0 12px; background: #000 url("c.jpg") 50% 41% / 175% auto no-repeat; }
+/* one painting per stage type (art brief: gothic-scenes-brief.md); the subject sits in the upper middle */
+.stop[data-vibe] .vibe { background-size: cover; background-position: 50% 32%; }
+.stop[data-vibe="food"] .vibe { background-image: url("vibe-food.jpg"); }
+.stop[data-vibe="move"] .vibe { background-image: url("vibe-move.jpg"); }
+.stop[data-vibe="main"] .vibe { background-image: url("vibe-main.jpg"); }
+.stop[data-vibe="chill"] .vibe { background-image: url("vibe-chill.jpg"); }
+.stop[data-vibe="surprise"] .vibe { background-image: url("vibe-surprise.jpg"); }
 .vibe::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), inset 0 0 0 5px #000, inset 0 0 0 6px rgba(255,255,255,.22); }
 .vibe::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 55%, rgba(0,0,0,.8)); }
 .opener { display: block; width: 100%; text-align: left; min-height: 44px; }

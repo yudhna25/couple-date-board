@@ -435,6 +435,12 @@ Jue đã nghe thử trong mock, chốt giữ âm thanh và dặn "làm thật ha
 >   - `sulk` đã vẽ lại thành cảnh chung ô.
 >   - `love`: Jue để tóc ngắn, **không kính**. Jue chọn bản này ngày 21/11, vì kính trong dáng nghiêng sát mặt trông không tự nhiên. Jue vẫn đeo kính ở `boy` và `boyFace`.
 >   - Cài vào `public/chars/worlds/gothic/` thuộc phần triển khai (cần đăng ký world gothic trong code).
+> - **Tranh cảnh (21/11, Jue bảo vẽ luôn):** brief ở `docs/superpowers/art/gothic-scenes-brief.md`. Gồm 7 bức:
+>   - tranh trang chủ (bản hoàn chỉnh của `c.jpg`);
+>   - đầu trang hành trình (bản hoàn chỉnh của `c-v.jpg`, thêm hai bàn tay);
+>   - 5 tranh theo kiểu chặng: bữa tối nến, xe ngựa về lâu đài, lô ghế nhà hát, ghế đá vườn hồng, che mắt dẫn tới vọng lâu nến.
+>
+>   Trên máy tính, mock đặt tranh dọc ở giữa như một bản khắc và nhìn ổn, nên **không vẽ tranh ngang riêng cho máy tính** (quyết định của Claude).
 
 | Tranh | Số lượng | Ghi chú |
 | --- | --- | --- |

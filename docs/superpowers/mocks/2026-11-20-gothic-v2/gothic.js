@@ -609,21 +609,22 @@
 
   /* ---------------- journey ---------------- */
   const stages = [
-    { n: 'I', t: '07:00 – 08:00', name: 'Đón em và đi thôiii', loc: 'Bcons Greenview', lore: 'Gai nào cũng không giữ nổi bước chân người đến đón.', st: 'past' },
-    { n: 'II', t: '08:15 – 11:45', name: 'Xem phimm', loc: 'Chưa bíc nhenn :3', lore: 'Trong bóng tối của rạp, chỉ có hai bàn tay tìm nhau.', st: 'past' },
-    { n: 'III', t: '12:00 – 13:30', left: 'còn 50 phút', name: 'Ăn trưaaaa', loc: 'Beefsteak', lore: 'Đoá hồng nở giữa trưa, chỉ dành cho hai người.', st: 'now', todos: [['Đặt bàn cạnh cửa sổ', true], ['Gọi món tráng miệng cho em', false], ['Chụp một tấm ảnh hai đứa', false]] },
-    { n: 'IV', t: '13:45 – 15:15', name: 'Cà phê chiều', loc: 'Chidori', note: 'Nhớ mang ô nha, chiều nay có mưa.', st: 'up' },
-    { n: 'V', t: '15:30 – 17:00', name: 'Đi dạooo', loc: 'Công viên Sala', lore: 'Cuối con đường gai là một khu vườn.', st: 'up' },
+    { n: 'I', vibe: 'move', t: '07:00 – 08:00', name: 'Đón em và đi thôiii', loc: 'Bcons Greenview', lore: 'Gai nào cũng không giữ nổi bước chân người đến đón.', st: 'past' },
+    { n: 'II', vibe: 'main', t: '08:15 – 11:45', name: 'Xem phimm', loc: 'Chưa bíc nhenn :3', lore: 'Trong bóng tối của rạp, chỉ có hai bàn tay tìm nhau.', st: 'past' },
+    { n: 'III', vibe: 'food', t: '12:00 – 13:30', left: 'còn 50 phút', name: 'Ăn trưaaaa', loc: 'Beefsteak', lore: 'Đoá hồng nở giữa trưa, chỉ dành cho hai người.', st: 'now', todos: [['Đặt bàn cạnh cửa sổ', true], ['Gọi món tráng miệng cho em', false], ['Chụp một tấm ảnh hai đứa', false]] },
+    { n: 'IV', vibe: 'chill', t: '13:45 – 15:15', name: 'Cà phê chiều', loc: 'Chidori', note: 'Nhớ mang ô nha, chiều nay có mưa.', st: 'up' },
+    { n: 'V', vibe: 'surprise', t: '15:30 – 17:00', name: 'Đi dạooo', loc: 'Công viên Sala', lore: 'Cuối con đường gai là một khu vườn.', st: 'up' },
   ];
+  const VIBE_ALT = { food: 'Hai bạn dùng bữa tối dưới ánh nến trong sảnh lâu đài', move: 'Cỗ xe ngựa đưa hai bạn về lâu đài dưới trăng', main: 'Hai bạn trong lô ghế nhà hát nhìn xuống sân khấu sáng đèn', chill: 'Hai bạn tựa vai nhau trên ghế đá trong vườn hồng', surprise: 'Jue che mắt Minthư dẫn tới vọng lâu thắp nến' };
   const fillFor = { past: '100%', now: '45%', up: '0%' };
   const roseFor = { past: 'open', now: 'now', up: 'bud' };
   const tickSVG = () => `<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path class="tr" d="${thornPath(circ(12, 12, 9), { steps: 36, every: 6, len: 2.6, start: 1 })}"/><g class="tb"><g class="rose" data-state="bud" transform="translate(12 13.4) scale(.55)">${roseInner({ stem: false })}</g></g></svg>`;
   function renderStops() {
     $('#stops').innerHTML = stages.map((s, i) => `
-      <li class="stop ${s.st}" data-i="${i}">
+      <li class="stop ${s.st}" data-i="${i}" data-vibe="${s.vibe}">
         <span class="band"></span>
         <div class="mk">${roseSVG(roseFor[s.st], s.st === 'now' ? 'breathe' : '')}<span class="branch" style="--fill:${fillFor[s.st]}"><span class="dim"></span><span class="lit"></span></span></div>
-        <div class="live"><div><div class="vibe" role="img" aria-label="Tranh hai bạn trong lâu đài, theo kiểu chặng ăn uống"></div><span class="here">Hai đứa đang ở đây</span></div></div>
+        <div class="live"><div><div class="vibe" role="img" aria-label="${VIBE_ALT[s.vibe]}"></div><span class="here">Hai đứa đang ở đây</span></div></div>
         <button class="opener" type="button" aria-expanded="false"><span class="t">${s.n} · ${s.t}${s.st === 'now' ? ` · ${s.left}` : ''}</span><b class="name">${s.name}</b><span class="loc">${s.loc}</span></button>
         <span class="lore">${s.note ? `Ghi chú: ${s.note}` : s.lore}</span>
         <div class="more"><div>${s.todos ? `<ul class="todos">${s.todos.map(([txt, on]) => `<li><button class="todo" type="button" role="checkbox" aria-checked="${on}">${tickSVG()}<span class="txt">${txt}</span></button></li>`).join('')}</ul>` : '<p class="lore" style="margin:8px 0 0">Chưa có việc cần làm cho chặng này.</p>'}</div></div>
