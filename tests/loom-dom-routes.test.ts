@@ -213,19 +213,38 @@ function centerX(chains: Chain[]): number {
 }
 
 describe('loom DOM routes', () => {
-  it('board: down the left vine, the frame from the vine, the right vine upward, then the peek; text as children in reading order', () => {
+  it('board: weaves top-down — strings and top rail first, sides and text in reading order, bottom edge last, then peek', () => {
     const { parts, tags } = boardParts();
     const r = boardRoute(parts);
     expect(r.name).toBe('bang');
     expect(r.start).toBeNull();
+    // Both hanging vines go downward first
     expect(r.main[0][0][1]).toBeLessThan(r.main[0].at(-1)![1]);
-    expect(r.main[1][0][0]).toBeCloseTo(vineX('l'), 0);
-    expect(r.main.at(-2)![0][1]).toBeGreaterThan(r.main.at(-2)!.at(-1)![1]);
+    expect(r.main[1][0][1]).toBeLessThan(r.main[1].at(-1)![1]);
+    // Top rail follows the vines (all points near top y = 150)
+    const topRail = r.main[2];
+    expect(topRail.every((p) => Math.abs(p[1] - 150) < 1)).toBe(true);
+    // Sides go top-to-bottom before the bottom edge
+    const side1 = r.main[3];
+    const side2 = r.main[4];
+    expect(side1[0][1]).toBeLessThan(side1.at(-1)![1]);
+    expect(side2[0][1]).toBeLessThan(side2.at(-1)![1]);
+    // Bottom edge (y = 330) comes after both sides, right before peek
+    const bottomEdge = r.main.at(-2)!;
+    expect(bottomEdge.every((p) => Math.abs(p[1] - 330) < 1)).toBe(true);
+    // Peek board is last
     expect(r.main.at(-1)![0][0]).toBeGreaterThanOrEqual(370);
+    // Text lines + button stay in reading order
     expect(childTexts(r, tags)).toEqual(['date', 'status', 'title', 'note1', 'note2', 'button']);
-    for (const k of ['frameInner', 'corners', 'rings', 'thorns']) {
+    for (const k of ['corners', 'rings', 'thorns']) {
       expect(hasChildFrom(r, tags, k), k).toBe(true);
     }
+    // Inner frame is included and its bottom edge (y ≈ 324) is scheduled late (with the bottom edge, not at the top)
+    const innerBottomCluster = r.children.find((cl) =>
+      cl.chains.some((ch) => ch.length >= 2 && ch.every((p) => Math.abs(p[1] - 324) < 1.5)),
+    );
+    expect(innerBottomCluster).toBeTruthy();
+    expect(innerBottomCluster!.at).toBeGreaterThanOrEqual(0.55);
     for (let i = 1; i < r.children.length; i++) {
       expect(r.children[i].at).toBeGreaterThanOrEqual(r.children[i - 1].at);
     }
@@ -235,7 +254,8 @@ describe('loom DOM routes', () => {
     const { parts } = boardParts();
     const r = boardRoute({ ...parts, peek: [], textLines: parts.textLines.slice(2, 4) });
     expect(r.main[0][0][1]).toBeLessThan(r.main[0].at(-1)![1]);
-    expect(r.main.at(-1)![0][1]).toBeGreaterThan(r.main.at(-1)!.at(-1)![1]);
+    // Last chain is the bottom edge (y = 330)
+    expect(r.main.at(-1)!.every((p) => Math.abs(p[1] - 330) < 1)).toBe(true);
   });
 
   it('writes every line, diacritics included, and falls back to box outline for emoji or blank glyphs', () => {

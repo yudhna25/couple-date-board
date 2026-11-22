@@ -751,4 +751,351 @@ describe('loom intro orchestration and integration', () => {
     expect(replayTree).not.toBeNull();
     expect(rendererMock.factory).toHaveBeenCalledOnce();
   });
+
+  it('clips painting routes to the visible painting (column edges, bottom, under the board)', async () => {
+    win.innerWidth = 1440;
+    win.innerHeight = 900;
+    win.devicePixelRatio = 1;
+
+    // Visible painting column: [440..1000, 60..800] (560px wide); img overflows ~53px each side & 19% at bottom
+    const heroArt = getNode('.gothic-home-stage > .hero-art');
+    heroArt.rect = { x: 440, y: 60, left: 440, top: 60, width: 560, height: 740, right: 1000, bottom: 800 };
+
+    const img = getNode('.gothic-hero-art img');
+    img.rect = { x: 387, y: 84, left: 387, top: 84, width: 666, height: 999, right: 1053, bottom: 1083 };
+    img.naturalWidth = 1024;
+    img.naturalHeight = 1536;
+    img.complete = true;
+
+    const header = getNode('.gothic-header');
+    header.rect = { x: 0, y: 0, left: 0, top: 0, width: 1440, height: 56, right: 1440, bottom: 56 };
+    const tabbar = getNode('.gothic-tabbar');
+    tabbar.rect = { x: 400, y: 820, left: 400, top: 820, width: 640, height: 80, right: 1040, bottom: 900 };
+
+    // Selected board and peek board sit over the painting
+    const selSlot = getNode('.hang-slot.is-selected');
+    selSlot.rect = { x: 550, y: 90, left: 550, top: 90, width: 340, height: 240, right: 890, bottom: 330 };
+    const selSign = getNode('sel-sign');
+    selSign.rect = { x: 550, y: 150, left: 550, top: 150, width: 340, height: 180, right: 890, bottom: 330 };
+    selSlot.querySelector = (s: string) => (s === '.sign' ? selSign : null);
+
+    const peekSlot = getNode('.hang-slot:not(.is-selected)');
+    peekSlot.rect = { x: 910, y: 90, left: 910, top: 90, width: 110, height: 240, right: 1020, bottom: 330 };
+    const peekSign = getNode('peek-sign');
+    peekSign.rect = { x: 910, y: 150, left: 910, top: 150, width: 110, height: 180, right: 1020, bottom: 330 };
+    peekSlot.querySelector = (s: string) => (s === '.sign' ? peekSign : null);
+
+    // Map screen coordinates back to painting px (1024x1536 inside img.rect)
+    const toPaint = (sx: number, sy: number): [number, number] => [
+      ((sx - img.rect.left) / img.rect.width) * 1024,
+      ((sy - img.rect.top) / img.rect.height) * 1536,
+    ];
+    const flat = (pts: [number, number][]) => pts.flatMap(([x, y]) => toPaint(x, y));
+
+    const clippingAsset: LoomAsset = {
+      version: 1,
+      size: [1024, 1536],
+      coverage: 0.96,
+      strands: [
+        {
+          name: 'trai',
+          entry: toPaint(400, 240),
+          main: [
+            // Crosses left column edge (400->480), then straight through selected board (550..890) and peek (910..1020) and right column edge (1040)
+            flat([[400, 240], [500, 240], [900, 240], [1040, 240]]),
+            // Crosses bottom stage edge (y=750 -> y=950)
+            flat([[500, 750], [500, 950]]),
+          ],
+          children: [
+            // Completely hidden under selected board -> cluster must be dropped
+            { at: 0.2, chains: [flat([[600, 200], [700, 200]])] },
+            // Partially outside left edge -> must be clipped inside x >= 440
+            { at: 0.5, chains: [flat([[410, 500], [490, 500]])] },
+          ],
+        },
+        {
+          name: 'trang',
+          entry: toPaint(720, 400),
+          main: [flat([[660, 400], [780, 400]])],
+          children: [],
+        },
+      ],
+    };
+
+    setupHeroTarget();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const onDone = vi.fn();
+
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => clippingAsset,
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone,
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.scenes).toHaveLength(1);
+    const trai = fake.scenes[0].strands.find((s) => s.name === 'trai')!;
+    expect(trai).toBeTruthy();
+
+    const insideBox = (x: number, y: number, b: { left: number; top: number; right: number; bottom: number }) =>
+      x > b.left + 0.5 && x < b.right - 0.5 && y > b.top + 0.5 && y < b.bottom - 0.5;
+
+    const assertDrawnVisible = (path: typeof trai.main) => {
+      for (let i = 0; i < path.kinds.length; i++) {
+        if (path.kinds[i] !== 2) continue;
+        const ax = path.pts[2 * i], ay = path.pts[2 * i + 1];
+        const bx = path.pts[2 * i + 2], by = path.pts[2 * i + 3];
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        for (const [px, py] of [[ax, ay], [bx, by], [mx, my]]) {
+          expect(px).toBeGreaterThanOrEqual(440 - 0.5);
+          expect(px).toBeLessThanOrEqual(1000 + 0.5);
+          expect(py).toBeGreaterThanOrEqual(60 - 0.5);
+          expect(py).toBeLessThanOrEqual(800 + 0.5);
+          expect(insideBox(px, py, selSign.rect)).toBe(false);
+          expect(insideBox(px, py, peekSign.rect)).toBe(false);
+          expect(insideBox(px, py, header.rect)).toBe(false);
+          expect(insideBox(px, py, tabbar.rect)).toBe(false);
+        }
+      }
+    };
+
+    assertDrawnVisible(trai.main);
+    for (const child of trai.children) assertDrawnVisible(child);
+
+    // The horizontal chain split around the selected board (440..550 and 890..910) must be connected by a hop (kind 1) in order
+    const drawnHorizontalPieces: [number, number][] = [];
+    let hopAcrossBoard = false;
+    for (let i = 0; i < trai.main.kinds.length; i++) {
+      const ax = trai.main.pts[2 * i], ay = trai.main.pts[2 * i + 1];
+      const bx = trai.main.pts[2 * i + 2], by = trai.main.pts[2 * i + 3];
+      if (trai.main.kinds[i] === 2 && Math.abs(ay - 240) < 1 && Math.abs(by - 240) < 1) {
+        const last = drawnHorizontalPieces[drawnHorizontalPieces.length - 1];
+        if (last && Math.abs(last[1] - ax) < 0.5) last[1] = bx;
+        else drawnHorizontalPieces.push([ax, bx]);
+      }
+      if (trai.main.kinds[i] === 1 && ax >= 548 && ax <= 912 && bx >= 548 && bx <= 912) {
+        hopAcrossBoard = true;
+      }
+    }
+    expect(drawnHorizontalPieces).toHaveLength(2);
+    expect(drawnHorizontalPieces[0][0]).toBeCloseTo(440, 0);
+    expect(drawnHorizontalPieces[0][1]).toBeCloseTo(550, 0);
+    expect(drawnHorizontalPieces[1][0]).toBeCloseTo(890, 0);
+    expect(drawnHorizontalPieces[1][1]).toBeCloseTo(910, 0);
+    expect(hopAcrossBoard).toBe(true);
+
+    // Hidden child cluster was dropped; only the clipped left-edge child remains
+    expect(trai.children).toHaveLength(1);
+    const drawnChildXs: number[] = [];
+    for (let i = 0; i < trai.children[0].kinds.length; i++) {
+      if (trai.children[0].kinds[i] === 2) {
+        drawnChildXs.push(trai.children[0].pts[2 * i], trai.children[0].pts[2 * i + 2]);
+      }
+    }
+    expect(Math.min(...drawnChildXs)).toBeCloseTo(440, 0);
+    expect(Math.max(...drawnChildXs)).toBeCloseTo(490, 0);
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('bridges far children (> 30 px from main head at child start) with a lifted hop thread', async () => {
+    setupHeroTarget();
+    const img = setupPaintingImg();
+    img.rect = { x: 0, y: 0, left: 0, top: 0, width: 390, height: 844, right: 390, bottom: 844 };
+
+    const toPaint = (sx: number, sy: number): [number, number] => [
+      (sx / 390) * 1024,
+      (sy / 844) * 1536,
+    ];
+    const flat = (pts: [number, number][]) => pts.flatMap(([x, y]) => toPaint(x, y));
+
+    const farChildAsset: LoomAsset = {
+      version: 1,
+      size: [1024, 1536],
+      coverage: 0.96,
+      strands: [
+        {
+          name: 'nang',
+          entry: toPaint(100, 400),
+          main: [flat([[100, 400], [180, 400], [260, 400]])],
+          children: [
+            // Near child (~10 px from main midpoint [180, 400]) -> no bridge hop
+            { at: 0.5, chains: [flat([[180, 410], [190, 420]])] },
+            // Far child (~100 px below main midpoint [180, 400]) -> must have a leading kind=1 lifted arc
+            { at: 0.5, chains: [flat([[180, 500], [200, 520]])] },
+          ],
+        },
+      ],
+    };
+
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => farChildAsset,
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    const nang = fake.scenes[0].strands.find((s) => s.name === 'nang')!;
+    expect(nang.children).toHaveLength(2);
+
+    const nearChild = nang.children.find((c) => Math.abs(c.pts[c.pts.length - 1] - 420) < 2)!;
+    const farChild = nang.children.find((c) => Math.abs(c.pts[c.pts.length - 1] - 520) < 2)!;
+    expect(nearChild.kinds[0]).toBe(2);
+    expect(farChild.kinds[0]).toBe(1);
+    // Bridge starts near the main strand (y ≈ 400) and arrives at the child's first drawn point [180, 500]
+    expect(Math.abs(farChild.pts[1] - 400)).toBeLessThan(2);
+    const firstDrawnIdx = Array.from(farChild.kinds).findIndex((k) => k === 2);
+    expect(firstDrawnIdx).toBeGreaterThan(0);
+    expect(farChild.pts[2 * firstDrawnIdx]).toBeCloseTo(180, 0);
+    expect(farChild.pts[2 * firstDrawnIdx + 1]).toBeCloseTo(500, 0);
+    // Non-decreasing vertex times across the bridged child
+    for (let i = 1; i < farChild.tt.length; i++) {
+      expect(farChild.tt[i]).toBeGreaterThanOrEqual(farChild.tt[i - 1]);
+    }
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('passes the painting image to the renderer so the full moon renders over overlapping board rects until board T arrives', async () => {
+    setupHeroTarget();
+    const img = setupPaintingImg();
+    // Place board directly overlapping the upper half of the moon
+    const selSlot = getNode('.hang-slot.is-selected');
+    selSlot.rect = { x: 40, y: 80, left: 40, top: 80, width: 310, height: 300, right: 350, bottom: 380 };
+    const selSign = getNode('sel-sign');
+    selSign.rect = { x: 40, y: 120, left: 40, top: 120, width: 310, height: 260, right: 350, bottom: 380 };
+    selSlot.querySelector = (s: string) => (s === '.sign' ? selSign : null);
+
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.scenes).toHaveLength(1);
+    const scene = fake.scenes[0];
+    expect(scene.painting?.image).toBe(img);
+
+    // Moon center is around y ≈ 367: upper moon (y = 350) overlaps board (<= 380) -> must have finite board T >= 4.0 so board weaves over it ONLY after 4.0 s
+    // Lower moon (y = 390) is outside board (> 380) -> walled (T = Infinity) so moon shines through its own window
+    const { gw, cell, T } = scene.weave;
+    const gx = Math.floor(scene.moon.x / cell);
+    const upperY = Math.floor((scene.moon.y - 10) / cell);
+    const lowerY = Math.floor((scene.moon.y + 20) / cell);
+    expect(Number.isFinite(T[upperY * gw + gx])).toBe(true);
+    expect(T[upperY * gw + gx]).toBeGreaterThanOrEqual(4.0);
+    expect(T[lowerY * gw + gx]).toBe(Infinity);
+    // Board cells overlapping the moon form a monotonic top-down feathered front
+    const topMoonY = Math.floor((scene.moon.y - scene.moon.r * 0.8) / cell);
+    expect(T[upperY * gw + gx]).toBeGreaterThanOrEqual(T[topMoonY * gw + gx]);
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('painting strands are timed along the smoothed path', async () => {
+    setupHeroTarget();
+    const img = setupPaintingImg();
+    img.rect = { x: 0, y: 0, left: 0, top: 0, width: 512, height: 768, right: 512, bottom: 768 };
+
+    // Build a raw 1-px pixel staircase (30 steps) in painting coordinates (1024x1536) plus a real >100° corner with long legs
+    const stairFlat: number[] = [];
+    for (let i = 0; i <= 40; i++) {
+      stairFlat.push(300 + Math.ceil(i / 2), 600 + Math.floor(i / 2));
+    }
+    const cornerFlat = [400, 620, 440, 620, 420, 650]; // turn ~123.7°, legs 40 and 36 painting px
+
+    const stairAsset: LoomAsset = {
+      version: 1,
+      size: [1024, 1536],
+      coverage: 0.96,
+      strands: [
+        {
+          name: 'nang',
+          entry: [300, 600],
+          main: [stairFlat],
+          children: [{ at: 0.5, chains: [stairFlat.map((v, i) => (i % 2 === 0 ? v + 60 : v + 40)), cornerFlat] }],
+        },
+      ],
+    };
+
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => stairAsset,
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    const nang = fake.scenes[0].strands.find((s) => s.name === 'nang')!;
+    expect(nang).toBeTruthy();
+
+    // Extract drawn (kind === 2) vertices on main and check no 45°+ stair turns remain
+    const drawnMain: [number, number][] = [];
+    for (let i = 0; i < nang.main.kinds.length; i++) {
+      if (nang.main.kinds[i] === 2) {
+        if (drawnMain.length === 0) drawnMain.push([nang.main.pts[2 * i], nang.main.pts[2 * i + 1]]);
+        drawnMain.push([nang.main.pts[2 * i + 2], nang.main.pts[2 * i + 3]]);
+      }
+    }
+    expect(drawnMain.length).toBeGreaterThanOrEqual(2);
+    let maxDeg = 0;
+    for (let i = 1; i < drawnMain.length - 1; i++) {
+      const [a, b, c] = [drawnMain[i - 1], drawnMain[i], drawnMain[i + 1]];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+      const deg = (Math.atan2(Math.abs(ux * vy - uy * vx), ux * vx + uy * vy) * 180) / Math.PI;
+      if (deg > maxDeg) maxDeg = deg;
+    }
+    expect(maxDeg).toBeLessThan(30);
+
+    // Verify vertex timestamps strictly increase along the smoothed drawn segments
+    for (let i = 1; i < nang.main.tt.length; i++) {
+      expect(nang.main.tt[i]).toBeGreaterThanOrEqual(nang.main.tt[i - 1]);
+    }
+
+    // Real corner on child ([440, 620] painting -> [220, 310] screen) is preserved
+    const cornerChild = nang.children.find((ch) => {
+      for (let i = 0; i < ch.tt.length; i++) {
+        if (Math.hypot(ch.pts[2 * i] - 220, ch.pts[2 * i + 1] - 310) < 0.5) return true;
+      }
+      return false;
+    });
+    expect(cornerChild).toBeTruthy();
+
+    ctrl.dispose();
+    lease.release();
+  });
 });

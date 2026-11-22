@@ -127,6 +127,7 @@ export function HangingSignsHero({
   const ensureLoopRef = useRef<() => void>(() => {});
   const lastTap = useRef({ i: -1, t: 0 });
   const reducedMotionRef = useRef(false);
+  const heldRef = useRef(false);
 
   const selectedIndex = Math.max(
     0,
@@ -262,6 +263,7 @@ export function HangingSignsHero({
 
     let ribbonTime = 0;
     let held = false;
+    let heldAtRest = false;
     let heldAt = 0, heldMs = 0;
     const wave = (k: number) => (gothic || reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
     const stillLead = { x: 0, y: 0 };
@@ -288,19 +290,46 @@ export function HangingSignsHero({
         points: updateRibbonPath(performance.now()),
         frame: silkRef.current?.getFrame?.() ?? null,
         strings: signRefs.current[selectedIndexRef.current]?.parentElement?.querySelector<SVGSVGElement>('.slot-strings'),
-        hold: () => {
+        hold: (opts?: { rest?: boolean }) => {
           held = true;
+          heldRef.current = true;
+          heldAtRest = !!opts?.rest;
           heldAt = performance.now();
+          if (heldAtRest) {
+            for (let i = 0; i < MAX_SIGNS; i++) {
+              springs.current[i] = restState();
+              drawSign(i);
+              const el = signRefs.current[i];
+              if (el) el.style.transform = 'none';
+            }
+            const rail = railRef.current;
+            const slot = signRefs.current[selectedIndexRef.current]?.parentElement;
+            if (rail && slot) {
+              const left = slot.offsetLeft + (slot.offsetWidth - rail.clientWidth) / 2;
+              if (Math.abs(rail.scrollLeft - left) > 1) {
+                rail.scrollLeft = left;
+              }
+            }
+          }
           const fabric = silkRef.current?.getFrame?.() ?? null;
           silkRef.current?.setFrame?.(fabric);
-          return () => { heldMs += performance.now()-heldAt; held = false; silkRef.current?.setFrame?.(null); };
+          return () => {
+            heldMs += performance.now() - heldAt;
+            held = false;
+            heldAtRest = false;
+            heldRef.current = false;
+            silkRef.current?.setFrame?.(null);
+          };
         },
         reveal: setRibbonReveal,
         weave: gothic ? (weave: SilkWeave | null) => {
           const layer = ribbonLayerRef.current;
           if (layer) {
-            if (weave && !reducedMotion) layer.dataset.velvetWeaving = '';
-            else delete layer.dataset.velvetWeaving;
+            if (weave && !reducedMotion) {
+              if (!('velvetWeaving' in layer.dataset)) layer.dataset.velvetWeaving = '';
+            } else if ('velvetWeaving' in layer.dataset) {
+              delete layer.dataset.velvetWeaving;
+            }
           }
           silkRef.current?.setWeave?.(weave);
         } : undefined,
@@ -473,7 +502,16 @@ export function HangingSignsHero({
 
     const ro = new ResizeObserver(() => {
       measure();
-      for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
+      if (heldAtRest) {
+        for (let i = 0; i < MAX_SIGNS; i++) {
+          springs.current[i] = restState();
+          drawSign(i);
+          const el = signRefs.current[i];
+          if (el) el.style.transform = 'none';
+        }
+      } else if (!held) {
+        for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
+      }
       drawRibbon(performance.now());
     });
     ro.observe(heroEl);
@@ -524,6 +562,7 @@ export function HangingSignsHero({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('scroll', onScroll);
       motionQuery.removeEventListener('change', onMotionChange);
+      heldRef.current = false;
       unregisterHandoff?.();
       restoreRibbonRef.current = () => {};
     };
@@ -538,11 +577,12 @@ export function HangingSignsHero({
       if (rail && slot) {
         const left = slot.offsetLeft + (slot.offsetWidth - rail.clientWidth) / 2;
         if (Math.abs(rail.scrollLeft - left) > 1) {
-          rail.scrollTo({ left, behavior: reducedMotionRef.current ? 'auto' : 'smooth' });
+          if (heldRef.current) rail.scrollLeft = left;
+          else rail.scrollTo({ left, behavior: reducedMotionRef.current ? 'auto' : 'smooth' });
         }
       }
     }
-    if (reducedMotionRef.current) return;
+    if (reducedMotionRef.current || heldRef.current) return;
     const s = springs.current[selectedIndex];
     if (!s || s.dragging) return;
     springs.current[selectedIndex] = { ...s, vy: s.vy - 220, vr: s.vr + 40 };

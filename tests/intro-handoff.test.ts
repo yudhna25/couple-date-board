@@ -42,3 +42,20 @@ it('drives the hero ribbon reveal and lands the real sign during a lease, and re
   expect(reveal).toHaveBeenLastCalledWith(1); expect(land).toHaveBeenCalledOnce();
   unregister();
 });
+
+it('passes rest option to hold only when keepSign is true', () => {
+  const sign = { style: { opacity: '' }, getBoundingClientRect: () => ({left:0,top:0,width:200,height:100}) } as unknown as HTMLElement;
+  const ribbon = { style: { opacity: '' }, getBoundingClientRect: () => ({left:0,top:0,width:400,height:300}) } as unknown as HTMLElement;
+  const hold = vi.fn(() => vi.fn());
+  const unregister = registerHeroHandoff(() => ({ sign, ribbon, points: [[0,0,0],[100,0,0]], hold }));
+
+  const normal = acquireHeroHandoff()!;
+  expect(hold).toHaveBeenLastCalledWith();
+  normal.release();
+
+  const kept = acquireHeroHandoff({ keepSign: true })!;
+  expect(hold).toHaveBeenLastCalledWith({ rest: true });
+  kept.release();
+
+  unregister();
+});

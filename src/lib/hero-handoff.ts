@@ -11,7 +11,7 @@ interface HeroTargets {
   sign: HTMLElement | null;
   ribbon: HTMLElement;
   points: RibbonPoint[];
-  hold?: () => () => void;
+  hold?: (opts?: { rest?: boolean }) => () => void;
   frame?: SilkFrame | null;
   strings?: SVGSVGElement | null;
   /** Reveal fraction of the hero ribbon; the tip is in viewport CSS pixels. */
@@ -22,13 +22,18 @@ interface HeroTargets {
 }
 let source: (() => HeroTargets) | null = null;
 const listeners = new Set<() => void>();
+let activeLease: { keepSign: boolean; resume?: () => void } | null = null;
 
 /** Short-lived ownership while the gift unwraps. Always release, including Skip. */
 export function acquireHeroHandoff({ keepSign = false }: { keepSign?: boolean } = {}) {
   if (!source) return null;
   let targets = source();
   if (!targets.sign || targets.points.length < 2) return null;
-  let resume = targets.hold?.();
+  const leaseState: { keepSign: boolean; resume?: () => void } = {
+    keepSign,
+    resume: keepSign ? targets.hold?.({ rest: true }) : targets.hold?.(),
+  };
+  activeLease = leaseState;
   targets = source();
   const snapshot = getHeroHandoff();
   const elements = (keepSign ? [targets.ribbon] : [targets.sign, targets.ribbon, targets.strings])
@@ -37,35 +42,42 @@ export function acquireHeroHandoff({ keepSign = false }: { keepSign?: boolean } 
   elements.forEach(el => { el.style.opacity = '0'; });
   const show = (el: HTMLElement | SVGSVGElement | null | undefined) => {
     const i = el ? elements.indexOf(el) : -1;
-    if (i >= 0) elements[i].style.opacity = opacities[i];
+    if (i >= 0 && elements[i].style.opacity !== opacities[i]) elements[i].style.opacity = opacities[i];
   };
   let released = false;
+  const currentTargets = () => (source ? source() : targets);
   return { ...snapshot, frame: targets.frame ?? null,
     revealSign(progress: number) { if (!released && !keepSign) targets.sign!.style.opacity = String((Number(opacities[0] || 1))*Math.max(0,Math.min(1,progress))); },
     /** Shows the hero ribbon and cuts it at `reveal` (0..1). */
     setRibbonReveal(reveal: number, onTip?: RibbonTipCallback) {
       if (released) return;
-      show(targets.ribbon);
-      targets.reveal?.(reveal, onTip);
+      const t = currentTargets();
+      show(t.ribbon);
+      t.reveal?.(reveal, onTip);
     },
     setRibbonWeave(weave: SilkWeave | null) {
       if (released) return;
-      targets.weave?.(weave);
-      show(targets.ribbon);
+      const t = currentTargets();
+      t.weave?.(weave);
+      show(t.ribbon);
     },
     /** Shows the real sign and its strings, ends the hold, and kicks its spring. */
     land(kick: SignKick) {
       if (released) return;
-      show(targets.sign); show(targets.strings);
-      resume?.(); resume = undefined;
-      targets.land?.(kick);
+      const t = currentTargets();
+      show(t.sign); show(t.strings);
+      if (activeLease === leaseState) activeLease = null;
+      leaseState.resume?.(); leaseState.resume = undefined;
+      t.land?.(kick);
     },
     release() {
       if (released) return;
       released = true;
-      targets.weave?.(null);
-      resume?.();
-      targets.reveal?.(1);
+      const t = currentTargets();
+      t.weave?.(null);
+      if (activeLease === leaseState) activeLease = null;
+      leaseState.resume?.(); leaseState.resume = undefined;
+      t.reveal?.(1);
       elements.forEach((el, i) => { el.style.opacity = opacities[i]; });
     },
   };
@@ -96,6 +108,10 @@ export function subscribeHeroHandoff(listener: () => void): () => void {
  * unmount; a stale cleanup cannot remove a newer hero's registration. */
 export function registerHeroHandoff(read: () => HeroTargets): () => void {
   source = read;
+  if (activeLease) {
+    const t = read();
+    activeLease.resume = activeLease.keepSign ? t.hold?.({ rest: true }) : t.hold?.();
+  }
   for (const listener of listeners) listener();
   return () => {
     if (source !== read) return;

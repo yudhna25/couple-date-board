@@ -6,7 +6,7 @@ import {
 } from '@/lib/hero-handoff';
 import type { LoomAsset } from '@/lib/loom/asset';
 import { scheduleChildren, timeRoute, type SegKind, type TimedPath } from '@/lib/loom/timing';
-import type { Chain, Pt } from '@/lib/loom/trace';
+import { smoothChain, type Chain, type Pt } from '@/lib/loom/trace';
 import { buildWeave, type Weave } from '@/lib/loom/weave';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
 import type { SilkWeave } from '@/components/silk/silk-renderer';
@@ -30,21 +30,40 @@ export interface LoomRenderer {
   dispose(): void;
 }
 
+export interface LoomBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 export interface LoomScene {
   w: number;
   h: number;
   dpr: number;
   moon: { x: number; y: number; r: number };
-  painting: { rect: { x: number; y: number; w: number; h: number }; ink: HTMLImageElement } | null;
+  painting: {
+    rect: { x: number; y: number; w: number; h: number };
+    ink: HTMLImageElement;
+    image?: HTMLImageElement;
+    clip?: LoomBox;
+    stage?: { rect: { x: number; y: number; w: number; h: number }; desktop: boolean };
+  } | null;
   strands: { name: StrandName; main: TimedPath; children: TimedPath[]; ta: number; tb: number }[];
   weave: Weave;
   ribbonPath: RibbonPoint[] | null;
+  chrome?: {
+    headerBottom: number;
+    tabTop: number;
+    excludeRects: LoomBox[];
+  };
 }
 
 const WAIT_DEADLINE_MS = 2500;
 const MOON_IN_PAINTING = { x: 500.2 / 1024, y: 397.8 / 1536, r: 76.2 / 1024 } as const;
 const PAINTING_STRANDS = new Set<StrandName>(['trang', 'nang', 'chang', 'trai', 'phai']);
 const SCENE_LAUNCH_ORDER: readonly StrandName[] = ['trang', 'nang', 'chang', 'bang', 'trai', 'phai', 'ten'];
+const FAR_CHILD_THRESHOLD_PX = 30;
 
 function quadBezier(a: Pt, c: Pt, b: Pt, u: number): Pt {
   const v = 1 - u;
@@ -54,27 +73,323 @@ function quadBezier(a: Pt, c: Pt, b: Pt, u: number): Pt {
   ];
 }
 
-function unflattenChain(flat: readonly number[], rect: { x: number; y: number; w: number; h: number }, sw: number, sh: number): Chain {
+function unflattenSmoothPaintingChain(
+  flat: readonly number[],
+  rect: { x: number; y: number; w: number; h: number },
+  sw: number,
+  sh: number,
+): Chain {
+  const raw: Chain = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    raw.push([flat[i], flat[i + 1]]);
+  }
+  if (raw.length < 2) return [];
+  // Route cleanup + smoothing in painting pixel space before timing:
+  // remove closed sub-loops (< 16 painting px), drop spurs (< 5 painting px), merge collinear stair runs,
+  // then RDP (ε = 0.6 painting px) + corner-preserving Chaikin ×2.
+  const smoothed = smoothChain(raw, {
+    epsilon: 0.6,
+    iterations: 2,
+    keepCorners: true,
+    cornerAngleDeg: 100,
+    cornerMinLeg: 4,
+    maxLoopPerimeter: 16,
+    minChainLength: 5,
+  });
+  if (smoothed.length < 2) return [];
   const sx = rect.w / sw;
   const sy = rect.h / sh;
   const chain: Chain = [];
-  for (let i = 0; i + 1 < flat.length; i += 2) {
-    chain.push([rect.x + flat[i] * sx, rect.y + flat[i + 1] * sy]);
+  for (let i = 0; i < smoothed.length; i++) {
+    chain.push([rect.x + smoothed[i][0] * sx, rect.y + smoothed[i][1] * sy]);
   }
   return chain;
 }
 
-function mapAssetToRoutes(asset: LoomAsset, rect: { x: number; y: number; w: number; h: number }): StrandRoute[] {
+/** Liang-Barsky segment-box intersection interval [t0, t1] ⊆ [0, 1], or null if disjoint. */
+function segmentBoxInterval(ax: number, ay: number, bx: number, by: number, box: LoomBox): [number, number] | null {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (Math.abs(p) < 1e-12) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  if (
+    !clip(-dx, ax - box.x0) ||
+    !clip(dx, box.x1 - ax) ||
+    !clip(-dy, ay - box.y0) ||
+    !clip(dy, box.y1 - ay)
+  ) {
+    return null;
+  }
+  return t1 >= t0 ? [t0, t1] : null;
+}
+
+/** Clip segment A→B to `bounds` minus all `excludes`, returning ordered surviving [u0, u1] intervals. */
+function visibleSegmentIntervals(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  bounds: LoomBox,
+  excludes: readonly LoomBox[],
+): [number, number][] {
+  const base = segmentBoxInterval(ax, ay, bx, by, bounds);
+  if (!base || base[1] - base[0] <= 1e-6) return [];
+  let intervals: [number, number][] = [base];
+  for (let e = 0; e < excludes.length && intervals.length > 0; e++) {
+    const cut = segmentBoxInterval(ax, ay, bx, by, excludes[e]);
+    if (!cut || cut[1] - cut[0] <= 1e-6) continue;
+    const next: [number, number][] = [];
+    for (let i = 0; i < intervals.length; i++) {
+      const [a, b] = intervals[i];
+      if (cut[1] <= a + 1e-6 || cut[0] >= b - 1e-6) {
+        next.push([a, b]);
+      } else {
+        if (cut[0] > a + 1e-6) next.push([a, cut[0]]);
+        if (cut[1] < b - 1e-6) next.push([cut[1], b]);
+      }
+    }
+    intervals = next;
+  }
+  return intervals;
+}
+
+function measureChainLen(chain: Chain): number {
+  let len = 0;
+  for (let i = 1; i < chain.length; i++) {
+    len += Math.hypot(chain[i][0] - chain[i - 1][0], chain[i][1] - chain[i - 1][1]);
+  }
+  return len;
+}
+
+/** Clip a chain to `bounds \ ⋃ excludes`, splitting wherever it leaves the visible region. */
+function clipChainToVisible(chain: Chain, bounds: LoomBox, excludes: readonly LoomBox[]): Chain[] {
+  if (chain.length < 2) return [];
+  const out: Chain[] = [];
+  let current: Chain = [];
+  const flush = () => {
+    if (current.length >= 2 && measureChainLen(current) >= 0.25) out.push(current);
+    current = [];
+  };
+  for (let i = 0; i + 1 < chain.length; i++) {
+    const [ax, ay] = chain[i];
+    const [bx, by] = chain[i + 1];
+    const segLen = Math.hypot(bx - ax, by - ay);
+    if (segLen < 1e-6) continue;
+    const spans = visibleSegmentIntervals(ax, ay, bx, by, bounds, excludes);
+    if (!spans.length) {
+      flush();
+      continue;
+    }
+    for (let s = 0; s < spans.length; s++) {
+      const [u0, u1] = spans[s];
+      const p0: Pt = [ax + (bx - ax) * u0, ay + (by - ay) * u0];
+      const p1: Pt = [ax + (bx - ax) * u1, ay + (by - ay) * u1];
+      if (u0 <= 1e-5 && current.length > 0) {
+        const last = current[current.length - 1];
+        if (Math.hypot(last[0] - p0[0], last[1] - p0[1]) <= 1e-2) {
+          current.push(p1);
+        } else {
+          flush();
+          current = [p0, p1];
+        }
+      } else {
+        flush();
+        current = [p0, p1];
+      }
+      if (u1 < 1 - 1e-5) {
+        flush();
+      }
+    }
+  }
+  flush();
+  return out;
+}
+
+function mapAssetToRoutes(
+  asset: LoomAsset,
+  rect: { x: number; y: number; w: number; h: number },
+  clipBounds: LoomBox,
+  excludeRects: readonly LoomBox[],
+): StrandRoute[] {
+  if (clipBounds.x1 <= clipBounds.x0 || clipBounds.y1 <= clipBounds.y0) return [];
   const [sw, sh] = asset.size;
-  return asset.strands.map((s) => ({
-    name: s.name,
-    start: null,
-    main: s.main.map((c) => unflattenChain(c, rect, sw, sh)).filter((c) => c.length >= 2),
-    children: s.children.map((cluster) => ({
-      at: cluster.at,
-      chains: cluster.chains.map((c) => unflattenChain(c, rect, sw, sh)).filter((c) => c.length >= 2),
-    })).filter((cluster) => cluster.chains.length > 0),
-  }));
+  const routes: StrandRoute[] = [];
+
+  for (const s of asset.strands) {
+    const rawMain = s.main.map((c) => unflattenSmoothPaintingChain(c, rect, sw, sh)).filter((c) => c.length >= 2);
+    const clippedMain: Chain[] = [];
+    // Track original vs clipped cumulative arc length to remap surviving child cluster `at` values.
+    const origMarks: number[] = [0];
+    const clipMarks: number[] = [0];
+    let origTotal = 0;
+    let clipTotal = 0;
+
+    for (const chain of rawMain) {
+      origTotal += measureChainLen(chain);
+      const pieces = clipChainToVisible(chain, clipBounds, excludeRects);
+      for (const piece of pieces) {
+        clippedMain.push(piece);
+        clipTotal += measureChainLen(piece);
+      }
+      origMarks.push(origTotal);
+      clipMarks.push(clipTotal);
+    }
+
+    if (!clippedMain.length) continue;
+
+    const remapAt = (u: number): number => {
+      const clamped = Math.min(1, Math.max(0, u));
+      if (!(origTotal > 0) || !(clipTotal > 0)) return clamped;
+      const target = clamped * origTotal;
+      let lo = 0;
+      let hi = origMarks.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (origMarks[mid] < target) lo = mid;
+        else hi = mid;
+      }
+      const span = origMarks[hi] - origMarks[lo];
+      const f = span > 0 ? (target - origMarks[lo]) / span : 0;
+      const mapped = clipMarks[lo] + (clipMarks[hi] - clipMarks[lo]) * f;
+      return Math.min(1, Math.max(0, mapped / clipTotal));
+    };
+
+    const clippedChildren: { at: number; chains: Chain[] }[] = [];
+    for (const cluster of s.children) {
+      const pieces: Chain[] = [];
+      for (const flat of cluster.chains) {
+        const chain = unflattenSmoothPaintingChain(flat, rect, sw, sh);
+        if (chain.length < 2) continue;
+        pieces.push(...clipChainToVisible(chain, clipBounds, excludeRects));
+      }
+      if (pieces.length > 0) {
+        clippedChildren.push({ at: remapAt(cluster.at), chains: pieces });
+      }
+    }
+
+    routes.push({
+      name: s.name,
+      start: null,
+      main: clippedMain,
+      children: clippedChildren,
+    });
+  }
+
+  return routes;
+}
+
+/** Sample a TimedPath's position at time t. */
+function sampleTimedPath(path: TimedPath, t: number): Pt {
+  const { pts, tt } = path;
+  const n = tt.length;
+  if (n === 0) return [0, 0];
+  if (n === 1 || t <= tt[0]) return [pts[0], pts[1]];
+  if (t >= tt[n - 1]) return [pts[2 * (n - 1)], pts[2 * (n - 1) + 1]];
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (tt[mid] <= t) lo = mid;
+    else hi = mid;
+  }
+  const span = tt[hi] - tt[lo];
+  const f = span > 0 ? Math.min(1, Math.max(0, (t - tt[lo]) / span)) : 0;
+  return [
+    pts[2 * lo] + (pts[2 * hi] - pts[2 * lo]) * f,
+    pts[2 * lo + 1] + (pts[2 * hi + 1] - pts[2 * lo + 1]) * f,
+  ];
+}
+
+/** Prepend a faint lifted hop arc (kind 1) whenever a child starts > 30 px from both the main head and any recently active sibling child. */
+function bridgeFarChildren(main: TimedPath, children: TimedPath[], strandEnd: number): TimedPath[] {
+  const recentTips: { x: number; y: number; t: number }[] = [];
+  return children.map((child) => {
+    if (child.tt.length < 2) return child;
+    const tStart = child.tt[0];
+    const target: Pt = [child.pts[0], child.pts[1]];
+    const lastIdx = child.tt.length - 1;
+    const endX = child.pts[2 * lastIdx];
+    const endY = child.pts[2 * lastIdx + 1];
+    const endT = child.tt[lastIdx];
+
+    const mainPos = sampleTimedPath(main, tStart);
+    const dx = target[0] - mainPos[0];
+    const dy = target[1] - mainPos[1];
+    const dMain = Math.hypot(dx, dy);
+
+    // If an active sibling child on the same strand just passed within 30 px (e.g. previous letter of a word),
+    // the light is already adjacent to this detail — no redundant long-distance bridge from the main head.
+    let nearSibling = false;
+    if (dMain > FAR_CHILD_THRESHOLD_PX) {
+      for (let i = recentTips.length - 1; i >= 0; i--) {
+        const tip = recentTips[i];
+        if (tStart - tip.t > 0.45) continue;
+        if (Math.hypot(target[0] - tip.x, target[1] - tip.y) <= FAR_CHILD_THRESHOLD_PX) {
+          nearSibling = true;
+          break;
+        }
+      }
+    }
+
+    recentTips.push({ x: endX, y: endY, t: endT });
+    if (!(dMain > FAR_CHILD_THRESHOLD_PX) || nearSibling) return child;
+
+    const steps = Math.max(4, Math.min(20, Math.round(dMain / 10)));
+    const ctrl: Pt = [
+      mainPos[0] + dx * 0.5 + (dy / dMain) * dMain * 0.14,
+      mainPos[1] + dy * 0.5 - (dx / dMain) * dMain * 0.14 - dMain * 0.08,
+    ];
+    const rawDur = Math.min(0.16, Math.max(0.05, dMain / 1300));
+    const childEnd = child.tt[lastIdx];
+    const avail = Math.max(0.02, strandEnd - tStart);
+    const hopDur = Math.min(rawDur, avail * 0.45);
+    const drawnStart = tStart + hopDur;
+    const origSpan = Math.max(1e-4, childEnd - tStart);
+    const newEnd = Math.min(strandEnd, drawnStart + origSpan);
+    const newSpan = Math.max(0, newEnd - drawnStart);
+
+    const oldN = child.tt.length;
+    const newN = steps + oldN;
+    const pts = new Float32Array(newN * 2);
+    const kinds = new Uint8Array(newN - 1);
+    const tt = new Float32Array(newN);
+
+    pts[0] = mainPos[0];
+    pts[1] = mainPos[1];
+    tt[0] = tStart;
+    for (let q = 1; q < steps; q++) {
+      const u = q / steps;
+      const p = quadBezier(mainPos, ctrl, target, u);
+      pts[2 * q] = p[0];
+      pts[2 * q + 1] = p[1];
+      tt[q] = tStart + hopDur * u;
+      kinds[q - 1] = 1;
+    }
+    kinds[steps - 1] = 1;
+
+    for (let i = 0; i < oldN; i++) {
+      pts[2 * (steps + i)] = child.pts[2 * i];
+      pts[2 * (steps + i) + 1] = child.pts[2 * i + 1];
+      const frac = (child.tt[i] - tStart) / origSpan;
+      tt[steps + i] = drawnStart + newSpan * frac;
+      if (i < child.kinds.length) kinds[steps + i] = child.kinds[i];
+    }
+
+    recentTips[recentTips.length - 1] = { x: endX, y: endY, t: tt[newN - 1] };
+    return { pts, kinds, tt };
+  });
 }
 
 interface RibbonMetrics {
@@ -252,15 +567,17 @@ function buildTimedStrand(
     return tt[lo] + (tt[hi] - tt[lo]) * f;
   };
 
+  const mainPath: TimedPath = { pts, kinds, tt };
   const concurrent = PAINTING_STRANDS.has(route.name) ? 12 : 8;
-  const children = scheduleChildren(route.children, mainTimeAt, tb, {
+  const rawChildren = scheduleChildren(route.children, mainTimeAt, tb, {
     speed: 140,
     maxSpeed: 400,
     stagger: 0.04,
     concurrent,
   });
+  const children = bridgeFarChildren(mainPath, rawChildren, tb);
 
-  return { name: route.name, main: { pts, kinds, tt }, children, ta, tb };
+  return { name: route.name, main: mainPath, children, ta, tb };
 }
 
 interface RectBox { x0: number; y0: number; x1: number; y1: number }
@@ -465,7 +782,6 @@ export function runLoomIntro(o: {
     const paintingRect = imgRect
       ? { x: imgRect.left, y: imgRect.top, w: imgRect.width, h: imgRect.height }
       : null;
-    const painting = paintingRect && inkImg ? { rect: paintingRect, ink: inkImg } : null;
 
     const moon = paintingRect
       ? {
@@ -479,11 +795,78 @@ export function runLoomIntro(o: {
           r: Math.min(w, h) * (38.1 / 390),
         };
 
-    // Measure live DOM chrome rects for loom anchors and weave pieces
+    // Measure live DOM chrome rects for loom anchors, painting clip, and weave pieces
     const headerRect = readRect(o.doc.querySelector?.('.gothic-header') ?? null);
     const tabRect = readRect(o.doc.querySelector?.('.gothic-tabbar') ?? null);
     const headerBottom = headerRect ? headerRect.bottom : 0;
     const tabTop = tabRect ? tabRect.top : h;
+
+    const stageArtRect = readRect(
+      o.doc.querySelector?.('.gothic-home-stage > .hero-art') ??
+      o.doc.querySelector?.('.gothic-hero-art') ??
+      null,
+    );
+    const paintingClip: LoomBox = stageArtRect
+      ? {
+          x0: Math.max(0, stageArtRect.left),
+          y0: Math.max(0, stageArtRect.top),
+          x1: Math.min(w, stageArtRect.right),
+          y1: Math.min(h, stageArtRect.bottom),
+        }
+      : { x0: 0, y0: 0, x1: w, y1: h };
+
+    // Build piece map boundaries and opaque rects that occlude the painting
+    const boardBoxes: RectBox[] = [];
+    const paintingExcludes: LoomBox[] = [];
+    if (headerRect) {
+      paintingExcludes.push({ x0: headerRect.left, y0: headerRect.top, x1: headerRect.right, y1: headerRect.bottom });
+    }
+    if (tabRect) {
+      paintingExcludes.push({ x0: tabRect.left, y0: tabRect.top, x1: tabRect.right, y1: tabRect.bottom });
+    }
+    const selectedSlot = o.doc.querySelector?.('.hang-slot.is-selected') ?? null;
+    const selectedSignRect = readRect(selectedSlot?.querySelector?.('.sign') ?? null);
+    if (selectedSignRect) {
+      const slotRect = readRect(selectedSlot);
+      const topY = slotRect ? Math.max(headerBottom, Math.min(selectedSignRect.top - 2, slotRect.top)) : selectedSignRect.top - 2;
+      boardBoxes.push({
+        x0: selectedSignRect.left - 2,
+        y0: topY,
+        x1: selectedSignRect.right + 2,
+        y1: selectedSignRect.bottom + 2,
+      });
+      paintingExcludes.push({
+        x0: selectedSignRect.left,
+        y0: selectedSignRect.top,
+        x1: selectedSignRect.right,
+        y1: selectedSignRect.bottom,
+      });
+    }
+    const otherSlots = o.doc.querySelectorAll?.('.hang-slot:not(.is-selected)') ?? [];
+    for (const slot of Array.from(otherSlots)) {
+      const sr = readRect(slot.querySelector?.('.sign') ?? null);
+      if (!sr || sr.right <= 0 || sr.left >= w || sr.bottom <= 0 || sr.top >= h) continue;
+      boardBoxes.push({ x0: sr.left - 2, y0: sr.top - 2, x1: sr.right + 2, y1: sr.bottom + 2 });
+      paintingExcludes.push({ x0: sr.left, y0: sr.top, x1: sr.right, y1: sr.bottom });
+    }
+    const stageEl = o.doc.querySelector?.('.gothic-home-stage') ?? null;
+    const stageRect = readRect(stageEl);
+    const heroBlockRect = readRect(o.doc.querySelector?.('.hero-block') ?? null);
+    const desktopShade = (heroBlockRect?.width ?? stageRect?.width ?? w) >= 900;
+    const stageMeta = (stageArtRect ?? stageRect)
+      ? {
+          rect: {
+            x: (stageArtRect ?? stageRect)!.left,
+            y: (stageArtRect ?? stageRect)!.top,
+            w: (stageArtRect ?? stageRect)!.width,
+            h: (stageArtRect ?? stageRect)!.height,
+          },
+          desktop: desktopShade,
+        }
+      : undefined;
+    const painting = paintingRect && inkImg
+      ? { rect: paintingRect, ink: inkImg, image: heroImg ?? undefined, clip: paintingClip, stage: stageMeta }
+      : null;
 
     const xL = 0.075 * w;
     const xR = 0.925 * w;
@@ -501,7 +884,7 @@ export function runLoomIntro(o: {
 
     const routeList: StrandRoute[] = [];
     if (paintingRect && loadedAsset) {
-      routeList.push(...mapAssetToRoutes(loadedAsset, paintingRect));
+      routeList.push(...mapAssetToRoutes(loadedAsset, paintingRect, paintingClip, paintingExcludes));
     }
     if (measured.board) routeList.push(boardRoute(measured.board));
     if (measured.names) routeList.push(namesRoute(measured.names));
@@ -522,26 +905,6 @@ export function runLoomIntro(o: {
       if (built) strands.push(built);
     }
 
-    // Build piece map boundaries: 3 header, 4 tab bar, 1 board, 2 names, 0 painting/rest
-    const boardBoxes: RectBox[] = [];
-    const selectedSlot = o.doc.querySelector?.('.hang-slot.is-selected') ?? null;
-    const selectedSignRect = readRect(selectedSlot?.querySelector?.('.sign') ?? null);
-    if (selectedSignRect) {
-      const slotRect = readRect(selectedSlot);
-      const topY = slotRect ? Math.max(headerBottom, Math.min(selectedSignRect.top - 2, slotRect.top)) : selectedSignRect.top - 2;
-      boardBoxes.push({
-        x0: selectedSignRect.left - 2,
-        y0: topY,
-        x1: selectedSignRect.right + 2,
-        y1: selectedSignRect.bottom + 2,
-      });
-    }
-    const otherSlots = o.doc.querySelectorAll?.('.hang-slot:not(.is-selected)') ?? [];
-    for (const slot of Array.from(otherSlots)) {
-      const sr = readRect(slot.querySelector?.('.sign') ?? null);
-      if (!sr || sr.right <= 0 || sr.left >= w || sr.bottom <= 0 || sr.top >= h) continue;
-      boardBoxes.push({ x0: sr.left - 2, y0: sr.top - 2, x1: sr.right + 2, y1: sr.bottom + 2 });
-    }
     const namesEl = o.doc.querySelector?.('.gothic-hero-foot') ?? o.doc.querySelector?.('.gothic-hero-names') ?? null;
     const namesRect = readRect(namesEl);
     const namesTop = namesRect ? namesRect.top : h;
@@ -570,12 +933,65 @@ export function runLoomIntro(o: {
         return 0;
       },
       wall: painting
-        ? (x, y) => Math.hypot(x - moon.x, y - moon.y) < moonWallR
+        ? (x, y) => {
+            if (Math.hypot(x - moon.x, y - moon.y) >= moonWallR) return false;
+            for (let i = 0; i < paintingExcludes.length; i++) {
+              const e = paintingExcludes[i];
+              if (x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1) return false;
+            }
+            return true;
+          }
         : () => false,
       speed: LOOM.speed,
       finale: LOOM.finale,
       maxSpread: LOOM.maxSpread,
     });
+
+    // Ensure no board cell inside the moon window opens before 4.0 s, and that the board covers the moon
+    // as one smooth top-down feathered front (never scattered rectangles).
+    if (painting && boardBoxes.length > 0) {
+      const moonCoverR = moon.r * 1.05;
+      const yTopMoon = moon.y - moonCoverR;
+      let overlapBox: RectBox | null = null;
+      for (const b of boardBoxes) {
+        if (b.x1 >= moon.x - moonCoverR && b.x0 <= moon.x + moonCoverR && b.y1 > yTopMoon && b.y0 < moon.y + moonCoverR) {
+          overlapBox = b;
+          break;
+        }
+      }
+      if (overlapBox) {
+        const yBot = Math.max(yTopMoon + 20, overlapBox.y1);
+        const spanY = yBot - yTopMoon;
+        const halfW = Math.max(60, (overlapBox.x1 - overlapBox.x0) * 0.5);
+        const blendBand = 14;
+        const gx0 = Math.max(0, Math.floor(overlapBox.x0 / cell));
+        const gx1 = Math.min(weave.gw - 1, Math.ceil(overlapBox.x1 / cell));
+        const gy0 = Math.max(0, Math.floor((yTopMoon - blendBand) / cell));
+        const gy1 = Math.min(weave.gh - 1, Math.ceil(overlapBox.y1 / cell));
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const cy = (gy + 0.5) * cell;
+          if (cy < overlapBox.y0 || cy > overlapBox.y1) continue;
+          const row = gy * weave.gw;
+          const fy = Math.min(1, Math.max(0, (cy - yTopMoon) / spanY));
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const cx = (gx + 0.5) * cell;
+            if (cx < overlapBox.x0 || cx > overlapBox.x1) continue;
+            const idx = row + gx;
+            if (!Number.isFinite(weave.T[idx])) continue;
+            const dxNorm = (cx - moon.x) / halfW;
+            const frontT = 4.25 + fy * 0.85 + 0.04 * dxNorm * dxNorm;
+            if (cy >= yTopMoon) {
+              weave.T[idx] = frontT;
+              weave.D[idx] = 0.5;
+            } else {
+              const u = Math.min(1, Math.max(0, (cy - (yTopMoon - blendBand)) / blendBand));
+              const smoothU = u * u * (3 - 2 * u);
+              weave.T[idx] = Math.max(weave.T[idx], weave.T[idx] * (1 - smoothU) + frontT * smoothU);
+            }
+          }
+        }
+      }
+    }
 
     const ribbonPath = activeLease?.ribbonPath ?? null;
     const ribbonMetrics = measureRibbonMetrics(ribbonPath, activeLease?.ribbonViewport ?? null, w);
@@ -589,6 +1005,11 @@ export function runLoomIntro(o: {
       strands,
       weave,
       ribbonPath,
+      chrome: {
+        headerBottom,
+        tabTop,
+        excludeRects: paintingExcludes,
+      },
     };
 
     renderer!.layout(scene);

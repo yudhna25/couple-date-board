@@ -106,7 +106,10 @@ beforeEach(() => {
       return { matches: true };
     } });
   motion = Object.assign(new EventTarget(), { matches: false, addListener() {}, removeListener() {} });
-  doc = Object.assign(new EventTarget(), { hidden: false });
+  doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    documentElement: { classList: { contains: () => false } },
+  });
   vi.stubGlobal('window', win); vi.stubGlobal('document', doc);
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { frames.set(++serial, fn); return serial; });
@@ -359,4 +362,62 @@ it('lands the held sign: shows it and starts its spring with the given kick', as
   const y = Number(/translate3d\([-\d.]+px, ([-\d.]+)px/.exec(sign.transform)![1]);
   expect(y).toBeGreaterThan(5);
   lease.release();
+});
+
+it('keepSign hold puts the selected sign at rest before measuring', async () => {
+  const { acquireHeroHandoff } = await import('@/lib/hero-handoff');
+  world.style = 'gothic';
+  render();
+  // On mount the selection swing kicks the selected sign; tick a few frames so it is mid-swing with 3D rotation
+  tick(16);
+  tick(32);
+  tick(48);
+  const signNode = nodes.get('signwrap0')!;
+  const swingingTransform = signNode.style.transform;
+  expect(swingingTransform).toMatch(/rotateZ\((?!0\.00deg)/);
+  expect(swingingTransform).toMatch(/rotateX\((?!0\.0deg)/);
+
+  // Regular intro hold (keepSign: false) must still freeze the swinging pose in place
+  const frozenLease = acquireHeroHandoff()!;
+  expect(signNode.style.transform).toBe(swingingTransform);
+  frozenLease.release();
+
+  // Re-kick mid-swing via fresh tick, then acquire with keepSign: true
+  tick(64);
+  expect(signNode.style.transform).toMatch(/rotateZ\((?!0\.00deg)/);
+
+  const restTransformsSeen: string[] = [];
+  const origRect = signNode.getBoundingClientRect;
+  signNode.getBoundingClientRect = () => {
+    restTransformsSeen.push(signNode.style.transform);
+    return origRect();
+  };
+
+  const keptLease = acquireHeroHandoff({ keepSign: true })!;
+  // Sign must be at rest with no 3D rotation BEFORE signRect is measured
+  expect(restTransformsSeen.length).toBeGreaterThan(0);
+  for (const tf of restTransformsSeen) {
+    expect(tf).not.toMatch(/rotate[XYZ]\((?!0(?:\.0+)?deg)/);
+    expect(tf).not.toContain('perspective(');
+  }
+  expect(signNode.style.transform).toBe('none');
+  // Strings also snapped back to rest
+  const restVine = nodes.get('path0')!.attrs.d;
+
+  // Ticking while held keeps sign at rest
+  tick(120);
+  expect(signNode.style.transform).toBe('none');
+
+  // Even if HangingSignsHero re-runs its effect while held (e.g. cold-load resize or ribbon update), the sign stays at rest
+  resize([], {} as ResizeObserver);
+  tick(128);
+  expect(signNode.style.transform).toBe('none');
+
+  // Releasing resumes from rest without a kick
+  keptLease.release();
+  tick(136);
+  tick(152);
+  const afterTransform = signNode.style.transform;
+  expect(afterTransform === 'none' || /translate3d\(0\.0px, 0\.0px, 0\) rotateZ\(0\.00deg\) rotateY\(0\.0deg\) rotateX\(0\.0deg\)/.test(afterTransform)).toBe(true);
+  expect(nodes.get('path0')!.attrs.d).toBe(restVine);
 });

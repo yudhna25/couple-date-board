@@ -232,14 +232,274 @@ function squaredDistance(x: number, y: number, dx: number, dy: number): number {
   return (x - t * dx) ** 2 + (y - t * dy) ** 2;
 }
 
-export function smoothChain(c: Chain, opts?: { iterations?: number; tolerance?: number }): Chain {
-  if (c.length < 3) return c.slice();
-  const coords = new Float64Array(c.length * 2);
-  for (let i = 0; i < c.length; i++) {
-    coords[2 * i] = c[i][0];
-    coords[2 * i + 1] = c[i][1];
+export interface SmoothChainOptions {
+  iterations?: number;
+  tolerance?: number;
+  /** RDP simplification epsilon applied before Chaikin smoothing (e.g. 0.6 painting px). */
+  epsilon?: number;
+  /** Preserve real corners (turn > cornerAngleDeg with both adjacent legs >= cornerMinLeg). */
+  keepCorners?: boolean;
+  /** Turn-angle threshold in degrees for real corners (default 100). */
+  cornerAngleDeg?: number;
+  /** Minimum adjacent leg length for real corners (default 4). */
+  cornerMinLeg?: number;
+  /** Remove closed sub-loops whose perimeter is strictly under this threshold (e.g. 16 painting px). */
+  maxLoopPerimeter?: number;
+  /** Drop spurs / chains whose cleaned arc length is strictly under this threshold (e.g. 5 painting px). */
+  minChainLength?: number;
+}
+
+function segSegHit(a: Pt, b: Pt, c: Pt, d: Pt): { pt: Pt; s: number; t: number } | null {
+  const ux = b[0] - a[0];
+  const uy = b[1] - a[1];
+  const vx = d[0] - c[0];
+  const vy = d[1] - c[1];
+  const wx = a[0] - c[0];
+  const wy = a[1] - c[1];
+  const denom = ux * vy - uy * vx;
+  if (Math.abs(denom) > 1e-8) {
+    const s = (vx * wy - vy * wx) / denom;
+    const t = (ux * wy - uy * wx) / denom;
+    if (s >= -1e-4 && s <= 1 + 1e-4 && t >= -1e-4 && t <= 1 + 1e-4) {
+      const sc = Math.max(0, Math.min(1, s));
+      return {
+        pt: [a[0] + sc * ux, a[1] + sc * uy],
+        s: sc,
+        t: Math.max(0, Math.min(1, t)),
+      };
+    }
   }
-  return smoothPoints(coords, coords.length, opts?.iterations ?? 2, opts?.tolerance ?? 0.35);
+  return null;
+}
+
+/** Remove closed sub-loops (self-intersections or near-closures <= 1.5 px) with perimeter < maxPerim. */
+function stripClosedMicroLoops(chain: Chain, maxPerim: number, closeTol = 1.5): Chain {
+  if (!(maxPerim > 0) || chain.length < 3) return chain;
+  let pts = chain.slice();
+  let guard = 0;
+  while (pts.length >= 3 && guard++ < 64) {
+    let cut = false;
+    // 1. Segment-segment self-intersection with loop perimeter < maxPerim
+    for (let i = 0; i < pts.length - 1 && !cut; i++) {
+      const segI = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      let midLen = 0;
+      for (let j = i + 2; j < pts.length - 1; j++) {
+        midLen += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
+        if (midLen >= maxPerim) break;
+        const segJ = Math.hypot(pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]);
+        const hit = segSegHit(pts[i], pts[i + 1], pts[j], pts[j + 1]);
+        if (hit) {
+          const perim = (1 - hit.s) * segI + midLen + hit.t * segJ;
+          if (perim < maxPerim) {
+            const next: Chain = pts.slice(0, i + 1);
+            if (Math.hypot(next[next.length - 1][0] - hit.pt[0], next[next.length - 1][1] - hit.pt[1]) > 1e-3) {
+              next.push(hit.pt);
+            }
+            for (let k = j + 1; k < pts.length; k++) {
+              if (Math.hypot(next[next.length - 1][0] - pts[k][0], next[next.length - 1][1] - pts[k][1]) > 1e-3) {
+                next.push(pts[k]);
+              }
+            }
+            pts = next;
+            cut = true;
+            break;
+          }
+        }
+      }
+    }
+    if (cut) continue;
+
+    // 2. Vertex-to-vertex near-closure (<= closeTol) with arc perimeter < maxPerim
+    for (let i = 0; i < pts.length && !cut; i++) {
+      let acc = 0;
+      for (let j = i + 1; j < pts.length; j++) {
+        acc += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
+        if (acc >= maxPerim) break;
+        if (j >= i + 2 && Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) <= closeTol) {
+          const next: Chain = pts.slice(0, i + 1);
+          for (let k = j + 1; k < pts.length; k++) {
+            if (Math.hypot(next[next.length - 1][0] - pts[k][0], next[next.length - 1][1] - pts[k][1]) > 1e-3) {
+              next.push(pts[k]);
+            }
+          }
+          pts = next;
+          cut = true;
+          break;
+        }
+      }
+    }
+    if (!cut) break;
+  }
+  return pts;
+}
+
+function rdpSimplify(chain: Chain, epsilon: number): Chain {
+  if (chain.length <= 2 || !(epsilon > 0)) return chain.slice();
+  const n = chain.length;
+  const keep = new Uint8Array(n);
+  keep[0] = 1;
+  keep[n - 1] = 1;
+  const eps2 = epsilon * epsilon;
+  const intervals = [0, n - 1];
+  while (intervals.length) {
+    const end = intervals.pop()!;
+    const start = intervals.pop()!;
+    const [ax, ay] = chain[start];
+    const [bx, by] = chain[end];
+    const dx = bx - ax;
+    const dy = by - ay;
+    let split = start;
+    let farthest = eps2;
+    for (let i = start + 1; i < end; i++) {
+      const d2 = squaredDistance(chain[i][0] - ax, chain[i][1] - ay, dx, dy);
+      if (d2 > farthest) {
+        farthest = d2;
+        split = i;
+      }
+    }
+    if (split !== start) {
+      keep[split] = 1;
+      intervals.push(start, split, split, end);
+    }
+  }
+  const out: Chain = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(chain[i]);
+  return out;
+}
+
+function turnAngleDeg(a: Pt, b: Pt, c: Pt): number {
+  const ux = b[0] - a[0];
+  const uy = b[1] - a[1];
+  const vx = c[0] - b[0];
+  const vy = c[1] - b[1];
+  const lu = Math.hypot(ux, uy);
+  const lv = Math.hypot(vx, vy);
+  if (lu < 1e-6 || lv < 1e-6) return 0;
+  return (Math.atan2(Math.abs(ux * vy - uy * vx), ux * vx + uy * vy) * 180) / Math.PI;
+}
+
+function chaikinSubdivide(pts: Chain, iterations: number, closed: boolean): Chain {
+  let cur = pts;
+  for (let pass = 0; pass < iterations; pass++) {
+    if (cur.length < 3) break;
+    const next: Chain = [];
+    if (!closed) next.push(cur[0]);
+    for (let i = 0; i + 1 < cur.length; i++) {
+      const [ax, ay] = cur[i];
+      const [bx, by] = cur[i + 1];
+      next.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by]);
+      next.push([0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+    }
+    next.push(closed ? next[0] : cur[cur.length - 1]);
+    cur = next;
+  }
+  return cur;
+}
+
+function dropCollinear(pts: Chain, minTurnDeg = 2): Chain {
+  if (pts.length <= 2) return pts;
+  const out: Chain = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = out[out.length - 1];
+    const cur = pts[i];
+    const next = pts[i + 1];
+    if (turnAngleDeg(prev, cur, next) >= minTurnDeg) {
+      out.push(cur);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function collapseLatticeStairs(chain: Chain): Chain {
+  if (chain.length < 4) return chain;
+  const out: Chain = [];
+  const n = chain.length;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = chain[i];
+    if (i % 2 === 1 && i < n - 1) {
+      const [ax, ay] = chain[i - 1];
+      const [bx, by] = chain[i + 1];
+      const ux = x - ax;
+      const uy = y - ay;
+      const vx = bx - x;
+      const vy = by - y;
+      const unitCorner = Math.abs(ux) + Math.abs(uy) === 1 && Math.abs(vx) + Math.abs(vy) === 1 && ux * vx + uy * vy === 0;
+      const repeats =
+        (i >= 2 && chain[i - 2][0] === ax - vx && chain[i - 2][1] === ay - vy) ||
+        (i + 2 < n && chain[i + 2][0] === bx + ux && chain[i + 2][1] === by + uy);
+      if (unitCorner && repeats) continue;
+    }
+    out.push(chain[i]);
+  }
+  return out;
+}
+
+export function smoothChain(c: Chain, opts?: SmoothChainOptions): Chain {
+  const maxLoop = opts?.maxLoopPerimeter ?? 0;
+  const minLen = opts?.minChainLength ?? 0;
+  let base = maxLoop > 0 ? stripClosedMicroLoops(c, maxLoop) : c.slice();
+  if (base.length < 2) return [];
+  if (minLen > 0 && chainLength(base) < minLen) return [];
+  if (base.length < 3) return base;
+  if (opts?.keepCorners || opts?.epsilon !== undefined) {
+    const eps = opts.epsilon ?? 0.6;
+    const iters = opts.iterations ?? 2;
+    const cornerDeg = opts.cornerAngleDeg ?? 100;
+    const minLeg = opts.cornerMinLeg ?? 4;
+    const closed = Math.hypot(base[0][0] - base[base.length - 1][0], base[0][1] - base[base.length - 1][1]) < 1e-2;
+    const collapsed = dropCollinear(collapseLatticeStairs(base), 2);
+    const simp = rdpSimplify(collapsed, eps);
+    if (simp.length < 2) return [];
+    if (minLen > 0 && chainLength(simp) < minLen) return [];
+    if (simp.length < 3) return simp;
+
+    const corners: number[] = [];
+    for (let i = 1; i < simp.length - 1; i++) {
+      const lu = Math.hypot(simp[i][0] - simp[i - 1][0], simp[i][1] - simp[i - 1][1]);
+      const lv = Math.hypot(simp[i + 1][0] - simp[i][0], simp[i + 1][1] - simp[i][1]);
+      if (lu >= minLeg && lv >= minLeg && turnAngleDeg(simp[i - 1], simp[i], simp[i + 1]) > cornerDeg) {
+        corners.push(i);
+      }
+    }
+
+    if (closed && corners.length === 0) {
+      const seamPrev = simp[simp.length - 2];
+      const seamPt = simp[0];
+      const seamNext = simp[1];
+      const lu = Math.hypot(seamPt[0] - seamPrev[0], seamPt[1] - seamPrev[1]);
+      const lv = Math.hypot(seamNext[0] - seamPt[0], seamNext[1] - seamPt[1]);
+      const seamIsCorner = lu >= minLeg && lv >= minLeg && turnAngleDeg(seamPrev, seamPt, seamNext) > cornerDeg;
+      if (!seamIsCorner) {
+        const sub = chaikinSubdivide(simp, iters, true);
+        const clean = dropCollinear(sub, 2);
+        if (clean.length >= 2) clean[clean.length - 1] = clean[0];
+        if (minLen > 0 && chainLength(clean) < minLen) return [];
+        return clean;
+      }
+    }
+
+    const splits = [0, ...corners, simp.length - 1];
+    const out: Chain = [];
+    for (let s = 0; s + 1 < splits.length; s++) {
+      const piece = simp.slice(splits[s], splits[s + 1] + 1);
+      const sub = dropCollinear(chaikinSubdivide(piece, iters, false), 4);
+      if (out.length === 0) out.push(...sub);
+      else out.push(...sub.slice(1));
+    }
+    if (closed && out.length >= 2) out[out.length - 1] = out[0];
+    if (minLen > 0 && chainLength(out) < minLen) return [];
+    return out;
+  }
+
+  const coords = new Float64Array(base.length * 2);
+  for (let i = 0; i < base.length; i++) {
+    coords[2 * i] = base[i][0];
+    coords[2 * i + 1] = base[i][1];
+  }
+  const res = smoothPoints(coords, coords.length, opts?.iterations ?? 2, opts?.tolerance ?? 0.35);
+  if (minLen > 0 && chainLength(res) < minLen) return [];
+  return res;
 }
 
 function smoothPoints(points: Float64Array, used: number, iterations: number, tolerance: number): Chain {
