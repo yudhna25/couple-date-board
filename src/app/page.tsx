@@ -202,6 +202,10 @@ export default function CoupleDateBoardApp() {
   }
 
   useEffect(() => {
+    gothicSound.setWorldActive(gothic);
+  }, [gothic]);
+
+  useEffect(() => {
     if (!gothic || authState !== 'authed') return;
     const unlock = () => {
       gothicSound.unlock();
@@ -531,7 +535,7 @@ export default function CoupleDateBoardApp() {
               nowMs={nowMs}
               onRateDateClick={(d) => setRatingTargetDate(d)}
               onGothicBloomKey={setGothicBloomKey}
-              hideGothicMoment={!!gothicRated}
+              hideGothicMoment={!!gothicRated || !introDone}
               gothicDropDateId={gothic ? gothicDroppedId : null}
               onGothicDropDone={() => setGothicDroppedId(null)}
               onCreateDateClick={() => {
@@ -698,7 +702,11 @@ export default function CoupleDateBoardApp() {
 
         {activeTab === 'tab5' && (
           <ThemeStudioView theme={theme} onSaveTheme={handleSaveTheme} onPreviewTheme={applyThemeToDom}
-            onReplayIntro={() => { setIntroKey((n) => n + 1); setIntroRevealed(false); setIntroDone(false); }} />
+            onReplayIntro={() => {
+              // The loom weaves the home it finds, so replay from the top of tab 1, not over the Theme tab.
+              if (gothic) { setActiveTab('tab1'); window.scrollTo(0, 0); }
+              setIntroKey((n) => n + 1); setIntroRevealed(false); setIntroDone(false);
+            }} />
         )}
         </div>
       </main>

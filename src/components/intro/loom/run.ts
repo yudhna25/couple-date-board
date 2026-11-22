@@ -756,7 +756,16 @@ export function runLoomIntro(o: {
 
   let deadlineId: ReturnType<typeof setTimeout> | undefined;
 
+  // Any failure while measuring or laying out ends the intro rather than leaving the black cover up.
   const beginLayoutAndPlay = () => {
+    try {
+      layoutAndPlay();
+    } catch {
+      skip();
+    }
+  };
+
+  const layoutAndPlay = () => {
     if (ended || waitDone) return;
     waitDone = true;
     if (deadlineId !== undefined) {

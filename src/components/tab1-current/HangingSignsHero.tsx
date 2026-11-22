@@ -244,7 +244,7 @@ export function HangingSignsHero({
       const { x, y, r } = still ? { x: 0, y: 0, r: 0 } : s;
       const rotY = Math.max(-16, Math.min(16, x * 0.12));
       const rotX = Math.max(-10, Math.min(10, -y * 0.1));
-      el.style.transform = still ? 'none' : `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
+      el.style.transform = still && gothic ? 'none' : `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
         2
       )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
       if (anime) {
@@ -700,7 +700,11 @@ export function HangingSignsHero({
   const gothicDropDateIdRef = useRef(gothicDropDateId);
   gothicDropDateIdRef.current = gothicDropDateId;
   const selectedHeroId = heroDates[selectedIndex]?.id;
+  const selectionKeyRef = useRef('');
   useEffect(() => {
+    const selectionKey = `${selectedIndex}|${anime}|${gothic}`;
+    if (selectionKeyRef.current === selectionKey) return;
+    selectionKeyRef.current = selectionKey;
     if ((anime && window.innerWidth >= 900) || gothic) {
       const rail = railRef.current;
       const slot = signRefs.current[selectedIndex]?.parentElement;

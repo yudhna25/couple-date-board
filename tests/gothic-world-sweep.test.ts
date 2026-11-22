@@ -225,6 +225,31 @@ it('does not render Grenze Gotisch below 20 px on theme-preview-ribbon or mini-d
   expect(skin).toMatch(/\.mini-digits\s*\{[^}]*var\(--gothic-label\)/);
 });
 
+it('holds the big-moment banner until the intro has finished, so it is never used up under the cover', () => {
+  // Spec §6: a moment still shows when the app is reopened during the date; the shell mounts mid-intro.
+  const page = readFileSync('src/app/page.tsx', 'utf8');
+  expect(page).toMatch(/hideGothicMoment=\{[^}]*!introDone[^}]*\}/);
+});
+
+it('tells the sound engine whether the gothic world is showing, so the waltz never plays in another world', () => {
+  const page = readFileSync('src/app/page.tsx', 'utf8');
+  expect(page).toMatch(/useEffect\(\(\) => \{\s*gothicSound\.setWorldActive\(gothic\);\s*\}, \[gothic\]\)/);
+});
+
+it('replays the gothic loom over the home it weaves: back to tab 1, at the top, before the intro remounts', () => {
+  const page = readFileSync('src/app/page.tsx', 'utf8');
+  const replay = page.match(/onReplayIntro=\{\(\) => \{([\s\S]*?)\}\}/)?.[1] ?? '';
+  expect(replay).toMatch(/if \(gothic\) \{[^}]*setActiveTab\('tab1'\)[^}]*scrollTo\(0, 0\)[^}]*\}[\s\S]*setIntroKey/);
+});
+
+it('leaves the other worlds\' hanging signs as they were (spec §13)', () => {
+  const hero = readFileSync('src/components/tab1-current/HangingSignsHero.tsx', 'utf8');
+  // Only gothic drops the transform at rest; anime keeps its identity transform (stacking context, containing block).
+  expect(hero).toMatch(/el\.style\.transform = still && gothic \? 'none' :/);
+  // A new date arriving at the selected index is not a new selection: no extra swing or rail scroll.
+  expect(hero).toMatch(/const selectionKey = `\$\{selectedIndex\}\|\$\{anime\}\|\$\{gothic\}`;\s*if \(selectionKeyRef\.current === selectionKey\) return;/);
+});
+
 it('sets the compact letter sender in the gothic label face, never Grenze Gotisch under 20 px', () => {
   // globals.css gives .letter.compact .letter-from var(--font-display) at 1.05rem (16.8 px).
   expect(css()).toMatch(/\.letter\.compact\s+\.letter-from\s*\{[^}]*var\(--gothic-label\)/);

@@ -577,6 +577,8 @@ const ev: Record<GothicSoundEvent, (this: Sound, t: number, ...args: number[]) =
 let prefs: SoundPrefs | undefined;
 let engine: Sound | undefined;
 let unlocked = false;
+// False while another world is showing: the music box and every cue fall silent there.
+let worldActive = true;
 
 function currentPrefs(): SoundPrefs {
   return prefs ??= readSoundPrefs();
@@ -587,7 +589,12 @@ function syncAudio(): void {
   const { sound, music } = currentPrefs();
   try {
     if (!sound) engine?.disableEffects();
-    if (!music && engine?.music) engine.stopMusic();
+    if ((!music || !worldActive) && engine?.music) engine.stopMusic();
+    if (!worldActive) {
+      engine?.stopWick();
+      void engine?.ctx.suspend().catch(() => {});
+      return;
+    }
     if (document.hidden) {
       void engine?.ctx.suspend().catch(() => {});
       return;
@@ -612,7 +619,7 @@ function syncAudio(): void {
 
 export const gothicSound = {
   play(event: GothicSoundEvent, ...args: number[]): SoundHandle | null {
-    if (!engine || !currentPrefs().sound || document.hidden) return null;
+    if (!engine || !worldActive || !currentPrefs().sound || document.hidden) return null;
     return engine.play(event, ...args);
   },
   stopWick(): void {
@@ -624,6 +631,10 @@ export const gothicSound = {
   },
   setMusic(on: boolean): void {
     currentPrefs().music = on;
+    syncAudio();
+  },
+  setWorldActive(on: boolean): void {
+    worldActive = on;
     syncAudio();
   },
   unlock(): void {

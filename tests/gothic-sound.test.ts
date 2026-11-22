@@ -204,6 +204,29 @@ it('suspends the graph while hidden and resumes the waltz when visible', async (
   expect(ctx().sources.length).toBeGreaterThan(count);
 });
 
+it('silences the waltz and every cue outside the gothic world, and brings the waltz back on return', async () => {
+  const { setHidden } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  gothicSound.setMusic(true);
+  gothicSound.setWorldActive(false);
+  expect(ctx().state).toBe('suspended');
+  await vi.advanceTimersByTimeAsync(1500);
+  const count = ctx().sources.length;
+  // Coming back from the background in another world must not restart the waltz.
+  setHidden(true);
+  setHidden(false);
+  expect(ctx().state).toBe('suspended');
+  expect(gothicSound.play('bloom')).toBeNull();
+  ctx().currentTime += 3;
+  await vi.advanceTimersByTimeAsync(120);
+  expect(ctx().sources).toHaveLength(count);
+  gothicSound.setWorldActive(true);
+  expect(ctx().state).toBe('running');
+  await vi.advanceTimersByTimeAsync(120);
+  expect(ctx().sources.length).toBeGreaterThan(count);
+});
+
 it('stops scheduling the waltz after the fade-out', async () => {
   stubBrowser();
   const { gothicSound } = await loadSound();

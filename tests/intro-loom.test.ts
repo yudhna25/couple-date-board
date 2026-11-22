@@ -699,6 +699,33 @@ describe('loom intro orchestration and integration', () => {
     lease.release();
   });
 
+  it('finishes instead of holding the black cover when laying out the weave throws', async () => {
+    const hero = setupHeroTarget();
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    vi.mocked(fake.renderer.layout).mockImplementation(() => { throw new Error('layout failed'); });
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const onDone = vi.fn();
+    runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone,
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(hero.weaves.at(-1)).toBeNull();
+    expect(fake.renderer.dispose).toHaveBeenCalledOnce();
+    lease.release();
+  });
+
   it.each(['tap', 'Escape', 'Enter', ' '] as const)('ends at once on %s', async (input) => {
     const hero = setupHeroTarget();
     setupPaintingImg();

@@ -9,7 +9,11 @@ function readRuns(value: string | null): string[] {
   }
 }
 
+// This page load's runs, so an effect never replays in a loop when storage is unavailable.
+const sessionRuns = new Set<string>();
+
 export function hasRun(key: string): boolean {
+  if (sessionRuns.has(key)) return true;
   try {
     return readRuns(localStorage.getItem(STORAGE_KEY)).includes(key);
   } catch {
@@ -18,6 +22,7 @@ export function hasRun(key: string): boolean {
 }
 
 export function markRun(key: string): void {
+  sessionRuns.add(key);
   try {
     const keys = readRuns(localStorage.getItem(STORAGE_KEY));
     if (!keys.includes(key)) localStorage.setItem(STORAGE_KEY, JSON.stringify([...keys, key]));

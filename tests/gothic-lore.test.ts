@@ -92,13 +92,18 @@ it('recovers from corrupt once-per-device data', async () => {
   expect(hasRun('bloom:s1')).toBe(true);
 });
 
-it('treats once-per-device effects as unseen when storage is unavailable', async () => {
-  const { hasRun, markRun } = await once();
+it('remembers effects for the session when storage is unavailable, so nothing replays until a reload', async () => {
   const unavailable = () => { throw new Error('storage denied'); };
   vi.stubGlobal('localStorage', { getItem: unavailable, setItem: unavailable });
-  expect(() => markRun('bloom:s1')).not.toThrow();
+  vi.resetModules();
+  const { hasRun, markRun } = await once();
   expect(hasRun('bloom:s1')).toBe(false);
+  expect(() => markRun('bloom:s1')).not.toThrow();
+  expect(hasRun('bloom:s1')).toBe(true);
   vi.stubGlobal('localStorage', undefined);
-  expect(() => markRun('bloom:s1')).not.toThrow();
-  expect(hasRun('bloom:s1')).toBe(false);
+  expect(() => markRun('unwrap:d1')).not.toThrow();
+  expect(hasRun('unwrap:d1')).toBe(true);
+  vi.resetModules();
+  const reloaded = await once();
+  expect(reloaded.hasRun('bloom:s1')).toBe(false);
 });
