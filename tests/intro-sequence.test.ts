@@ -7,6 +7,7 @@ import {
 } from '@/components/intro/sequence';
 import { WORLD_PACKS } from '@/worlds';
 import { animeWorld } from '@/worlds/anime/world';
+import { gothicWorld } from '@/worlds/gothic/world';
 
 describe('intro sequence schedule', () => {
   it('declares the two shared beats', () => {
@@ -27,8 +28,11 @@ describe('intro sequence schedule', () => {
     expect(introDuration({ desktop: true, ribbon: false })).toBe(5.15);
   });
 
-  it('selects manga for Anime and scenes for the other worlds', () => {
+  it('selects manga for Anime, loom for Gothic, and scenes for the other worlds', () => {
     expect(animeWorld.introScript).toBe('manga');
-    for (const pack of WORLD_PACKS.filter((p) => p.id !== 'anime')) expect(pack.introScript, pack.id).toBe('scene');
+    expect(gothicWorld.introScript).toBe('loom');
+    for (const pack of WORLD_PACKS.filter((p) => p.id !== 'anime' && p.id !== 'gothic')) {
+      expect(pack.introScript, pack.id).toBe('scene');
+    }
   });
 });

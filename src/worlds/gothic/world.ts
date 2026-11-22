@@ -59,7 +59,7 @@ export const gothicWorld: WorldPack = {
     '--font-sans': "var(--ff-spectral), 'Spectral', serif",
     '--font-hand': "var(--ff-imperial-script), 'Imperial Script', cursive",
   },
-  introScript: 'scene',
+  introScript: 'loom',
   intro: { board: 'drop', enter: 'step', toss: 'step', run: 'glide', particle: 'petal', overshoot: 0, squash: 0, steps: 0 },
   mascots: 'pack',
   mascotSize: 640,

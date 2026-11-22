@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import { loadScene } from '@/components/intro/scenes';
+import { LOOM } from '@/components/intro/loom/timeline';
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { getArtWorld } from '@/lib/art-worlds';
+import { getWorldPack } from '@/worlds';
 import type { ThemeConfig } from '@/types/domain';
 
 it('keeps the Theme tab save bar free of the shared closed box (spec §4)', async () => {
@@ -58,8 +60,11 @@ it('shows the lift note for a dark custom spot', () => {
   expect(html).toContain('Màu này hơi tối trên nền đen, nên đã được nâng sáng một chút để vẫn nhìn rõ.');
 });
 
-it('registers the gothic intro scene with the spec beats', async () => {
-  const scene = await loadScene('gothic');
-  const starts = scene!.tracks.map((t) => t.at);
-  for (const ms of [0, 800, 1600, 2600, 3600]) expect(starts).toContain(ms);
+it('registers the gothic loom intro with the spec beats', async () => {
+  expect(getWorldPack('gothic').introScript).toBe('loom');
+  await expect(loadScene('gothic')).resolves.toBeNull();
+  expect(LOOM.moon).toEqual([0.05, 0.7]);
+  expect(LOOM.passes.map(([a]) => a)).toEqual([6.0, 6.56, 7.06, 7.52, 7.95]);
+  expect(LOOM.form).toEqual([8.4, 9.25]);
+  expect(LOOM.end).toBe(10.2);
 });

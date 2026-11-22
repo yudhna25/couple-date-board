@@ -19,7 +19,7 @@ const SCENES = [
   ['retro', retro],
   ['lollipop', lollipop],
 ] as const;
-const BOARD_START = { pixel: 3600, cyberpunk: 3600, retro: 3740, lollipop: 3600, illustration: 3910, gothic: 3600 };
+const BOARD_START = { pixel: 3600, cyberpunk: 3600, retro: 3740, lollipop: 3600, illustration: 3910 };
 const ANIMATED_KEYS = new Set(['offset', 'easing', 'composite', 'opacity', 'transform', 'clipPath', 'strokeDashoffset']);
 
 function sceneTemplate(world: ArtStyle, scene: IntroScene): string {

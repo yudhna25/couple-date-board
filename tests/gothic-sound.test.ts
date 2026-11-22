@@ -277,12 +277,89 @@ it('runs every approved event through its fallback before the recordings arrive'
   gothicSound.unlock();
   const events = [
     'pinKey', 'pinOk', 'pinBad', 'error', 'banner', 'bloom', 'reveal', 'del', 'snuff', 'undo', 'create',
-    'bookOpen', 'page', 'press', 'creak', 'leaves', 'dbl', 'hug', 'poke', 'petal', 'tab', 'cloth', 'tick', 'swatch', 'intro',
+    'bookOpen', 'page', 'press', 'creak', 'leaves', 'dbl', 'hug', 'poke', 'petal', 'tab', 'cloth', 'tick', 'swatch',
+    'intro', 'loomLaunch', 'loomShimmer', 'loomPass', 'loomVelvet', 'loomChrome',
   ] satisfies GothicSoundEvent[];
   for (const event of events) {
     const count = ctx().sources.length;
     const handle = gothicSound.play(event, 0);
     expect(ctx().sources.length, event).toBeGreaterThan(count);
-    if (event === 'intro') expect(handle?.stop).toBeTypeOf('function');
+    if (event === 'intro' || event === 'loomShimmer') expect(handle?.stop).toBeTypeOf('function');
   }
+});
+
+it('plays D4 F4 A4 D5 F5 A5 D6 for loomLaunch(0..6)', async () => {
+  const { advance } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const expected = [293.66, 349.23, 440, 587.33, 698.46, 880, 1174.66];
+  for (let i = 0; i < 7; i++) {
+    advance(70);
+    const before = ctx().sources.length;
+    gothicSound.play('loomLaunch', i);
+    const fundamental = ctx().sources[before].frequency.value;
+    expect(fundamental).toBeGreaterThan(expected[i] * 0.99);
+    expect(fundamental).toBeLessThan(expected[i] * 1.01);
+  }
+});
+
+it('rises in frequency across loomPass(0..4)', async () => {
+  const { advance } = stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const pitches: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    advance(70);
+    const before = ctx().sources.length;
+    gothicSound.play('loomPass', i);
+    const osc = ctx().sources.slice(before).find((s) => s.frequency.value > 0);
+    pitches.push(osc!.frequency.value);
+  }
+  for (let i = 1; i < pitches.length; i++) {
+    expect(pitches[i]).toBeGreaterThan(pitches[i - 1]);
+  }
+});
+
+it('returns a stoppable handle for loomShimmer', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  ctx().state = 'running';
+  const handle = gothicSound.play('loomShimmer');
+  expect(handle?.stop).toBeTypeOf('function');
+  await vi.advanceTimersByTimeAsync(400);
+  const activeCount = ctx().sources.length;
+  handle!.stop();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ctx().sources.length).toBe(activeCount);
+});
+
+it('ends loomChrome last chime at +1.3 s', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const t0 = ctx().currentTime + 0.01;
+  const before = ctx().sources.length;
+  gothicSound.play('loomChrome');
+  const starts = ctx().sources.slice(before).map((s) => s.start.mock.calls[0]?.[0] as number);
+  const lastStart = Math.max(...starts);
+  expect(lastStart - t0).toBeCloseTo(1.3, 2);
+});
+
+it('stretches the intro bed across 10 s (wind from 0, motif at 0.95 s beat from 0.6 s, low chord at 8.4 s)', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const t0 = ctx().currentTime + 0.01;
+  const before = ctx().sources.length;
+  const handle = gothicSound.play('intro');
+  expect(handle?.stop).toBeTypeOf('function');
+  const created = ctx().sources.slice(before);
+  const starts = created.map((s) => (s.start.mock.calls[0]?.[0] as number) - t0);
+  const stops = created.map((s) => (s.stop.mock.calls[0]?.[0] as number) - t0).filter(Number.isFinite);
+  expect(Math.min(...starts)).toBeCloseTo(0, 2);
+  expect(starts.some((s) => Math.abs(s - 0.6) < 0.01)).toBe(true);
+  expect(starts.some((s) => Math.abs(s - 8.4) < 0.01)).toBe(true);
+  expect(starts.some((s) => Math.abs(s - (0.6 + 9 * 0.95)) < 0.01)).toBe(true);
+  expect(Math.max(...stops)).toBeGreaterThanOrEqual(10);
 });

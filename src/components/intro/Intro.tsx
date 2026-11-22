@@ -28,6 +28,11 @@ import { flightAct, runPose, type Act } from './acts';
 import { loadScene } from './scenes';
 import { partnerNames, sceneFit, sceneOffset, sceneVars, slotToViewport } from './scenes/stage';
 import { sceneAct, type IntroScene } from './scenes/types';
+import { loadLoomAsset } from '@/lib/loom/asset';
+import { gothicSound } from '@/components/gothic/sound';
+import { canvasTextRaster } from './loom/dom-routes';
+import { createLoomRenderer } from './loom/renderer';
+import { runLoomIntro } from './loom/run';
 
 export interface IntroProps {
   replay?: boolean;
@@ -124,6 +129,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const mangaArtRefs = useRef<(HTMLImageElement | null)[]>([]);
   const mangaBorderRefs = useRef<(SVGRectElement | null)[]>([]);
   const mangaLineRefs = useRef<(HTMLSpanElement | null)[][]>([]);
+  const loomCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const revealCallbackRef = useRef(onReveal);
   const completeCallbackRef = useRef(onComplete);
@@ -150,6 +156,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
   const pack = getWorldPack(world);
   const sig = getIntroSignature(world);
   const manga = pack.introScript === 'manga';
+  const loom = pack.introScript === 'loom';
   const SignFrame = WORLD_UI[world]?.frames?.sign;
   const pill = introPill(ribbonText);
   // The saved ribbon text can arrive after the intro started (cold load); the scene reads the latest one.
@@ -207,6 +214,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     let preparingScene = false;
     const canvas = sceneCanvasRef.current;
     let lease: HeroHandoffLease | null = null;
+    let loomRun: { skip(): void; dispose(): void } | null = null;
     let unsubHero: (() => void) | null = null;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const rafs = new Set<number>();
@@ -220,6 +228,9 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     const initialVh = window.innerHeight || root.clientHeight || 812;
 
     document.documentElement?.setAttribute('data-intro', 'on');
+    if (loom) {
+      document.documentElement?.setAttribute('data-intro-script', 'loom');
+    }
     if (document.body) document.body.style.overflow = 'hidden';
     if (document.documentElement) document.documentElement.style.overflow = 'hidden';
     root.focus?.({ preventScroll: true });
@@ -233,7 +244,7 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       return id;
     };
 
-    const sceneReady = manga ? null : new Promise<IntroScene | null>((resolve) => {
+    const sceneReady = (manga || loom) ? null : new Promise<IntroScene | null>((resolve) => {
       const deadline = scheduleTimer(() => resolve(null), 2500);
       void loadScene(world).then((loadedScene) => {
         clearTimeout(deadline);
@@ -323,6 +334,12 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         }
       }
 
+      if (loomRun) {
+        const activeRun = loomRun;
+        loomRun = null;
+        activeRun.dispose();
+      }
+
       if (unsubHero) {
         unsubHero();
         unsubHero = null;
@@ -335,6 +352,12 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
         const activeLease = lease;
         lease = null;
         activeLease.release();
+      }
+
+      try {
+        document.documentElement?.removeAttribute('data-intro-script');
+      } catch {
+        // ignore
       }
 
       document.removeEventListener('keydown', onKeyDown);
@@ -364,6 +387,30 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     const startPlayback = () => {
       if (disposed || started) return;
       started = true;
+
+      if (loom) {
+        const loomCanvas = loomCanvasRef.current;
+        if (!loomCanvas) {
+          finish();
+          return;
+        }
+        const snap = getHeroHandoff();
+        if (snap.signRect) {
+          lease = acquireHeroHandoff({ keepSign: true });
+        }
+        loomRun = runLoomIntro({
+          canvas: loomCanvas,
+          doc: document,
+          lease,
+          asset: loadLoomAsset,
+          renderer: createLoomRenderer,
+          raster: canvasTextRaster,
+          sound: gothicSound,
+          now: () => performance.now(),
+          onDone: finish,
+        });
+        return;
+      }
 
       tryAcquireLease();
       if (manga && !lease) {
@@ -827,7 +874,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
           finish();
         }
       } else if (!started) {
-        void runPrepAndStart();
+        if (loom) startPlayback();
+        else void runPrepAndStart();
       }
     };
 
@@ -851,7 +899,8 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
     motionQuery?.addEventListener?.('change', onMotionChange);
 
     if (!document.hidden) {
-      void runPrepAndStart();
+      if (loom) startPlayback();
+      else void runPrepAndStart();
     }
 
     return () => {
@@ -879,64 +928,72 @@ export function Intro({ replay = false, ribbonText, onReveal, onComplete }: Intr
       data-ribbon-text={ribbonText}
       onClick={() => finishRef.current()}
     >
-      <div ref={backdropRef} className="intro-backdrop" aria-hidden="true" />
+      {loom ? (
+        <div className="intro-loom" aria-hidden="true">
+          <canvas ref={loomCanvasRef} />
+        </div>
+      ) : (
+        <>
+          <div ref={backdropRef} className="intro-backdrop" aria-hidden="true" />
 
-      {mounted && (<>
+          {mounted && (<>
 
-      <div ref={boardXRef} className="intro-board-x" aria-hidden="true">
-        <div ref={boardYRef} className="intro-board-y">
-          <div ref={boardDipRef} className="intro-board-dip" style={manga ? undefined : { opacity: 0 }}>
-            <div ref={boardInnerRef} className="sign intro-board-sign">
-              {SignFrame ? <SignFrame /> : null}
-              <div className="eye l" />
-              <div className="eye r" />
-              {pill ? (
-                <div ref={headRef} className="sign-head intro-head">
-                  <span className="sign-pill">{pill}</span>
+          <div ref={boardXRef} className="intro-board-x" aria-hidden="true">
+            <div ref={boardYRef} className="intro-board-y">
+              <div ref={boardDipRef} className="intro-board-dip" style={manga ? undefined : { opacity: 0 }}>
+                <div ref={boardInnerRef} className="sign intro-board-sign">
+                  {SignFrame ? <SignFrame /> : null}
+                  <div className="eye l" />
+                  <div className="eye r" />
+                  {pill ? (
+                    <div ref={headRef} className="sign-head intro-head">
+                      <span className="sign-pill">{pill}</span>
+                    </div>
+                  ) : null}
+                  <h1 ref={titleRef} className="display-title sign-title intro-title">
+                    {TITLE_WORDS.map((word, i) => (
+                      <span
+                        key={word}
+                        ref={(el) => {
+                          wordRefs.current[i] = el;
+                        }}
+                        className="intro-word"
+                      >
+                        {word}
+                      </span>
+                    ))}
+                  </h1>
+                  <p ref={lineRef} className="sign-note intro-line">
+                    {SUBTITLE_LINE}
+                  </p>
                 </div>
-              ) : null}
-              <h1 ref={titleRef} className="display-title sign-title intro-title">
-                {TITLE_WORDS.map((word, i) => (
-                  <span
-                    key={word}
-                    ref={(el) => {
-                      wordRefs.current[i] = el;
-                    }}
-                    className="intro-word"
-                  >
-                    {word}
-                  </span>
-                ))}
-              </h1>
-              <p ref={lineRef} className="sign-note intro-line">
-                {SUBTITLE_LINE}
-              </p>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {manga ? mangaPanels({ root: mangaRootRef, panels: mangaPanelRefs, arts: mangaArtRefs, borders: mangaBorderRefs, lines: mangaLineRefs }) : null}
+          {manga ? mangaPanels({ root: mangaRootRef, panels: mangaPanelRefs, arts: mangaArtRefs, borders: mangaBorderRefs, lines: mangaLineRefs }) : null}
 
-      {pack.introScript === 'scene' && (
-        <div ref={sceneRootRef} className={`intro-scene intro-scene-${world}`} style={sceneVars(pack) as React.CSSProperties} aria-hidden="true">
-          <div ref={sceneCanvasRef} className="intro-scene-canvas" />
-        </div>
+          {pack.introScript === 'scene' && (
+            <div ref={sceneRootRef} className={`intro-scene intro-scene-${world}`} style={sceneVars(pack) as React.CSSProperties} aria-hidden="true">
+              <div ref={sceneCanvasRef} className="intro-scene-canvas" />
+            </div>
+          )}
+
+          <div ref={pairWrapRef} className="intro-pair" aria-hidden="true">
+            <img
+              ref={pairImgRef}
+              src={pairAsset.src}
+              width={pairAsset.w}
+              height={pairAsset.h}
+              alt=""
+              draggable={false}
+              decoding="async"
+              className="couple-art intro-pair-img"
+            />
+          </div>
+          </>)}
+        </>
       )}
-
-      <div ref={pairWrapRef} className="intro-pair" aria-hidden="true">
-        <img
-          ref={pairImgRef}
-          src={pairAsset.src}
-          width={pairAsset.w}
-          height={pairAsset.h}
-          alt=""
-          draggable={false}
-          decoding="async"
-          className="couple-art intro-pair-img"
-        />
-      </div>
-      </>)}
     </div>
   );
 }

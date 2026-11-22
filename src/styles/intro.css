@@ -8,6 +8,13 @@
   pointer-events: none;
 }
 
+:root[data-intro='on'][data-intro-script='loom'] .hang-slot.is-selected .signwrap,
+:root[data-intro='on'][data-intro-script='loom'] .hang-slot.is-selected .slot-strings,
+:root[data-intro='on'][data-intro-script='loom'] .hang-slot.is-selected .static-string,
+:root[data-intro='on'][data-intro-script='loom'] .hero-stage > .ribbon {
+  opacity: 1;
+}
+
 :root[data-intro='on'] .app-shell,
 :root[data-intro='on'] .app-shell *,
 :root[data-intro='on'] .pin-gate,
@@ -44,6 +51,23 @@
   background-image: var(--world-pattern);
   background-size: var(--world-pattern-size);
   will-change: opacity;
+}
+
+.intro-loom {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.intro-loom.is-live {
+  background: transparent;
+}
+
+.intro-loom > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .intro-scene {

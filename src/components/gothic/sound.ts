@@ -1,9 +1,10 @@
 export type GothicSoundEvent =
   | 'pinKey' | 'pinOk' | 'pinBad' | 'error' | 'banner' | 'bloom' | 'reveal' | 'del' | 'snuff' | 'undo' | 'create'
   | 'bookOpen' | 'page' | 'press' | 'creak' | 'leaves' | 'dbl' | 'hug' | 'poke' | 'petal' | 'tab' | 'cloth'
-  | 'tick' | 'swatch' | 'intro';
+  | 'tick' | 'swatch' | 'intro' | 'loomLaunch' | 'loomShimmer' | 'loomPass' | 'loomVelvet' | 'loomChrome';
 
 export interface SoundPrefs { sound: boolean; music: boolean }
+export type SoundHandle = { stop(at?: number): void };
 
 const PREFS_KEY = 'gothic-sound-prefs';
 
@@ -27,7 +28,6 @@ const NOTE = {
 };
 type Note = keyof typeof NOTE;
 type Phrase = [Note, number][];
-type SoundHandle = { stop(at?: number): void };
 
 // CC0 recordings, cut and peak-normalised to -3 dBFS (public/sounds/gothic/CREDITS.md).
 const FOLEY_GAIN = {
@@ -363,18 +363,24 @@ const fake: Record<FoleyName, (this: Sound, t: number, v: number, rate: number, 
     lp.type = 'lowpass';
     lp.Q.value = 3;
     lp.frequency.setValueAtTime(320, t);
-    lp.frequency.linearRampToValueAtTime(620, t + 1.6);
-    lp.frequency.linearRampToValueAtTime(380, t + 3.2);
-    lp.frequency.linearRampToValueAtTime(540, t + 4.6);
+    lp.frequency.linearRampToValueAtTime(620, t + 2.4);
+    lp.frequency.linearRampToValueAtTime(380, t + 5.6);
+    lp.frequency.linearRampToValueAtTime(540, t + 8.2);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v * 0.16, t + 1.2);
-    g.gain.linearRampToValueAtTime(v * 0.1, t + 3.8);
-    g.gain.linearRampToValueAtTime(0, t + 5.4);
+    g.gain.linearRampToValueAtTime(v * 0.12, t + 6.5);
+    g.gain.linearRampToValueAtTime(0, t + 9.8);
     s.connect(lp);
     lp.connect(g);
     g.connect(dest);
     s.start(t);
-    s.stop(t + 5.5);
+    s.stop(t + 10.0);
+    return {
+      stop(at = c.currentTime) {
+        g.gain.setTargetAtTime(0, at, 0.08);
+        try { s.stop(at + 0.3); } catch { /* Already stopped. */ }
+      },
+    };
   },
   wick(t, v) {
     const c = this.ctx;
@@ -473,15 +479,82 @@ const ev: Record<GothicSoundEvent, (this: Sound, t: number, ...args: number[]) =
   intro(t) {
     const c = this.ctx, g = c.createGain();
     g.connect(this.bus);
-    this.foley('wind', t, { v: 0.9, dest: g });
-    const beat = 0.36;
+    const wind = this.foley('wind', t, { v: 0.9, loop: true, dest: g });
+    // Soft crystal chimes as motes drift out of the moon to raise the loom.
+    ([['D6', 0.35, 0.032], ['A5', 0.72, 0.036], ['F6', 1.12, 0.03], ['E6', 1.5, 0.028]] as const).forEach(
+      ([n, at, v]) => this.box(n, t + at, v, { dest: g, len: 0.7 }),
+    );
+    const beat = 0.95;
     const motif: Phrase = [['A4', 0], ['D5', 1], ['F5', 2], ['E5', 3], ['D5', 5], ['Cs5', 6], ['D5', 7], ['E5', 8], ['D5', 9]];
-    motif.forEach(([n, b]) => this.box(n, t + 0.5 + b * beat, 0.13, { dest: g }));
-    this.bell('D4', t + 2.7, 0.07, g);
-    this.foley('leaves', t + 2.75, { v: 0.6, dest: g });
-    this.box('D3', t + 0.5 + 9 * beat, 0.1, { dest: g, len: 1.6 });
-    this.box('A3', t + 0.5 + 9 * beat, 0.05, { dest: g, len: 1.4 });
-    return { stop: () => g.gain.setTargetAtTime(0, c.currentTime, 0.12) };
+    motif.forEach(([n, b]) => this.box(n, t + 0.6 + b * beat, 0.13, { dest: g }));
+    // Low chord when the ribbon turns to velvet at 8.4 s.
+    this.box('D3', t + 8.4, 0.1, { dest: g, len: 1.6 });
+    this.box('A3', t + 8.4, 0.055, { dest: g, len: 1.4 });
+    this.box('D4', t + 8.4, 0.05, { dest: g, len: 1.4 });
+    // Fade the bed out cleanly after 10 s if not stopped earlier.
+    g.gain.setValueAtTime(1, t);
+    g.gain.setTargetAtTime(0, t + 9.9, 0.15);
+    let stopped = false;
+    return {
+      stop(at = c.currentTime) {
+        if (stopped) return;
+        stopped = true;
+        g.gain.setTargetAtTime(0, at, 0.12);
+        try { wind?.stop(at); } catch { /* Already stopped. */ }
+      },
+    };
+  },
+  loomLaunch(t, i = 0) {
+    const notes: readonly Note[] = ['D4', 'F4', 'A4', 'D5', 'F5', 'A5', 'D6'];
+    const idx = Math.max(0, Math.min(notes.length - 1, Math.floor(i)));
+    this.box(notes[idx], t, 0.1, { len: 0.9 });
+  },
+  loomShimmer(t) {
+    const c = this.ctx, g = c.createGain();
+    g.connect(this.bus);
+    let stopped = false;
+    const glint = (at: number) => {
+      this.noise(at, 0.06, { f: 4800 + Math.random() * 2600, q: 3.5, v: 0.018, a: 0.015, dest: g });
+    };
+    glint(t);
+    const pulse = () => {
+      if (stopped) return;
+      if (!document.hidden && c.state === 'running' && this.bus.gain.value > 0) {
+        glint(c.currentTime);
+      }
+      timer = setTimeout(pulse, 110 + Math.random() * 140);
+    };
+    let timer = setTimeout(pulse, 120);
+    return {
+      stop(at = c.currentTime) {
+        if (stopped) return;
+        stopped = true;
+        clearTimeout(timer);
+        g.gain.setTargetAtTime(0, at, 0.05);
+      },
+    };
+  },
+  loomPass(t, i = 0) {
+    const idx = Math.max(0, Math.min(4, Math.floor(i)));
+    this.noise(t, 0.32, { f: 900 + idx * 240, q: 1.6, v: 0.065, a: 0.06, sweep: 1.45 });
+    const notes: readonly Note[] = ['D5', 'E5', 'F5', 'A5', 'D6'];
+    this.box(notes[idx], t + 0.04, 0.035, { len: 0.4 });
+  },
+  loomVelvet(t) {
+    this.bell('D4', t, 0.075);
+  },
+  loomChrome(t) {
+    const chimes: readonly [Note, number, number][] = [
+      ['A6', 0, 0.06],
+      ['F6', 0.24, 0.052],
+      ['E6', 0.5, 0.044],
+      ['D6', 0.78, 0.036],
+      ['A5', 1.04, 0.028],
+      ['D5', 1.3, 0.022],
+    ];
+    for (const [note, at, v] of chimes) {
+      this.box(note, t + at, v, { len: 0.7 });
+    }
   },
 };
 

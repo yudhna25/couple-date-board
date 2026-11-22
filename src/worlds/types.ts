@@ -23,7 +23,7 @@ export interface IntroSignature {
   steps: number;
 }
 
-export type IntroScript = 'manga' | 'scene';
+export type IntroScript = 'manga' | 'scene' | 'loom';
 
 export type SilkMaterial = {
   kind: 'satin' | 'toon' | 'neon' | 'matte-stripe' | 'candy' | 'pixel' | 'velvet';
