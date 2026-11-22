@@ -45,9 +45,23 @@
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65));
+  transform-origin: right center;
 }
-:root[data-art-style='gothic'] .gothic-sheet-rule::after { transform: scaleX(-1); }
+:root[data-art-style='gothic'] .gothic-sheet-rule::after {
+  background: linear-gradient(270deg, transparent, rgba(255, 255, 255, .65));
+  transform-origin: left center;
+}
 :root[data-art-style='gothic'] .gothic-sheet-rule .rose { width: 18px; height: 18px; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) :is(.gothic-sheet-rule, .gothic-letter-rule)[data-rule-drawn='false']::before,
+  :root[data-art-style='gothic']:not(.rm) :is(.gothic-sheet-rule, .gothic-letter-rule)[data-rule-drawn='false']::after {
+    transform: scaleX(0);
+  }
+  :root[data-art-style='gothic']:not(.rm) :is(.gothic-sheet-rule, .gothic-letter-rule)[data-rule-drawn='true']::before,
+  :root[data-art-style='gothic']:not(.rm) :is(.gothic-sheet-rule, .gothic-letter-rule)[data-rule-drawn='true']::after {
+    animation: gothic-rule-in 600ms var(--gothic-in) both;
+  }
+}
 
 :root[data-art-style='gothic'] .rose .r-open path,
 :root[data-art-style='gothic'] .rose .r-bud path,
@@ -213,6 +227,7 @@
   width: 6px;
   height: 6px;
   border: 1px solid #aaa;
+  border-radius: 0;
 }
 :root[data-art-style='gothic'] .gothic-home-stage .eye.l { left: 33px; }
 :root[data-art-style='gothic'] .gothic-home-stage .eye.r { right: 33px; }
@@ -243,7 +258,10 @@
 :root[data-art-style='gothic'] .gothic-home-stage .tactile-btn.ink { color: var(--ink); background: #0f0f0f; }
 :root[data-art-style='gothic'] .gothic-hero-foot { z-index: 1; position: relative; margin: auto 16px 0; padding-top: 12px; text-align: center; }
 :root[data-art-style='gothic'] .gothic-hero-names {
-  font: 400 clamp(36px, 11vw, 56px)/1.15 var(--font-hand);
+  font-family: var(--font-hand);
+  font-weight: 400;
+  font-size: clamp(36px, 11vw, 56px);
+  line-height: 1.15;
   text-shadow: 0 2px 18px #000;
 }
 :root[data-art-style='gothic'] .gothic-hero-names span { font-size: .8em; }
@@ -425,6 +443,8 @@
   --gothic-accent: var(--hot);
   --gothic-label: var(--ff-spectral-sc), 'Spectral SC', serif;
   color-scheme: dark;
+  scroll-padding-top: 76px;
+  scroll-padding-bottom: 112px;
   scrollbar-width: thin;
   scrollbar-color: #666 #000;
 }
@@ -505,6 +525,18 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+:root[data-art-style='gothic'] .gothic-focus-diamond {
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  background: var(--gothic-accent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+:root[data-art-style='gothic'] .gothic-focus-diamond[hidden] { display: none; }
 :root[data-art-style='gothic'] :is(input, textarea) { caret-color: #fff; }
 :root[data-art-style='gothic'] :is(.gothic-header, .sheet-modal, .undo-stack) {
   --hot: #f2f2f2;
@@ -534,6 +566,7 @@
   padding: 4px;
   justify-content: center;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: #f2f2f2;
   box-shadow: none;
@@ -541,8 +574,10 @@
   transition: opacity 160ms var(--gothic-in);
 }
 :root[data-art-style='gothic'] .gothic-header :is(.partner-switch, .notification-bell):active { opacity: .65; }
+:root[data-art-style='gothic'] .notification-actor { background: #1e1e1e; color: #f2f2f2; }
 :root[data-art-style='gothic'] :is(.notification-badge, .notification-actor.is-b) { background: #f2f2f2; color: #000; }
 :root[data-art-style='gothic'] .gothic-header :is(.notification-badge, .notification-connection-dot) { border: 0; }
+:root[data-art-style='gothic'] :is(.gothic-header .avatar, .sheet-modal .avatar, .sheet-modal .sheet-close, .sheet-modal .mini-eye, .sheet-modal .stage-num, .notification-unread-dot, .notification-connection-dot, .notification-toast-icon, .notification-close, .undo-close) { border-radius: 0; }
 
 :root[data-art-style='gothic'] .gothic-tabbar {
   position: fixed;
@@ -553,7 +588,7 @@
   width: min(100%, 640px);
   margin-inline: auto;
   padding: 12px 0 max(10px, env(safe-area-inset-bottom));
-  background: linear-gradient(to top, #000 62%, rgba(0,0,0,.86) 80%, transparent);
+  background: linear-gradient(to top, #000 84%, rgba(0,0,0,.94) 95%, transparent);
 }
 :root[data-art-style='gothic'] .gothic-tabbar::before {
   content: '';
@@ -580,6 +615,7 @@
   width: 9px;
   height: 9px;
   background: var(--gothic-accent);
+  box-shadow: 0 0 0 2px #000;
   transform: rotate(45deg);
   transition: background-color 300ms var(--gothic-in);
 }
@@ -687,6 +723,7 @@
 
 /* Shared sheets and controls */
 :root[data-art-style='gothic'] .sheet-backdrop {
+  z-index: 75;
   align-items: flex-end;
   padding: 0;
   background: #0009;
@@ -697,10 +734,14 @@
   position: relative;
   max-height: min(88dvh, 100%);
   padding: 22px clamp(16px, 5vw, 24px) max(24px, env(safe-area-inset-bottom));
+  scroll-padding-block: 84px;
   background: #000;
   border: 0;
   box-shadow: none;
   animation: none;
+}
+:root[data-art-style='gothic'] .sheet-modal :is(.date-form, .field, .todo-add, .chip-group, .stage-card) {
+  overflow: visible;
 }
 :root[data-art-style='gothic'] .sheet-modal::before {
   content: '';
@@ -742,7 +783,7 @@
   min-height: 44px;
   padding-inline: 0 18px;
   border: 0;
-  border-bottom: 1px solid #fff5;
+  border-bottom: 1px solid #fff7;
   border-radius: 0;
   color: #f2f2f2;
   background: transparent;
@@ -759,7 +800,7 @@
 :root[data-art-style='gothic'] .text-input[aria-invalid='true'] { border-color: #fff; box-shadow: none; }
 :root[data-art-style='gothic'] .sheet-modal select option { background: #0f0f0f; }
 :root[data-art-style='gothic'] .sheet-modal .choice-card,
-:root[data-art-style='gothic'] .sheet-modal :is(.form-alert, .reveal-field, .stage-card, .todo-edit-list li, .score-stage, .letter, .journal-list li) {
+:root[data-art-style='gothic'] .sheet-modal :is(.form-alert, .reveal-field, .stage-card, .todo-edit-list li, .score-stage, .letter, .journal-list li, .relationship-preview) {
   --gothic-row-rule: linear-gradient(90deg, transparent, rgba(255, 255, 255, var(--gothic-rule-opacity, .4)), transparent);
   border: 0;
   background: var(--gothic-row-rule) top / 100% 1px no-repeat,
@@ -786,6 +827,15 @@
   border: 0;
   background: #0f0f0f;
   color: #f2f2f2;
+}
+:root[data-art-style='gothic'] .sheet-modal .mini-digits {
+  font-family: var(--gothic-label);
+  font-weight: 600;
+}
+/* The compact sender sits at 16.8 px, too small for Grenze Gotisch; set it as a small-caps label. */
+:root[data-art-style='gothic'] .letter.compact .letter-from {
+  font: 600 13px/1.4 var(--gothic-label);
+  letter-spacing: .14em;
 }
 :root[data-art-style='gothic'] .sheet-modal .choice-note { grid-column: 1 / -1; }
 :root[data-art-style='gothic'] .sheet-modal .choice-title { display: flex; align-items: center; gap: 8px; }
@@ -835,15 +885,9 @@
 :root[data-art-style='gothic'] .sheet-modal .choice-card.is-on .choice-title::before,
 :root[data-art-style='gothic'] :is(.sheet-modal .chip, .gothic-pin-partners label):is(.is-on, :has(:checked))::before { opacity: 1; }
 :root[data-art-style='gothic'] :is(.sheet-modal .chip, .gothic-pin-partners label):is(.is-on, :has(:checked), :active, [data-gothic-held])::after { transform: scaleX(1); }
-:root[data-art-style='gothic'] :is(.sheet-modal .choice-card, .sheet-modal .chip, .gothic-pin-partners label):has(input:focus-visible) { outline: none; }
-:root[data-art-style='gothic'] .sheet-modal .choice-card:has(input:focus-visible) .choice-title {
-  text-decoration: underline dashed #fff 2px;
-  text-underline-offset: 4px;
-}
-:root[data-art-style='gothic'] :is(.sheet-modal .chip, .gothic-pin-partners label):has(input:focus-visible)::after {
-  border-bottom: 2px dashed #fff;
-  transform: scaleX(1);
-  transition: none;
+:root[data-art-style='gothic'] :is(.sheet-modal .choice-card, .sheet-modal .chip, .gothic-pin-partners label):has(input:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
   :root[data-art-style='gothic'] :is(.sheet-modal .chip, .gothic-pin-partners label):hover::after { transform: scaleX(1); }
@@ -915,16 +959,22 @@
   transition: color 160ms var(--gothic-in), text-shadow 120ms var(--gothic-in);
 }
 :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']) {
-  --gothic-primary-rule: clamp(14px, 6vw, 26px);
+  --gothic-primary-rule: clamp(10px, 4vw, 26px);
   gap: 0;
   min-height: 48px;
-  padding-inline: calc(var(--gothic-primary-rule) + 14px);
+  padding-inline: calc(var(--gothic-primary-rule) + 10px);
   background: linear-gradient(90deg, transparent, #fff) left center / var(--gothic-primary-rule) 1px no-repeat,
     linear-gradient(90deg, #fff, transparent) right center / var(--gothic-primary-rule) 1px no-repeat;
-  font: 600 14px/1.2 var(--gothic-label);
-  letter-spacing: .12em;
-  white-space: normal;
+  font: 600 clamp(11.5px, 3.3vw, 14px)/1.2 var(--gothic-label);
+  letter-spacing: clamp(.03em, .9vw, .12em);
+  white-space: nowrap;
   transition: background-size 320ms var(--gothic-in), text-shadow 120ms var(--gothic-in);
+}
+:root[data-art-style='gothic'] .gothic-home-stage .sign .tactile-btn:is(.hot, .ink, [type='submit']) {
+  --gothic-primary-rule: clamp(8px, 3vw, 22px);
+  padding-inline: calc(var(--gothic-primary-rule) + 8px);
+  font-size: clamp(11px, 3.1vw, 14px);
+  letter-spacing: clamp(.02em, .7vw, .1em);
 }
 :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit'])::before {
   content: '';
@@ -972,10 +1022,13 @@
   border: 0;
   border-radius: 0;
   color: #ececec;
-  background: linear-gradient(transparent, #000f 18%, #000f 82%, transparent);
+  background: #000;
   box-shadow: none;
   animation: none;
 }
+:root[data-art-style='gothic'] .undo-bar { overflow: visible; }
+:root[data-art-style='gothic'] .undo-close:focus-visible { outline-offset: -2px; }
+:root[data-art-style='gothic'] .sheet-modal .notification-history-item:focus-visible { outline-offset: -2px; }
 :root[data-art-style='gothic'] .app-toast {
   width: min(100%, 460px);
   max-width: 100%;
@@ -1256,7 +1309,6 @@
   width: 7px;
   height: 7px;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
   background: radial-gradient(circle, #fff 35%, #fff9 56%, transparent 72%);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1269,12 +1321,14 @@
   :root[data-art-style='gothic']:not(.rm) .gothic-wick-ember { animation: gothic-wick-glow 500ms ease-in-out infinite alternate; }
 }
 @media (prefers-reduced-motion: reduce) {
+  :root[data-art-style='gothic'] .gothic-chapter:is(:hover, :active, :focus-within, [data-held]) { --chapter-rose: 1; --chapter-coil: 1; --chapter-shiver: none; }
   :root[data-art-style='gothic'] .gothic-chapter::after,
   :root[data-art-style='gothic'] .gothic-chapter :is(.gothic-chapter-number, .gothic-chapter-rose, .gothic-chapter-coil) {
     animation: none;
     transition: none;
   }
 }
+:root[data-art-style='gothic'].rm .gothic-chapter:is(:hover, :active, :focus-within, [data-held]) { --chapter-rose: 1; --chapter-coil: 1; --chapter-shiver: none; }
 :root[data-art-style='gothic'].rm .gothic-chapter::after,
 :root[data-art-style='gothic'].rm .gothic-chapter :is(.gothic-chapter-number, .gothic-chapter-rose, .gothic-chapter-coil) {
   animation: none;
@@ -1558,9 +1612,13 @@
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, transparent, #fff7);
+  transform-origin: right center;
 }
 
-:root[data-art-style='gothic'] .gothic-letter-rule::after { transform: scaleX(-1); }
+:root[data-art-style='gothic'] .gothic-letter-rule::after {
+  background: linear-gradient(270deg, transparent, #fff7);
+  transform-origin: left center;
+}
 :root[data-art-style='gothic'] .gothic-letter-rule .rose { flex: none; width: 22px; height: 22px; }
 
 :root[data-art-style='gothic'] .gothic-letter-counts {
@@ -1660,6 +1718,8 @@
   background: none;
   border: 0;
   color: #f2f2f2;
+  font: 600 13px/1.4 var(--gothic-label);
+  letter-spacing: .16em;
   transform: none;
 }
 
@@ -1679,7 +1739,7 @@
 :root[data-art-style='gothic'] .gothic-theme .palette-name { font: 600 .8rem/1.2 var(--gothic-label); }
 
 :root[data-art-style='gothic'] .gothic-swatch { position: relative; display: grid; place-items: center; width: 52px; height: 52px; }
-:root[data-art-style='gothic'] .gothic-swatch-dot { width: 30px; height: 30px; border-radius: 50%; }
+:root[data-art-style='gothic'] .gothic-swatch-dot { width: 30px; height: 30px; clip-path: circle(50%); }
 :root[data-art-style='gothic'] .gothic-theme :is(.palette-card, .font-card, .chip).is-on { color: var(--ink); }
 
 :root[data-art-style='gothic'] .gothic-theme .font-card {

@@ -62,7 +62,7 @@ class Sound {
     comp.connect(master);
     master.connect(ctx.destination);
     const verb = ctx.createConvolver();
-    verb.buffer = this.hall(ctx);
+    this.buildHallAsync(ctx, verb);
     const wet = ctx.createGain();
     wet.gain.value = 0.5;
     verb.connect(wet);
@@ -111,22 +111,38 @@ class Sound {
   }
 
   // The stone hall: 3.2 s of noise that darkens as it decays, after a few early reflections.
-  hall(c: AudioContext): AudioBuffer {
+  // Built in small slices off the first pointerdown gesture so scrolling never drops a frame.
+  buildHallAsync(c: AudioContext, verb: ConvolverNode): void {
     const sr = c.sampleRate, len = Math.floor(sr * 3.2), pre = Math.floor(sr * 0.018);
     const b = c.createBuffer(2, len, sr);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      let lp = 0;
-      for (let i = pre; i < len; i++) {
-        const t = (i - pre) / sr, k = 0.5 + 0.45 * Math.min(1, t / 2.4);
-        lp += (1 - k) * (Math.random() * 2 - 1 - lp);
-        d[i] = lp * Math.exp(-t * 2.15);
-      }
-      [0.011, 0.023, 0.037, 0.052, 0.071].forEach((s, j) => {
-        d[pre + Math.floor((s + ch * 0.003) * sr)] += (0.6 - j * 0.09) * (j % 2 ? -1 : 1);
-      });
-    }
-    return b;
+    const CHUNK = 16_000;
+    let ch = 0, i = pre, lp = 0;
+    const step = () => {
+      try {
+        if (ch >= 2) {
+          verb.buffer = b;
+          return;
+        }
+        const d = b.getChannelData(ch);
+        const end = Math.min(len, i + CHUNK);
+        for (; i < end; i++) {
+          const t = (i - pre) / sr, k = 0.5 + 0.45 * Math.min(1, t / 2.4);
+          lp += (1 - k) * (Math.random() * 2 - 1 - lp);
+          d[i] = lp * Math.exp(-t * 2.15);
+        }
+        if (i >= len) {
+          [0.011, 0.023, 0.037, 0.052, 0.071].forEach((s, j) => {
+            const idx = pre + Math.floor((s + ch * 0.003) * sr);
+            if (idx < len) d[idx] += (0.6 - j * 0.09) * (j % 2 ? -1 : 1);
+          });
+          ch++;
+          i = pre;
+          lp = 0;
+        }
+        setTimeout(step, 16);
+      } catch { /* AudioContext closed or unavailable. */ }
+    };
+    setTimeout(step, 250);
   }
 
   white(): AudioBuffer {

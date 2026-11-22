@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useEffect, useState, type Ref } from 'react';
+import React, { useEffect, useRef, useState, type Ref } from 'react';
 import gsap from 'gsap';
 import { formatCountdownParts, type ResolvedDateState } from '@/lib/time';
 import { pickMoment, type GothicMoment } from '@/lib/gothic-moments';
+import { fitGothicNameSize } from '@/lib/gothic-ribbon';
 import { GOTHIC_SCENES } from '@/worlds/gothic/world';
 import type { DatePlan, PartnerId } from '@/types/domain';
 import type { CoverPartners } from '@/components/tab1-current/MangaTitlePage';
 import { GothicBanner } from './GothicBanner';
 import { Lantern } from './Lantern';
 import { Petals, type ShedPetals } from './Petals';
-import { Rose } from './Rose';
+import { RoseRule } from './RoseRule';
 import { hasRun } from './once';
 import { reducedMotion } from './motion';
 
@@ -41,6 +42,40 @@ export function GothicHero({
   hideMoment?: boolean;
 }) {
   const [moment, setMoment] = useState<GothicMoment | null>(null);
+  const namesRef = useRef<HTMLDivElement>(null);
+  const nameA = partners?.partner_a.displayName ?? 'Minthư';
+  const nameB = partners?.partner_b.displayName ?? 'Jue';
+
+  useEffect(() => {
+    const el = namesRef.current;
+    if (!el || typeof window === 'undefined') return;
+    let alive = true;
+    const fit = () => {
+      if (!alive || !el.isConnected) return;
+      el.style.fontSize = '';
+      el.style.whiteSpace = 'nowrap';
+      const available = el.clientWidth;
+      const needed = el.scrollWidth;
+      const designPx = parseFloat(getComputedStyle(el).fontSize);
+      if (available > 0 && needed > available + 1 && Number.isFinite(designPx) && designPx > 0) {
+        const fitted = fitGothicNameSize(designPx, needed, available);
+        el.style.fontSize = `${fitted}px`;
+        // If even at the 60% floor the text overflows (e.g. 320 px), allow clean wrapping instead of clipping.
+        if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = '';
+      } else {
+        el.style.whiteSpace = '';
+      }
+      el.dispatchEvent(new CustomEvent('gothic-names-fit', { bubbles: true }));
+    };
+    fit();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(el.parentElement ?? el);
+    void document.fonts?.ready?.then(fit);
+    return () => {
+      alive = false;
+      ro?.disconnect();
+    };
+  }, [nameA, nameB]);
 
   useEffect(() => {
     if (hideMoment) {
@@ -71,10 +106,10 @@ export function GothicHero({
 
   return (
     <div className="gothic-hero-foot">
-      <div className="gothic-hero-names">
-        {partners?.partner_a.displayName ?? 'Minthư'} <span>&amp;</span> {partners?.partner_b.displayName ?? 'Jue'}
+      <div ref={namesRef} className="gothic-hero-names">
+        {nameA} <span>&amp;</span> {nameB}
       </div>
-      <div className="gothic-sheet-rule" aria-hidden="true"><Rose state="open" stem={false} /></div>
+      <RoseRule className="gothic-sheet-rule" />
       {countdown && <p key={countdown} className="gothic-hero-countdown">{countdown}</p>}
       {selected && (
         <a className="gothic-home-link" href={`#${GOTHIC_JOURNEY_ID}`} onClick={(e) => {

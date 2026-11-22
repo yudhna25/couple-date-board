@@ -7,7 +7,7 @@ import { CoupleArt } from '@/components/CoupleArt';
 import { Icon } from '@/components/Icon';
 import { PartnerAvatar } from '@/components/PartnerAvatar';
 import { Sheet } from '@/components/Sheet';
-import { Rose } from '@/components/gothic/Rose';
+import { RoseRule } from '@/components/gothic/RoseRule';
 import { buzz, petalBurst, reducedMotion, vineBetween } from '@/components/gothic/motion';
 import { gothicSound } from '@/components/gothic/sound';
 import { InkBalloon } from '@/components/manga/InkBalloon';
@@ -499,13 +499,13 @@ export function OurCornerView({
       {gothic ? (
         <div className="gothic-letter">
           {portraits}
-          <div className="gothic-letter-rule"><Rose state="open" stem={false} /></div>
+          <RoseRule className="gothic-letter-rule" />
           <div className="gothic-letter-counts">
             <LetterCount value={stats.daysTogether || null} label="ngày bên nhau" />
             <LetterCount value={stats.completedDatesCount} label="buổi hẹn hoàn thành" />
             <LetterCount value={stats.overallHappinessAvg} suffix="/10" label="điểm hạnh phúc trung bình" />
           </div>
-          <div className="gothic-letter-rule"><Rose state="open" stem={false} /></div>
+          <RoseRule className="gothic-letter-rule" />
           <p className="gothic-letter-quote">Gai mọc quanh vườn, hoa vẫn nở giữa hai người.</p>
           {hugButton}
           <p className="field-hint">Chạm vào tên {partners[other].displayName} để chọc yêu.</p>

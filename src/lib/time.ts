@@ -215,3 +215,16 @@ export function selectHeroDates(dates: DatePlan[], _nowMs: number = Date.now()):
     .sort((a, b) => getFirstStageStartMs(a) - getFirstStageStartMs(b))
     .slice(0, 3);
 }
+
+/** Schedules a one-shot callback 250 ms after the next secret reveal timestamp. */
+export function scheduleSecretReveal(
+  nextRevealMs: number | undefined,
+  onReveal: () => void,
+  now: () => number = Date.now,
+): (() => void) | undefined {
+  if (nextRevealMs === undefined) return undefined;
+  const wait = Math.max(0, nextRevealMs - now()) + 250;
+  if (wait > 2 ** 31 - 1) return undefined;
+  const timer = setTimeout(onReveal, wait);
+  return () => clearTimeout(timer);
+}

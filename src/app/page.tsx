@@ -6,6 +6,7 @@ import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Intro } from '@/components/intro/Intro';
 import { GothicBanner } from '@/components/gothic/GothicBanner';
+import { GothicFocusDiamond } from '@/components/gothic/GothicFocusDiamond';
 import { GothicLoader } from '@/components/gothic/GothicLoader';
 import { reducedMotion } from '@/components/gothic/motion';
 import { gothicSound } from '@/components/gothic/sound';
@@ -31,7 +32,7 @@ import { SEED_THEME } from '@/lib/seed-data';
 import { burstHearts } from '@/lib/hearts';
 import type { GothicMoment } from '@/lib/gothic-moments';
 import { defaultScrapPage } from '@/lib/scrapbook';
-import { resolveDateState, selectHeroDates } from '@/lib/time';
+import { resolveDateState, scheduleSecretReveal, selectHeroDates } from '@/lib/time';
 import {
   CreateDateInput,
   ArtStyle,
@@ -57,6 +58,7 @@ export default function CoupleDateBoardApp() {
   const gothic = previewStyle === 'gothic';
   const [gothicBloomKey, setGothicBloomKey] = useState<string | null>(null);
   const [gothicRated, setGothicRated] = useState<GothicMoment | null>(null);
+  const [gothicDroppedId, setGothicDroppedId] = useState<string | null>(null);
   const [gothicBoard, setGothicBoard] = useState<'ready' | 'loading' | 'failed'>('ready');
   const boardLoaded = useRef(false);
   const [activeTab, setActiveTab] = useState<TabKey>('tab1');
@@ -280,11 +282,11 @@ export default function CoupleDateBoardApp() {
     .filter((ms) => !Number.isNaN(ms))
     .sort((a, b) => a - b)[0];
   useEffect(() => {
-    if (authState !== 'authed' || nextRevealMs === undefined) return;
-    const wait = Math.max(0, nextRevealMs - Date.now()) + 250;
-    if (wait > 2 ** 31 - 1) return;
-    const t = setTimeout(() => fetchBoardData(viewerId), wait);
-    return () => clearTimeout(t);
+    if (authState !== 'authed') return;
+    return scheduleSecretReveal(nextRevealMs, () => {
+      setNowMs(Date.now());
+      void fetchBoardData(viewerId).then(() => setNowMs(Date.now()));
+    });
   }, [authState, nextRevealMs, viewerId, fetchBoardData]);
 
   const handleIntroReveal = useCallback(() => {
@@ -321,8 +323,10 @@ export default function CoupleDateBoardApp() {
     }
     showToast(editingId ? 'Đã cập nhật lịch hẹn.' : 'Đã treo lịch hẹn mới lên bảng.');
     if (!editingId) {
-      if (gothic) gothicSound.play('create');
-      else burstHearts(window.innerWidth / 2, window.innerHeight * 0.3, 18);
+      if (gothic) {
+        gothicSound.play('create');
+        if (data.date?.id) setGothicDroppedId(data.date.id);
+      } else burstHearts(window.innerWidth / 2, window.innerHeight * 0.3, 18);
     }
     setActiveTab('tab1');
   }
@@ -528,6 +532,8 @@ export default function CoupleDateBoardApp() {
               onRateDateClick={(d) => setRatingTargetDate(d)}
               onGothicBloomKey={setGothicBloomKey}
               hideGothicMoment={!!gothicRated}
+              gothicDropDateId={gothic ? gothicDroppedId : null}
+              onGothicDropDone={() => setGothicDroppedId(null)}
               onCreateDateClick={() => {
                 setEditingDate(null);
                 setShowCreateModal(true);
@@ -729,6 +735,7 @@ export default function CoupleDateBoardApp() {
       )}
       </>
       )}
+      {gothic && <GothicFocusDiamond />}
     </div>
     </ArtWorldProvider>
   );

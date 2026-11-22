@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
 import {
   applyWindPush,
   computePerfProfile,
@@ -32,11 +33,13 @@ import { BOARD_GROMMET_X, boardGrommets } from '@/lib/manga-ink';
 import { burstHearts } from '@/lib/hearts';
 import { MangaBoardFace, MangaChapter, MangaSplashArt, MangaSplashPaper, mangaChapters, type CoverPartners } from './MangaTitlePage';
 import { GothicHero, GothicHeroArt } from '@/components/gothic/GothicHero';
+import { computeGothicDrop } from '@/components/gothic/drop';
 import { thornPath, wave as thornWave } from '@/components/gothic/thorns';
 import { gothicSound } from '@/components/gothic/sound';
-import { petalBurst, reducedMotion as gothicReducedMotion } from '@/components/gothic/motion';
+import { gothicEase, petalBurst, reducedMotion as gothicReducedMotion } from '@/components/gothic/motion';
 import type { ShedPetals } from '@/components/gothic/Petals';
 import { gothicDateParts } from '@/lib/gothic-lore';
+import { computeGothicRibbonOptions } from '@/lib/gothic-ribbon';
 import { gothicWorld } from '@/worlds/gothic/world';
 
 interface HangingSignsHeroProps {
@@ -52,6 +55,8 @@ interface HangingSignsHeroProps {
   partners?: CoverPartners;
   onGothicBloomKey?: (key: string | null) => void;
   hideGothicMoment?: boolean;
+  gothicDropDateId?: string | null;
+  onGothicDropDone?: () => void;
 }
 
 const MAX_SIGNS = 3;
@@ -87,6 +92,8 @@ export function HangingSignsHero({
   partners,
   onGothicBloomKey,
   hideGothicMoment,
+  gothicDropDateId,
+  onGothicDropDone,
 }: HangingSignsHeroProps) {
   const artStyle = useArtStyle();
   const anime = artStyle === 'anime';
@@ -125,6 +132,8 @@ export function HangingSignsHero({
     travel: 0,
   });
   const ensureLoopRef = useRef<() => void>(() => {});
+  const drawSignRef = useRef<(i: number, dt?: number) => void>(() => {});
+  const droppingIndexRef = useRef<number>(-1);
   const lastTap = useRef({ i: -1, t: 0 });
   const reducedMotionRef = useRef(false);
   const heldRef = useRef(false);
@@ -198,12 +207,29 @@ export function HangingSignsHero({
         boxes.current[i] = { w, h, top: el.offsetTop, grommets: anime ? boardGrommets(w, h) : undefined };
       });
       // The shared ribbon joins the page at its pinned endpoint. Velvet
-      // carries its rim and halo offscreen so the cord never ends in view.
-      ribbonOptions.centerY = gothic ? heroH * (ribbonW < 600 ? .72 : .65) : undefined;
-      ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * (gothic ? .35 : .55)) : undefined;
-      ribbonOptions.startAt = gothic
-        ? { x: -ribbonWidth * 1.5, y: heroH + ribbonWidth * 0.75 }
-        : { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
+      // carries its rim and halo offscreen so the cord never ends in view,
+      // and stays clear of the couple names across every viewport width.
+      if (gothic) {
+        const namesEl = typeof heroEl.querySelector === 'function'
+          ? heroEl.querySelector<HTMLElement>('.gothic-hero-names')
+          : null;
+        let namesBox: { left: number; right: number; top: number } | null = null;
+        if (namesEl && typeof heroEl.getBoundingClientRect === 'function') {
+          const hr = heroEl.getBoundingClientRect();
+          const nr = namesEl.getBoundingClientRect();
+          if (hr.width > 0 && nr.width > 0) {
+            namesBox = { left: nr.left - hr.left, right: nr.right - hr.left, top: nr.top - hr.top };
+          }
+        }
+        const gOpts = computeGothicRibbonOptions(ribbonW, heroH, ribbonWidth, namesBox);
+        ribbonOptions.centerY = gOpts.centerY;
+        ribbonOptions.rise = gOpts.rise;
+        ribbonOptions.startAt = gOpts.startAt;
+      } else {
+        ribbonOptions.centerY = undefined;
+        ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * 0.55) : undefined;
+        ribbonOptions.startAt = { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
+      }
       const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
       if (textEl && typeof textEl.getComputedTextLength === 'function') {
         ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
@@ -218,7 +244,7 @@ export function HangingSignsHero({
       const { x, y, r } = still ? { x: 0, y: 0, r: 0 } : s;
       const rotY = Math.max(-16, Math.min(16, x * 0.12));
       const rotX = Math.max(-10, Math.min(10, -y * 0.1));
-      el.style.transform = `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
+      el.style.transform = still ? 'none' : `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
         2
       )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
       if (anime) {
@@ -381,7 +407,7 @@ export function HangingSignsHero({
     }
     let unregisterHandoff: (() => void) | undefined;
     let lastVelvetPath = '';
-    let velvetW = 0, velvetH = 0;
+    let velvetKey = '';
     const drawRibbon = (now: number) => {
       const outline = ribbonOutlineRef.current;
       const body = ribbonBodyRef.current;
@@ -389,10 +415,10 @@ export function HangingSignsHero({
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
       const points = updateRibbonPath(now);
-      if (!gothic || ribbonW !== velvetW || heroH !== velvetH) {
+      const nextVelvetKey = `${ribbonW}|${heroH}|${Math.round(ribbonOptions.centerY ?? 0)}|${Math.round(ribbonOptions.startAt?.y ?? 0)}`;
+      if (!gothic || nextVelvetKey !== velvetKey) {
         silkRef.current?.setPath(points);
-        velvetW = ribbonW;
-        velvetH = heroH;
+        velvetKey = nextVelvetKey;
       }
       const useSvg = ribbonLayerRef.current?.dataset.silkReady !== 'true';
       if (useSvg) {
@@ -499,8 +525,9 @@ export function HangingSignsHero({
       }
     };
     ensureLoopRef.current = ensureLoopRunning;
+    drawSignRef.current = drawSign;
 
-    const ro = new ResizeObserver(() => {
+    const refreshLayout = () => {
       measure();
       if (heldAtRest) {
         for (let i = 0; i < MAX_SIGNS; i++) {
@@ -513,10 +540,19 @@ export function HangingSignsHero({
         for (let i = 0; i < MAX_SIGNS; i++) drawSign(i);
       }
       drawRibbon(performance.now());
-    });
+    };
+    const ro = new ResizeObserver(refreshLayout);
     ro.observe(heroEl);
     if (ribbonLayerRef.current) ro.observe(ribbonLayerRef.current);
     signRefs.current.forEach((el) => el && ro.observe(el));
+    const namesElForObserve = gothic && typeof heroEl.querySelector === 'function'
+      ? heroEl.querySelector('.gothic-hero-names')
+      : null;
+    if (namesElForObserve) ro.observe(namesElForObserve);
+    const onNamesFit = () => refreshLayout();
+    if (gothic && typeof heroEl.addEventListener === 'function') {
+      heroEl.addEventListener('gothic-names-fit', onNamesFit);
+    }
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -562,14 +598,108 @@ export function HangingSignsHero({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('scroll', onScroll);
       motionQuery.removeEventListener('change', onMotionChange);
+      if (gothic && typeof heroEl.removeEventListener === 'function') {
+        heroEl.removeEventListener('gothic-names-fit', onNamesFit);
+      }
       heldRef.current = false;
+      drawSignRef.current = () => {};
       unregisterHandoff?.();
       restoreRibbonRef.current = () => {};
     };
     // Re-bind when the set of signs or the ribbon copy changes; selection is read through a ref.
   }, [heroDates.length, ribbonText, anime, gothic]);
 
+  // Spec §7.4: when a new gothic date is created, lower its board into place on the two thorn vines
+  // with petals falling from the vines (no bounce). Under reduced motion, show in place with at most an opacity fade.
+  const onDropDoneRef = useRef(onGothicDropDone);
+  onDropDoneRef.current = onGothicDropDone;
+  const gothicDropIndex = gothic && gothicDropDateId
+    ? heroDates.findIndex((d) => d.id === gothicDropDateId)
+    : -1;
+  useEffect(() => {
+    if (!gothic || !gothicDropDateId) return;
+    const i = gothicDropIndex;
+    if (i < 0) {
+      onDropDoneRef.current?.();
+      return;
+    }
+    const el = signRefs.current[i];
+    if (!el) return;
+
+    const plan = computeGothicDrop({
+      boardHeight: boxes.current[i]?.h || el.offsetHeight,
+      reduced: gothicReducedMotion(),
+    });
+
+    if (!plan.animate) {
+      springs.current[i] = restState();
+      drawSignRef.current(i);
+      onDropDoneRef.current?.();
+      return;
+    }
+
+    droppingIndexRef.current = i;
+    springs.current[i] = { ...restState(), y: plan.startY, dragging: true };
+    el.dataset.gothicDropping = 'true';
+    drawSignRef.current(i);
+
+    const dropState = { y: plan.startY };
+    const shedFromVines = (countPerVine: number) => {
+      if (gothicReducedMotion()) return;
+      for (const side of [0, 1] as const) {
+        const vine = stringRefs.current[i]?.[side];
+        if (!vine || typeof vine.getTotalLength !== 'function') continue;
+        const len = vine.getTotalLength();
+        if (len <= 0) continue;
+        const pt = vine.getPointAtLength(len * 0.65);
+        const matrix = vine.getScreenCTM();
+        if (matrix) {
+          const { x, y } = pt.matrixTransform(matrix);
+          shedPetals.current?.(x, y, countPerVine);
+        }
+      }
+    };
+
+    const petalTimers: ReturnType<typeof setTimeout>[] = [];
+    const tween = gsap.to(dropState, {
+      y: 0,
+      duration: plan.durationSec,
+      delay: 0.22,
+      ease: gothicEase(),
+      onStart: () => {
+        if (plan.shedPetals) {
+          petalTimers.push(setTimeout(() => shedFromVines(3), 180));
+          petalTimers.push(setTimeout(() => shedFromVines(2), 540));
+        }
+      },
+      onUpdate: () => {
+        springs.current[i] = { ...restState(), y: dropState.y, dragging: true };
+        drawSignRef.current(i);
+      },
+      onComplete: () => {
+        droppingIndexRef.current = -1;
+        delete el.dataset.gothicDropping;
+        springs.current[i] = restState();
+        drawSignRef.current(i);
+        onDropDoneRef.current?.();
+      },
+    });
+
+    return () => {
+      tween.kill();
+      for (const t of petalTimers) clearTimeout(t);
+      if (droppingIndexRef.current === i) droppingIndexRef.current = -1;
+      delete el.dataset.gothicDropping;
+      springs.current[i] = restState();
+      drawSignRef.current(i);
+    };
+  }, [gothic, gothicDropDateId, gothicDropIndex]);
+
   // A newly chosen sign gets a little swing so selection feels physical.
+  // Read gothicDropDateId via a ref so clearing it after the drop finishes never kicks a post-drop bounce.
+  const gothicDropDateIdRef = useRef(gothicDropDateId);
+  gothicDropDateIdRef.current = gothicDropDateId;
+  const selectedHeroId = heroDates[selectedIndex]?.id;
   useEffect(() => {
     if ((anime && window.innerWidth >= 900) || gothic) {
       const rail = railRef.current;
@@ -583,11 +713,12 @@ export function HangingSignsHero({
       }
     }
     if (reducedMotionRef.current || heldRef.current) return;
+    if (gothic && (droppingIndexRef.current === selectedIndex || gothicDropDateIdRef.current === selectedHeroId)) return;
     const s = springs.current[selectedIndex];
     if (!s || s.dragging) return;
     springs.current[selectedIndex] = { ...s, vy: s.vy - 220, vr: s.vr + 40 };
     ensureLoopRef.current();
-  }, [selectedIndex, anime, gothic]);
+  }, [selectedIndex, anime, gothic, selectedHeroId]);
 
   function kick(i: number, vx: number, vy: number) {
     if (gothic && gothicReducedMotion()) return;

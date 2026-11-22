@@ -35,11 +35,16 @@ class FakeAudioContext {
   destination = new FakeNode();
   sources: FakeNode[] = [];
   compressors: FakeNode[] = [];
+  convolvers: FakeNode[] = [];
   decoded = {};
   constructor() { FakeAudioContext.instances.push(this); }
   createGain() { return new FakeNode(); }
   createBiquadFilter() { return new FakeNode(); }
-  createConvolver() { return new FakeNode(); }
+  createConvolver() {
+    const node = new FakeNode();
+    this.convolvers.push(node);
+    return node;
+  }
   createDynamicsCompressor() {
     const node = new FakeNode();
     this.compressors.push(node);
@@ -362,4 +367,15 @@ it('stretches the intro bed across 10 s (wind from 0, motif at 0.95 s beat from 
   expect(starts.some((s) => Math.abs(s - 8.4) < 0.01)).toBe(true);
   expect(starts.some((s) => Math.abs(s - (0.6 + 9 * 0.95)) < 0.01)).toBe(true);
   expect(Math.max(...stops)).toBeGreaterThanOrEqual(10);
+});
+
+it('defers building the 3.2 s hall convolver buffer off the first pointerdown gesture', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  expect(ctx().convolvers).toHaveLength(1);
+  // Synchronous unlock must not block the gesture frame with hall impulse generation.
+  expect(ctx().convolvers[0].buffer).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ctx().convolvers[0].buffer).toBeDefined();
 });
