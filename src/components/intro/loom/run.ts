@@ -956,51 +956,6 @@ export function runLoomIntro(o: {
       maxSpread: LOOM.maxSpread,
     });
 
-    // Ensure no board cell inside the moon window opens before 4.0 s, and that the board covers the moon
-    // as one smooth top-down feathered front (never scattered rectangles).
-    if (painting && boardBoxes.length > 0) {
-      const moonCoverR = moon.r * 1.05;
-      const yTopMoon = moon.y - moonCoverR;
-      let overlapBox: RectBox | null = null;
-      for (const b of boardBoxes) {
-        if (b.x1 >= moon.x - moonCoverR && b.x0 <= moon.x + moonCoverR && b.y1 > yTopMoon && b.y0 < moon.y + moonCoverR) {
-          overlapBox = b;
-          break;
-        }
-      }
-      if (overlapBox) {
-        const yBot = Math.max(yTopMoon + 20, overlapBox.y1);
-        const spanY = yBot - yTopMoon;
-        const halfW = Math.max(60, (overlapBox.x1 - overlapBox.x0) * 0.5);
-        const blendBand = 14;
-        const gx0 = Math.max(0, Math.floor(overlapBox.x0 / cell));
-        const gx1 = Math.min(weave.gw - 1, Math.ceil(overlapBox.x1 / cell));
-        const gy0 = Math.max(0, Math.floor((yTopMoon - blendBand) / cell));
-        const gy1 = Math.min(weave.gh - 1, Math.ceil(overlapBox.y1 / cell));
-        for (let gy = gy0; gy <= gy1; gy++) {
-          const cy = (gy + 0.5) * cell;
-          if (cy < overlapBox.y0 || cy > overlapBox.y1) continue;
-          const row = gy * weave.gw;
-          const fy = Math.min(1, Math.max(0, (cy - yTopMoon) / spanY));
-          for (let gx = gx0; gx <= gx1; gx++) {
-            const cx = (gx + 0.5) * cell;
-            if (cx < overlapBox.x0 || cx > overlapBox.x1) continue;
-            const idx = row + gx;
-            if (!Number.isFinite(weave.T[idx])) continue;
-            const dxNorm = (cx - moon.x) / halfW;
-            const frontT = 4.25 + fy * 0.85 + 0.04 * dxNorm * dxNorm;
-            if (cy >= yTopMoon) {
-              weave.T[idx] = frontT;
-              weave.D[idx] = 0.5;
-            } else {
-              const u = Math.min(1, Math.max(0, (cy - (yTopMoon - blendBand)) / blendBand));
-              const smoothU = u * u * (3 - 2 * u);
-              weave.T[idx] = Math.max(weave.T[idx], weave.T[idx] * (1 - smoothU) + frontT * smoothU);
-            }
-          }
-        }
-      }
-    }
 
     const ribbonPath = activeLease?.ribbonPath ?? null;
     const ribbonMetrics = measureRibbonMetrics(ribbonPath, activeLease?.ribbonViewport ?? null, w);

@@ -1000,7 +1000,7 @@ describe('loom intro orchestration and integration', () => {
     lease.release();
   });
 
-  it('passes the painting image to the renderer so the full moon renders over overlapping board rects until board T arrives', async () => {
+  it('passes the painting image to the renderer so the full moon shows through the board until its line weaves it', async () => {
     setupHeroTarget();
     const img = setupPaintingImg();
     // Place board directly overlapping the upper half of the moon
@@ -1029,18 +1029,69 @@ describe('loom intro orchestration and integration', () => {
     const scene = fake.scenes[0];
     expect(scene.painting?.image).toBe(img);
 
-    // Moon center is around y ≈ 367: upper moon (y = 350) overlaps board (<= 380) -> must have finite board T >= 4.0 so board weaves over it ONLY after 4.0 s
-    // Lower moon (y = 390) is outside board (> 380) -> walled (T = Infinity) so moon shines through its own window
+    // Moon center is around y ≈ 367: upper moon (y = 350) overlaps the board (<= 380), so the board weaves over it (finite T);
+    // lower moon (y = 390) is outside the board (> 380), walled (T = Infinity), so the moon shines through its own window.
     const { gw, cell, T } = scene.weave;
     const gx = Math.floor(scene.moon.x / cell);
     const upperY = Math.floor((scene.moon.y - 10) / cell);
     const lowerY = Math.floor((scene.moon.y + 20) / cell);
     expect(Number.isFinite(T[upperY * gw + gx])).toBe(true);
-    expect(T[upperY * gw + gx]).toBeGreaterThanOrEqual(4.0);
     expect(T[lowerY * gw + gx]).toBe(Infinity);
-    // Board cells overlapping the moon form a monotonic top-down feathered front
-    const topMoonY = Math.floor((scene.moon.y - scene.moon.r * 0.8) / cell);
-    expect(T[upperY * gw + gx]).toBeGreaterThanOrEqual(T[topMoonY * gw + gx]);
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('does not open board cells over the moon before the board line passes them', async () => {
+    setupHeroTarget();
+    setupPaintingImg();
+    // Place board overlapping the upper moon (moon center ~ (189, 367), r ~ 38 -> yTopMoon ~ 327)
+    const selSlot = getNode('.hang-slot.is-selected');
+    selSlot.rect = { x: 40, y: 80, left: 40, top: 80, width: 310, height: 300, right: 350, bottom: 380 };
+    const selSign = getNode('sel-sign');
+    selSign.rect = { x: 40, y: 120, left: 40, top: 120, width: 310, height: 260, right: 350, bottom: 380 };
+    selSlot.querySelector = (s: string) => (s === '.sign' ? selSign : null);
+
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    const scene = fake.scenes[0];
+    const bang = scene.strands.find((s) => s.name === 'bang')!;
+    expect(bang).toBeTruthy();
+
+    // Find the earliest time any drawn board segment enters a cell near the left side at y = 340
+    // In spec order, the clockwise loop visits top -> right -> bottom (R-to-L) -> left (B-to-T),
+    // so the left side around (44, 340) is reached late (> 4.7 s), never opened early at 4.25 s by the top-down front override.
+    const { gw, cell, T } = scene.weave;
+    const leftEdgeGx = Math.floor(44 / cell);
+    const leftEdgeGy = Math.floor(340 / cell);
+    // Find actual time the board line passes near (44, 340)
+    let lineAtLeft = Infinity;
+    for (const p of [bang.main, ...bang.children]) {
+      for (let i = 0; i < p.kinds.length; i++) {
+        if (p.kinds[i] !== 2) continue;
+        const ax = p.pts[2 * i], ay = p.pts[2 * i + 1];
+        const bx = p.pts[2 * i + 2], by = p.pts[2 * i + 3];
+        if (Math.min(ax, bx) <= 50 && Math.max(ay, by) >= 335 && Math.min(ay, by) <= 345) {
+          lineAtLeft = Math.min(lineAtLeft, p.tt[i]);
+        }
+      }
+    }
+    expect(Number.isFinite(lineAtLeft)).toBe(true);
+    expect(lineAtLeft).toBeGreaterThan(4.6);
+    expect(T[leftEdgeGy * gw + leftEdgeGx]).toBeGreaterThanOrEqual(lineAtLeft - 0.05);
 
     ctrl.dispose();
     lease.release();

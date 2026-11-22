@@ -213,49 +213,74 @@ function centerX(chains: Chain[]): number {
 }
 
 describe('loom DOM routes', () => {
-  it('board: weaves top-down — strings and top rail first, sides and text in reading order, bottom edge last, then peek', () => {
-    const { parts, tags } = boardParts();
-    const r = boardRoute(parts);
-    expect(r.name).toBe('bang');
-    expect(r.start).toBeNull();
-    // Both hanging vines go downward first
-    expect(r.main[0][0][1]).toBeLessThan(r.main[0].at(-1)![1]);
-    expect(r.main[1][0][1]).toBeLessThan(r.main[1].at(-1)![1]);
-    // Top rail follows the vines (all points near top y = 150)
-    const topRail = r.main[2];
-    expect(topRail.every((p) => Math.abs(p[1] - 150) < 1)).toBe(true);
-    // Sides go top-to-bottom before the bottom edge
-    const side1 = r.main[3];
-    const side2 = r.main[4];
-    expect(side1[0][1]).toBeLessThan(side1.at(-1)![1]);
-    expect(side2[0][1]).toBeLessThan(side2.at(-1)![1]);
-    // Bottom edge (y = 330) comes after both sides, right before peek
-    const bottomEdge = r.main.at(-2)!;
-    expect(bottomEdge.every((p) => Math.abs(p[1] - 330) < 1)).toBe(true);
-    // Peek board is last
-    expect(r.main.at(-1)![0][0]).toBeGreaterThanOrEqual(370);
-    // Text lines + button stay in reading order
-    expect(childTexts(r, tags)).toEqual(['date', 'status', 'title', 'note1', 'note2', 'button']);
-    for (const k of ['corners', 'rings', 'thorns']) {
-      expect(hasChildFrom(r, tags, k), k).toBe(true);
-    }
-    // Inner frame is included and its bottom edge (y ≈ 324) is scheduled late (with the bottom edge, not at the top)
-    const innerBottomCluster = r.children.find((cl) =>
-      cl.chains.some((ch) => ch.length >= 2 && ch.every((p) => Math.abs(p[1] - 324) < 1.5)),
-    );
-    expect(innerBottomCluster).toBeTruthy();
-    expect(innerBottomCluster!.at).toBeGreaterThanOrEqual(0.55);
-    for (let i = 1; i < r.children.length; i++) {
-      expect(r.children[i].at).toBeGreaterThanOrEqual(r.children[i - 1].at);
-    }
-  });
-
   it('board: handles the empty board cleanly with no peek', () => {
     const { parts } = boardParts();
     const r = boardRoute({ ...parts, peek: [], textLines: parts.textLines.slice(2, 4) });
     expect(r.main[0][0][1]).toBeLessThan(r.main[0].at(-1)![1]);
-    // Last chain is the bottom edge (y = 330)
-    expect(r.main.at(-1)!.every((p) => Math.abs(p[1] - 330) < 1)).toBe(true);
+    // With no peek, the right vine climbing back up is the last chain
+    expect(r.main.at(-1)![0][0]).toBeCloseTo(VINE_RX, 1);
+    expect(r.main.at(-1)![0][1]).toBeGreaterThan(r.main.at(-1)!.at(-1)![1]);
+  });
+
+  it('weaves the board in spec §9 order: left vine down, frame loop, right vine up, then the peek', () => {
+    const { parts, tags } = boardParts();
+    const r = boardRoute(parts);
+    expect(r.name).toBe('bang');
+    expect(r.start).toBeNull();
+    expect(r.main).toHaveLength(4);
+
+    // 1. Left vine downward
+    const vineL = r.main[0];
+    expect(vineL[0][0]).toBeCloseTo(VINE_LX, 1);
+    expect(vineL[0][1]).toBeLessThan(vineL.at(-1)![1]);
+
+    // 2. Outer frame as one clockwise loop starting and closing where the left vine meets the top rail
+    const frameLoop = r.main[1];
+    expect(frameLoop[0][0]).toBeCloseTo(VINE_LX, 1);
+    expect(frameLoop[0][1]).toBeCloseTo(150, 1);
+    expect(frameLoop.at(-1)![0]).toBeCloseTo(frameLoop[0][0], 1);
+    expect(frameLoop.at(-1)![1]).toBeCloseTo(frameLoop[0][1], 1);
+    // Clockwise vertex sequence: top-right (340,150) -> bottom-right (340,330) -> bottom-left (50,330) -> top-left (50,150)
+    const idxOf = (x: number, y: number) => frameLoop.findIndex((p) => Math.hypot(p[0] - x, p[1] - y) < 1);
+    const iTR = idxOf(340, 150);
+    const iBR = idxOf(340, 330);
+    const iBL = idxOf(50, 330);
+    const iTL = idxOf(50, 150);
+    expect(iTR).toBeGreaterThan(0);
+    expect(iBR).toBeGreaterThan(iTR);
+    expect(iBL).toBeGreaterThan(iBR);
+    expect(iTL).toBeGreaterThan(iBL);
+
+    // 3. Right vine upward: first point is lower on screen than its last
+    const vineR = r.main[2];
+    expect(vineR[0][0]).toBeCloseTo(VINE_RX, 1);
+    expect(vineR[0][1]).toBeGreaterThan(vineR.at(-1)![1]);
+
+    // 4. Peek edge last
+    expect(r.main[3][0][0]).toBeGreaterThanOrEqual(370);
+
+    // Spatial details (corners, rings, thorns) attached
+    for (const k of ['corners', 'rings', 'thorns']) {
+      expect(hasChildFrom(r, tags, k), k).toBe(true);
+    }
+
+    // Inner frame edges open with the outer edges they line (top -> right -> bottom -> left)
+    const findInnerAt = (pred: (ch: Chain) => boolean) =>
+      r.children.find((cl) => cl.chains.some((ch) => ch.length >= 2 && pred(ch)))?.at;
+    const innerTopAt = findInnerAt((ch) => ch.every((p) => Math.abs(p[1] - 156) < 1) && ch[0][0] < ch.at(-1)![0] && ch.at(-1)![0] > 300);
+    const innerRightAt = findInnerAt((ch) => ch.every((p) => Math.abs(p[0] - 332) < 1) && ch[0][1] < ch.at(-1)![1]);
+    const innerBottomAt = findInnerAt((ch) => ch.every((p) => Math.abs(p[1] - 324) < 1) && ch[0][0] > ch.at(-1)![0]);
+    const innerLeftAt = findInnerAt((ch) => ch.every((p) => Math.abs(p[0] - 58) < 1) && ch[0][1] > ch.at(-1)![1]);
+    expect(innerTopAt).toBeDefined();
+    expect(innerRightAt).toBeGreaterThan(innerTopAt!);
+    expect(innerBottomAt).toBeGreaterThan(innerRightAt!);
+    expect(innerLeftAt).toBeGreaterThan(innerBottomAt!);
+
+    // Text lines + button follow in reading order across the frame-loop window
+    expect(childTexts(r, tags)).toEqual(['date', 'status', 'title', 'note1', 'note2', 'button']);
+    for (let i = 1; i < r.children.length; i++) {
+      expect(r.children[i].at).toBeGreaterThanOrEqual(r.children[i - 1].at);
+    }
   });
 
   it('writes every line, diacritics included, and falls back to box outline for emoji or blank glyphs', () => {

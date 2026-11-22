@@ -224,112 +224,129 @@ function rectLoopChain(left: number, top: number, width: number, height: number)
   ];
 }
 
-/** Split a closed rectangular frame chain into top rail, left side (down), right side (down), and bottom edge. */
-function splitRectFrameTopDown(frame: Chain): {
-  topEdge: Chain;
-  leftSide: Chain;
-  rightSide: Chain;
-  bottomEdge: Chain;
-  minY: number;
-  maxY: number;
-} | null {
-  if (frame.length < 4) return null;
-  const { minX, maxX, minY, maxY } = chainBounds(frame);
-  const w = maxX - minX;
-  const h = maxY - minY;
-  if (!(w > 1 && h > 1)) return null;
+/** Split a closed polyline into straight/smooth edges at sharp corners (> 60 deg turn), with cumulative arc-length starts. */
+function splitLoopAtCorners(loop: Chain): { edge: Chain; startOffset: number; dir: Pt }[] {
+  if (loop.length < 2) return [];
+  const edges: { edge: Chain; startOffset: number; dir: Pt }[] = [];
+  let cur: Chain = [loop[0]];
+  let curStart = 0;
+  let acc = 0;
+  let prevDir: Pt | null = null;
 
-  const eps = Math.max(1.5, Math.min(w, h) * 0.04);
-  const topPts: Pt[] = [];
-  const botPts: Pt[] = [];
-  const leftPts: Pt[] = [];
-  const rightPts: Pt[] = [];
-
-  for (const pt of frame) {
-    const [x, y] = pt;
-    if (Math.abs(y - minY) <= eps) topPts.push(pt);
-    if (Math.abs(y - maxY) <= eps) botPts.push(pt);
-    if (Math.abs(x - minX) <= eps) leftPts.push(pt);
-    if (Math.abs(x - maxX) <= eps) rightPts.push(pt);
-  }
-
-  const dedupSorted = (pts: Pt[], axis: 0 | 1): Chain => {
-    const sorted = pts.slice().sort((a, b) => a[axis] - b[axis]);
-    const out: Chain = [];
-    for (const p of sorted) {
-      if (!out.length || dist(out[out.length - 1], p) > 0.25) out.push(p);
-    }
-    return out;
+  const unitDir = (ch: Chain): Pt => {
+    const dx = ch[ch.length - 1][0] - ch[0][0];
+    const dy = ch[ch.length - 1][1] - ch[0][1];
+    const len = Math.hypot(dx, dy);
+    return len > 1e-6 ? [dx / len, dy / len] : [1, 0];
   };
 
-  let topEdge = dedupSorted(topPts, 0);
-  let leftSide = dedupSorted(leftPts, 1);
-  let rightSide = dedupSorted(rightPts, 1);
-  let bottomEdge = dedupSorted(botPts, 0);
-
-  if (topEdge.length < 2) topEdge = [[minX, minY], [maxX, minY]];
-  if (leftSide.length < 2) leftSide = [[minX, minY], [minX, maxY]];
-  if (rightSide.length < 2) rightSide = [[maxX, minY], [maxX, maxY]];
-  if (bottomEdge.length < 2) bottomEdge = [[minX, maxY], [maxX, maxY]];
-
-  return { topEdge, leftSide, rightSide, bottomEdge, minY, maxY };
+  for (let i = 1; i < loop.length; i++) {
+    const a = loop[i - 1];
+    const b = loop[i];
+    const segLen = dist(a, b);
+    if (segLen < 1e-4) continue;
+    const segDir: Pt = [(b[0] - a[0]) / segLen, (b[1] - a[1]) / segLen];
+    if (prevDir && prevDir[0] * segDir[0] + prevDir[1] * segDir[1] < 0.5 && cur.length >= 2) {
+      edges.push({ edge: cur, startOffset: curStart, dir: unitDir(cur) });
+      cur = [a, b];
+      curStart = acc;
+    } else {
+      cur.push(b);
+    }
+    prevDir = segDir;
+    acc += segLen;
+  }
+  if (cur.length >= 2) {
+    edges.push({ edge: cur, startOffset: curStart, dir: unitDir(cur) });
+  }
+  return edges;
 }
 
 /**
- * Pure composer for the hanging date board (`bang`), woven strictly top-down:
- * Main: left vine down -> right vine down -> top rail -> left side down -> right side down -> bottom edge last -> peek board edge.
- * Children: thorns, rings, corners, inner frame edges matched top-down, text lines in reading order, and button box + label.
+ * Pure composer for the hanging date board (`bang`), in spec §9 order (Jue's pick, 22/11):
+ * left vine down -> outer frame clockwise from the left vine -> right vine upward -> peek board edge.
  */
 export function boardRoute(p: BoardParts): StrandRoute {
   const vineL = nonEmpty(p.vineL)
     .map((c) => orientVertical(c, 'down'))
     .sort((a, b) => a[0][1] - b[0][1]);
-  const vineR = nonEmpty(p.vineR)
-    .map((c) => orientVertical(c, 'down'))
-    .sort((a, b) => a[0][1] - b[0][1]);
 
-  const outerSplit = p.frameOuter.length >= 4 ? splitRectFrameTopDown(p.frameOuter) : null;
+  const leftAnchor: Pt | null = vineL.length
+    ? vineL[vineL.length - 1][vineL[vineL.length - 1].length - 1]
+    : p.frameOuter.length >= 3
+    ? (() => {
+        const b = chainBounds(p.frameOuter);
+        return [b.minX, b.minY] as Pt;
+      })()
+    : null;
+
+  const frameOuter =
+    p.frameOuter.length >= 3 && leftAnchor
+      ? rotateClosedChain(p.frameOuter, leftAnchor, true)
+      : p.frameOuter.length >= 2
+      ? p.frameOuter
+      : [];
+
+  const vineR = nonEmpty(p.vineR)
+    .map((c) => orientVertical(c, 'up'))
+    .sort((a, b) => b[0][1] - a[0][1]);
+
+  const peekAnchor: Pt = vineR.length
+    ? vineR[vineR.length - 1][vineR[vineR.length - 1].length - 1]
+    : frameOuter.length
+    ? frameOuter[frameOuter.length - 1]
+    : [0, 0];
+  const peek = nonEmpty(p.peek).length ? orderWalk(nonEmpty(p.peek), peekAnchor) : [];
 
   const main: Chain[] = [];
   main.push(...vineL);
+  const frameIndex = main.length;
+  if (frameOuter.length >= 2) main.push(frameOuter);
   main.push(...vineR);
-
-  const topIndex = main.length;
-  let sidesStartIndex = main.length;
-  let bottomIndex = main.length;
-
-  if (outerSplit) {
-    main.push(outerSplit.topEdge);
-    sidesStartIndex = main.length;
-    main.push(outerSplit.leftSide);
-    main.push(outerSplit.rightSide);
-    bottomIndex = main.length;
-    main.push(outerSplit.bottomEdge);
-  } else if (p.frameOuter.length >= 2) {
-    main.push(p.frameOuter);
-    bottomIndex = main.length - 1;
-  }
-
-  const peekAnchor: Pt = main.length ? main[main.length - 1][main[main.length - 1].length - 1] : [0, 0];
-  const peek = nonEmpty(p.peek).length ? orderWalk(nonEmpty(p.peek), peekAnchor) : [];
   main.push(...peek);
 
   const { offsets, total } = cumulativeOffsets(main);
-  const atOf = (idx: number): number => (total > 0 && idx < offsets.length ? offsets[idx] / total : 0);
-  const topStartAt = atOf(topIndex);
-  const sidesStartAt = atOf(sidesStartIndex);
-  const bottomStartAt = atOf(bottomIndex);
+  const frameBaseOffset = frameIndex < offsets.length ? offsets[frameIndex] : 0;
+  const frameStartAt = total > 0 && frameOuter.length >= 2 ? frameBaseOffset / total : 0;
+  const frameLen = frameOuter.length >= 2 ? chainLength(frameOuter) : 0;
+  const frameEndAt = total > 0 ? (frameBaseOffset + frameLen) / total : 1;
+  const frameSpan = Math.max(0.05, frameEndAt - frameStartAt);
 
   const children: { at: number; chains: Chain[] }[] = [];
 
-  // Split inner frame top-down so its bottom edge never races across the moon early
-  const innerSplit = p.frameInner.length >= 4 ? splitRectFrameTopDown(p.frameInner) : null;
-  if (innerSplit) {
-    children.push({ at: topStartAt, chains: [innerSplit.topEdge] });
-    children.push({ at: sidesStartAt, chains: [innerSplit.leftSide, innerSplit.rightSide] });
-    children.push({ at: bottomStartAt, chains: [innerSplit.bottomEdge] });
+  // Open each inner-frame edge with the outer edge it lines, following the same clockwise loop
+  if (p.frameInner.length >= 3 && frameOuter.length >= 3 && leftAnchor) {
+    const innerLoop = rotateClosedChain(p.frameInner, leftAnchor, true);
+    const outerEdges = splitLoopAtCorners(frameOuter);
+    const innerEdges = splitLoopAtCorners(innerLoop);
+    if (outerEdges.length > 0 && innerEdges.length > 0) {
+      if (innerEdges.length === outerEdges.length) {
+        for (let i = 0; i < innerEdges.length; i++) {
+          const at = total > 0 ? (frameBaseOffset + outerEdges[i].startOffset) / total : frameStartAt;
+          children.push({ at, chains: [innerEdges[i].edge] });
+        }
+      } else {
+        let outerCursor = 0;
+        for (const ie of innerEdges) {
+          let matched = outerCursor;
+          for (let j = outerCursor; j < outerEdges.length; j++) {
+            const dot = ie.dir[0] * outerEdges[j].dir[0] + ie.dir[1] * outerEdges[j].dir[1];
+            if (dot > 0.7) {
+              matched = j;
+              outerCursor = j + 1;
+              break;
+            }
+          }
+          const ref = outerEdges[Math.min(matched, outerEdges.length - 1)];
+          const at = total > 0 ? (frameBaseOffset + ref.startOffset) / total : frameStartAt;
+          children.push({ at, chains: [ie.edge] });
+        }
+      }
+    } else {
+      children.push({ at: frameStartAt, chains: [innerLoop] });
+    }
   } else if (p.frameInner.length >= 2) {
-    children.push({ at: bottomStartAt, chains: [p.frameInner] });
+    children.push({ at: frameStartAt, chains: [p.frameInner] });
   }
 
   const spatialDetails = [...nonEmpty(p.thorns), ...nonEmpty(p.rings), ...nonEmpty(p.corners)];
@@ -351,9 +368,8 @@ export function boardRoute(p: BoardParts): StrandRoute {
     if (btnChains.length) textGroups.push(btnChains);
   }
 
-  // Schedule text & button top-to-bottom across the sides window, keeping reading order and leaving bottom edge last
-  const textStart = Math.min(0.92, sidesStartAt + 0.02);
-  const textEnd = Math.max(textStart, Math.min(0.95, bottomStartAt - 0.02));
+  const textStart = Math.min(0.95, frameStartAt + frameSpan * 0.08);
+  const textEnd = Math.min(0.98, frameStartAt + frameSpan * 0.78);
   const count = textGroups.length;
   for (let i = 0; i < count; i++) {
     const u = count === 1 ? 0.5 : i / (count - 1);

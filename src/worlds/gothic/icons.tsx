@@ -26,7 +26,17 @@ export const gothicIcons = {
   'tab-calendar': () => svg(<path d="M4.5 6.5h2m4 0h3m4 0h2v13h-15v-13m0 4h15M8.5 4v4m7-4v4" />),
   'tab-scrapbook': () => svg(<path d="M5 4.5h11.5l2.5 2.5v12.5H5zM9 4.5v15" />),
   'tab-couple': heart,
-  'tab-theme': () => svg(<><path d="M12 3.5 20 12l-8 8.5L4 12z" /><circle cx="12" cy="12" r="2.2" /></>),
+  // A small rose (Jue's pick, 22/11): cupped bloom, inner spiral, curved stem, one leaf.
+  'tab-theme': () => svg(
+    <>
+      <path d="M7.3 6.2C8.5 3.3 15.5 3.3 16.7 6.2" />
+      <path d="M6.0 6.8C5.2 10.1 7.1 13.8 12.0 14.1" />
+      <path d="M18.0 6.8C18.8 10.1 16.9 13.8 12.0 14.1" />
+      <path d="M12.0 8.5C12.9 8.6 12.9 9.9 11.9 10.0C10.7 10.1 10.0 9.1 10.1 8.1C10.2 6.7 11.4 5.9 12.7 6.1C14.3 6.3 15.1 7.7 14.8 9.3C14.4 11.0 12.8 11.9 11.0 11.6C9.6 11.3 8.8 10.1 8.8 8.7" />
+      <path d="M12.0 14.1C11.7 16.4 11.1 18.4 11.5 20.6" />
+      <path d="M11.7 17.5C14.0 17.8 16.2 17.0 17.4 15.0C15.2 14.7 13.0 15.6 11.7 17.5" />
+    </>,
+  ),
   plus: () => svg(<><path d={roseRing} /><path d="M12 7.5c2.3 2.2 3.8 3.6 3.8 5.4a3.8 3.8 0 0 1-7.6 0c0-1.8 1.5-3.2 3.8-5.4zM12 8.5q-1 4 1.5 6" /></>),
   // A UI dismiss mark must read as "close": a thin X of two curved thorn branches (an affordance, not an ornament).
   close: () => svg(<path d="M6.5 6.5Q11 11.5 17.5 17.5M17.5 6.5Q12.5 11 6.5 17.5M9 9.6l-1.9.5M15 9.6l.5-1.9" />),
