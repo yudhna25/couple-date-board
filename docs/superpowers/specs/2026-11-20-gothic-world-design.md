@@ -619,6 +619,25 @@ Mock đã duyệt: `docs/superpowers/mocks/2026-11-21-gothic-ribbon/velvet.html`
 
 Không màu điểm trên ruy-băng: chỉ đen, trắng và bạc trăng.
 
+## 9c. Sửa sau khi Jue thử trên iPhone 16 Pro Max (23/11)
+
+Jue thử bản build 63582ca qua link tạm: bảng dệt đúng thứ tự, mọi thứ mượt. Jue yêu cầu bốn thay đổi. Mục này thay các chỗ tương ứng ở §9, §9a và §9b.
+
+**1. Intro chậm lại, khoảng 15 giây** (Jue chọn 15 giây). Mọi nhịp ở §9 giãn đều 1,5 lần: số giây trong bảng kịch bản §9 là nhịp gốc, thời gian thật bằng nhịp gốc × 1,5. Intro kết thúc ở 10,2 × 1,5 ≈ 15,3 s. Âm thanh "Intro" giãn theo cùng hệ số: chuông, giai điệu, hợp âm lúc nhung hiện và lúc tắt dần đều rơi đúng nhịp đã giãn. Phần chờ tải trước khi intro bắt đầu (tối đa 2,5 s) không đổi. Chạm để bỏ qua, "Xem lại intro" và giảm chuyển động giữ như §9.
+
+**2. Sợi dệt chi tiết hơn** (Jue chọn cả bốn, thay giới hạn "quầng ≤ 3 px" cũ cho dải chính):
+- *Sợi xoắn.* Mỗi dải chính là ba sợi bạc xoắn vào nhau như chỉ thật, khoảng 9 px một vòng xoắn, sợi nằm trước sáng hơn sợi nằm sau. Dải chính rộng khoảng 9 px (quầng tới khoảng 4,5 px mỗi bên) để nhìn rõ trên điện thoại. Sợi con là hai sợi xoắn, mảnh hơn. Biểu tượng nhỏ dưới 32 px giữ nét mảnh như cũ.
+- *Bụi sáng.* Sau đầu mỗi dải chính rắc bụi bạc li ti: hạt rơi nhẹ, trôi một chút, lấp lánh rồi tắt trong khoảng 1,1–1,8 s (nhịp gốc).
+- *Đầu sợi.* Đầu mỗi dải chính là một đốm sáng tròn: lõi trắng, viền bạc, quầng mềm, thở nhẹ. Đốm bắn ra tia lửa nhỏ (chấm sáng, không có vạch) về phía sau, rơi nhẹ rồi tắt. Đốm và quầng tròn hẳn: không tia hình chữ thập, không sao bốn cánh, không vệt loé ống kính.
+- *Vệt nguội.* Sau đầu sợi, vệt sáng nguội dần từ trắng sang bạc trăng rồi sang màu mực (xám xanh tối) trong khoảng 2,4 s (nhịp gốc), thay cho "phai trong khoảng 0,8–1,1 s" ở §9 và §9a. Vệt nguội không được làm loá tranh đang hiện ra.
+- Hiệu năng giữ như §9a và mục 12. Nếu vượt ngân sách, giảm bụi trước, rồi tới tia lửa; không bỏ nét nào.
+
+**3. Ruy-băng không bao giờ tự đứng yên.** Lỗi Jue gặp: ruy-băng đo tốc độ khung hình một lần trong giây đầu tiên nó vẽ. Giây ấy hay trùng lúc trang đang tải hoặc lúc intro đang dệt (hoặc iPhone đang ở chế độ Nguồn điện thấp, 30 khung/s), nên đo ra chậm và ruy-băng đứng yên luôn tới khi tải lại trang. Sửa:
+- Máy chậm thì ruy-băng nhung vẫn chạy, chỉ vẽ thưa khung hơn (như chế độ nhẹ của điện thoại). Chỉ giảm chuyển động mới làm ruy-băng đứng yên.
+- Mất ngữ cảnh WebGL (iOS hay làm vậy khi tab nằm nền lâu) thì chỉ tạm hiện bản SVG tĩnh, rồi dựng lại ruy-băng WebGL khi trang hiện lại hoặc khi trình duyệt trả ngữ cảnh. Không đứng yên vĩnh viễn.
+
+**4. Vị trí ruy-băng trang chủ** (chờ Jue duyệt ảnh thử `ribbon-under-feet.jpg`, 23/11). Ruy-băng hạ xuống dưới chân hai nhân vật, vẫn chéo từ dưới trái lên trên phải, và vẫn nằm trên tên hai bạn. Giữa vạt váy và tên hiện không đủ chỗ cho ruy-băng (trên máy 430 px gần như không còn khe nào), nên tên, đường kẻ và nút "Xem hành trình" hạ xuống đúng bằng phần thiếu, còn tranh giữ nguyên cỡ và chỗ. Ruy-băng chạy thoải ở giữa (dưới vạt váy và trên tên), dốc hơn ở hai đầu. Intro dệt ruy-băng theo đúng đường mới.
+
 ## 10. Cách làm trong code (cách A)
 
 - **Thư mục world:** `src/worlds/gothic/` gồm `world.ts`, `skin.css`, `ui.tsx`, `icons.tsx`, `frame.tsx`. Đăng ký vào `src/worlds/index.ts` và `src/worlds/ui.tsx` tại các dấu `@world-imports` và `@world-list`.
