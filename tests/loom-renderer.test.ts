@@ -213,21 +213,19 @@ describe('loom renderer geometry and lifecycle', () => {
     expect(createLoomRenderer(fakeCanvas)).toBeNull();
   });
 
-  it('probes WebGL2 on a throwaway canvas before constructing three.js and returns null quietly without WebGL2', () => {
+  it('never opens a throwaway WebGL context before the real renderer (iPhone context churn, 23/11)', () => {
     glMockState.enabled = true;
     const probed: string[] = [];
     vi.stubGlobal('document', {
       createElement: vi.fn(() => ({
-        getContext: (kind: string) => {
-          probed.push(kind);
-          return kind === 'webgl' ? {} : null; // WebGL1-only device
-        },
+        getContext: (kind: string) => { probed.push(kind); return null; },
       })),
     });
     const canvas = new EventTarget() as unknown as HTMLCanvasElement;
-    expect(createLoomRenderer(canvas)).toBeNull();
-    expect(probed).toContain('webgl2');
-    expect(glMockState.ctorCalls).toBe(0);
+    const renderer = createLoomRenderer(canvas);
+    expect(probed.filter((kind) => /webgl/.test(kind))).toEqual([]);
+    expect(glMockState.ctorCalls).toBe(1);
+    renderer?.dispose();
   });
 
   it('marks lost() true on webglcontextlost and disposes every GL resource', () => {

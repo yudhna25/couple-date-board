@@ -451,3 +451,23 @@ it('defers building the 3.2 s hall convolver buffer off the first pointerdown ge
   await vi.advanceTimersByTimeAsync(1000);
   expect(ctx().convolvers[0].buffer).toBeDefined();
 });
+
+it('keeps listening past pointerdown and unlocks on a gesture Safari accepts (Jue, 23/11: no sound on iPhone)', async () => {
+  const { installAudioUnlock } = await import('@/components/gothic/sound');
+  const listeners = new Map<string, EventListener>();
+  const target = {
+    addEventListener: vi.fn((type: string, fn: EventListener) => { listeners.set(type, fn); }),
+    removeEventListener: vi.fn((type: string) => { listeners.delete(type); }),
+  };
+  const unlock = vi.fn();
+  const remove = installAudioUnlock(target as unknown as Document, unlock);
+  expect([...listeners.keys()].sort()).toEqual(['click', 'keydown', 'pointerdown', 'touchend']);
+  // iOS does not count touchstart/pointerdown as a gesture for audio: stay armed.
+  listeners.get('pointerdown')!(new Event('pointerdown'));
+  expect(unlock).toHaveBeenCalledTimes(1);
+  expect(listeners.size).toBe(4);
+  listeners.get('touchend')!(new Event('touchend'));
+  expect(unlock).toHaveBeenCalledTimes(2);
+  expect(listeners.size).toBe(0);
+  remove();
+});

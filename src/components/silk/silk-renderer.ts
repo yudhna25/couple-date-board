@@ -188,40 +188,7 @@ function makeVelvet(segments: number, width: number) {
   };
 }
 
-function probeWebGL2(canvas: HTMLCanvasElement): boolean {
-  const doc = canvas.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
-  if (doc && typeof doc.createElement === 'function') {
-    try {
-      const probe = doc.createElement('canvas');
-      const gl = probe?.getContext?.('webgl2');
-      if (!gl) return false;
-      (gl as WebGL2RenderingContext).getExtension?.('WEBGL_lose_context')?.loseContext?.();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  if (typeof canvas.getContext === 'function') {
-    try { return !!canvas.getContext('webgl2'); } catch { return false; }
-  }
-  return true;
-}
-
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
-  if (!probeWebGL2(canvas)) {
-    options.onFallback('error');
-    const noop = () => {};
-    return {
-      getFrame: (): SilkFrame | null => null,
-      setPathAndFrame: noop,
-      setFrame: noop,
-      setWeave: noop,
-      setPath: noop,
-      setReveal: noop,
-      setPaused: noop,
-      dispose: noop,
-    };
-  }
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
   const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
   const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0 };

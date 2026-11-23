@@ -213,6 +213,8 @@
   transition: none;
 }
 :root[data-art-style='gothic'] .gothic-home-stage .signwrap { touch-action: pan-x; }
+/* One board has no carousel to swipe: a sideways drag swings the sign, and vertical swipes scroll the page (Jue, 23/11). */
+:root[data-art-style='gothic'] .gothic-home-stage .sign-rail.count-1 .signwrap { touch-action: pan-y; }
 :root[data-art-style='gothic'] .gothic-home-stage .slot-strings path { stroke-width: 1.35; stroke-linejoin: round; }
 :root[data-art-style='gothic'] .gothic-static-vine { position: absolute; z-index: 2; top: 0; width: 20px; height: 70px; fill: none; stroke: var(--ink); stroke-width: 1.35; pointer-events: none; }
 :root[data-art-style='gothic'] .gothic-static-vine.l { left: 26px; }

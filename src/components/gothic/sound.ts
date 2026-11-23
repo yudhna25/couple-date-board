@@ -17,6 +17,25 @@ export function readSoundPrefs(): SoundPrefs {
   }
 }
 
+/**
+ * Arms the audio unlock on the first user gestures. iOS Safari does not count touchstart/pointerdown as a
+ * gesture that may start audio, only touchend, click and key presses; so pointerdown unlocks early on
+ * desktop but the listeners stay until one of those real activations has run. Returns a remover.
+ */
+export function installAudioUnlock(target: Pick<Document, 'addEventListener' | 'removeEventListener'>, unlock: () => void): () => void {
+  const passive = ['pointerdown'] as const;
+  const activating = ['touchend', 'click', 'keydown'] as const;
+  const onPassive = () => unlock();
+  const onActivate = () => { unlock(); remove(); };
+  function remove() {
+    for (const type of passive) target.removeEventListener(type, onPassive, true);
+    for (const type of activating) target.removeEventListener(type, onActivate, true);
+  }
+  for (const type of passive) target.addEventListener(type, onPassive, true);
+  for (const type of activating) target.addEventListener(type, onActivate, true);
+  return remove;
+}
+
 export function writeSoundPrefs(prefs: SoundPrefs): void {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* Device storage is optional. */ }
 }

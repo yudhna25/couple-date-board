@@ -179,6 +179,9 @@ it('positions a single gothic focus diamond and preserves unclipped 2px white ri
   expect(pos).toEqual({ visible: true, x: 37, y: 57 });
 
   const skin = css();
+  // Jue (23/11, phone): a single board has no carousel to swipe, so a sideways drag must swing the sign
+  // (touch-action pan-y leaves only vertical page scroll to the browser); a carousel keeps pan-x.
+  expect(skin).toMatch(/\.gothic-home-stage \.sign-rail\.count-1 \.signwrap\s*\{[^}]*touch-action:\s*pan-y/);
   // Final review (23/11): the ribbon room must move the names even when the stage content, not its
   // min-height, sets the stage height (small iPhones, landscape, a tall sign): the foot carries the room.
   expect(skin).toMatch(/\.gothic-hero-foot\s*\{[^}]*padding-top:\s*calc\(12px \+ var\(--gothic-ribbon-room, 0px\)\)/);

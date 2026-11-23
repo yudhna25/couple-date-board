@@ -1602,27 +1602,7 @@ function buildParticleGeometries(
 /**
  * Full-screen WebGL loom renderer. Returns null if WebGL is unavailable.
  */
-function probeWebGL2(canvas: HTMLCanvasElement): boolean {
-  const doc = canvas.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
-  if (doc && typeof doc.createElement === 'function') {
-    try {
-      const probe = doc.createElement('canvas');
-      const gl = probe?.getContext?.('webgl2');
-      if (!gl) return false;
-      (gl as WebGL2RenderingContext).getExtension?.('WEBGL_lose_context')?.loseContext?.();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  if (typeof canvas.getContext === 'function') {
-    try { return !!canvas.getContext('webgl2'); } catch { return false; }
-  }
-  return true;
-}
-
 export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | null {
-  if (!probeWebGL2(canvas)) return null;
   let glRenderer: THREE.WebGLRenderer;
   try {
     glRenderer = new THREE.WebGLRenderer({

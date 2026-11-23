@@ -747,23 +747,16 @@ describe('silk renderer lifecycle', () => {
     expect(doc.createElement).not.toHaveBeenCalled();
   });
 
-  it('probes WebGL2 on a throwaway canvas before constructing three.js and falls back quietly without WebGL2', async () => {
+  it('never opens a throwaway WebGL context before the real renderer (iPhone context churn, 23/11)', async () => {
     const probed: string[] = [];
-    // Simulate a WebGL1-only device (getContext('webgl2') -> null, getContext('webgl') -> truthy).
     doc.createElement = vi.fn(() => ({
-      getContext: (kind: string) => {
-        probed.push(kind);
-        return kind === 'webgl' ? {} : null;
-      },
+      getContext: (kind: string) => { probed.push(kind); return null; },
       width: 0,
       height: 0,
     }));
-    const fallback = vi.fn();
-    const { controller } = await start(fallback);
-    expect(probed).toContain('webgl2');
-    expect(gpu.instances).toHaveLength(0);
-    expect(fallback).toHaveBeenCalledOnce();
-    expect(fallback).toHaveBeenCalledWith('error');
+    const { controller } = await start(vi.fn());
+    expect(probed.filter((kind) => /webgl/.test(kind))).toEqual([]);
+    expect(gpu.instances).toHaveLength(1);
     controller.dispose();
   });
 

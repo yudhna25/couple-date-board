@@ -9,7 +9,7 @@ import { GothicBanner } from '@/components/gothic/GothicBanner';
 import { GothicFocusDiamond } from '@/components/gothic/GothicFocusDiamond';
 import { GothicLoader } from '@/components/gothic/GothicLoader';
 import { reducedMotion } from '@/components/gothic/motion';
-import { gothicSound } from '@/components/gothic/sound';
+import { gothicSound, installAudioUnlock } from '@/components/gothic/sound';
 import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
@@ -207,17 +207,7 @@ export default function CoupleDateBoardApp() {
 
   useEffect(() => {
     if (!gothic || authState !== 'authed') return;
-    const unlock = () => {
-      gothicSound.unlock();
-      remove();
-    };
-    function remove() {
-      document.removeEventListener('pointerdown', unlock, true);
-      document.removeEventListener('keydown', unlock, true);
-    }
-    document.addEventListener('pointerdown', unlock, true);
-    document.addEventListener('keydown', unlock, true);
-    return remove;
+    return installAudioUnlock(document, gothicSound.unlock);
   }, [gothic, authState]);
 
   // Signed in already? Then one request loads everything; only a guest needs the PIN gate's profiles.
