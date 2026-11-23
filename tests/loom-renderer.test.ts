@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import type { LoomScene } from '@/components/intro/loom/run';
 import { loomClock } from '@/components/intro/loom/timeline';
@@ -22,8 +23,11 @@ import {
 
 const glMockState = vi.hoisted(() => ({
   enabled: false,
+  ctorCalls: 0,
   renderCalls: 0,
   disposeCalls: 0,
+  forceContextLossCalls: 0,
+  lifecycleOrder: [] as string[],
 }));
 
 vi.mock('three', async (original) => {
@@ -34,8 +38,16 @@ vi.mock('three', async (original) => {
     setSize = vi.fn();
     autoClear = true;
     render = vi.fn(() => { glMockState.renderCalls++; });
-    dispose = vi.fn(() => { glMockState.disposeCalls++; });
+    forceContextLoss = vi.fn(() => {
+      glMockState.forceContextLossCalls++;
+      glMockState.lifecycleOrder.push('forceContextLoss');
+    });
+    dispose = vi.fn(() => {
+      glMockState.disposeCalls++;
+      glMockState.lifecycleOrder.push('dispose');
+    });
     constructor(opts?: { canvas?: HTMLCanvasElement }) {
+      glMockState.ctorCalls++;
       if (!glMockState.enabled) {
         if (!opts?.canvas?.getContext?.('webgl2') && !opts?.canvas?.getContext?.('webgl')) {
           throw new Error('No WebGL');
@@ -51,8 +63,12 @@ vi.mock('three', async (original) => {
 
 afterEach(() => {
   glMockState.enabled = false;
+  glMockState.ctorCalls = 0;
   glMockState.renderCalls = 0;
   glMockState.disposeCalls = 0;
+  glMockState.forceContextLossCalls = 0;
+  glMockState.lifecycleOrder.length = 0;
+  vi.unstubAllGlobals();
 });
 
 function makeTimedPath(pts: [number, number][], kinds: number[], tt: number[]) {
@@ -195,6 +211,23 @@ describe('loom renderer geometry and lifecycle', () => {
       removeEventListener: vi.fn(),
     } as unknown as HTMLCanvasElement;
     expect(createLoomRenderer(fakeCanvas)).toBeNull();
+  });
+
+  it('probes WebGL2 on a throwaway canvas before constructing three.js and returns null quietly without WebGL2', () => {
+    glMockState.enabled = true;
+    const probed: string[] = [];
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({
+        getContext: (kind: string) => {
+          probed.push(kind);
+          return kind === 'webgl' ? {} : null; // WebGL1-only device
+        },
+      })),
+    });
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    expect(createLoomRenderer(canvas)).toBeNull();
+    expect(probed).toContain('webgl2');
+    expect(glMockState.ctorCalls).toBe(0);
   });
 
   it('marks lost() true on webglcontextlost and disposes every GL resource', () => {
@@ -673,5 +706,46 @@ describe('loom renderer geometry and lifecycle', () => {
 
     renderer.dispose();
     addSpy.mockRestore();
+  });
+
+  it('hoists addDynSeg and addHead outside frame() so frame() allocates no per-frame closures', () => {
+    const src = readFileSync('src/components/intro/loom/renderer.ts', 'utf8');
+    const frameIdx = src.indexOf('const frame = (t: number, clock: LoomClock) => {');
+    const disposeIdx = src.indexOf('const dispose = () => {', frameIdx);
+    expect(frameIdx).toBeGreaterThan(0);
+    expect(disposeIdx).toBeGreaterThan(frameIdx);
+    const frameBody = src.slice(frameIdx, disposeIdx);
+    expect(frameBody).not.toMatch(/\b(?:const|let|var|function)\s+addDynSeg\b/);
+    expect(frameBody).not.toMatch(/\b(?:const|let|var|function)\s+addHead\b/);
+    expect(src.slice(0, frameIdx)).toMatch(/\b(?:const|function)\s+addDynSeg\b/);
+    expect(src.slice(0, frameIdx)).toMatch(/\b(?:const|function)\s+addHead\b/);
+
+    // Verify dynamic segments and heads still populate across frames after hoisting.
+    glMockState.enabled = true;
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    const addSpy = vi.spyOn(THREE.Scene.prototype, 'add');
+    const renderer = createLoomRenderer(canvas)!;
+    renderer.layout(sceneFixture());
+    const added = addSpy.mock.calls.map((c) => c[0]);
+    const dynMesh = added.find((obj: any) => obj?.isMesh && obj?.geometry?.getAttribute?.('aSideAlpha')) as THREE.Mesh | undefined;
+    const headPts = added.find((obj: any) => obj?.isPoints && obj?.geometry?.getAttribute?.('aHead')) as THREE.Points | undefined;
+    expect(dynMesh).toBeTruthy();
+    expect(headPts).toBeTruthy();
+    renderer.frame(3.2, loomClock(3.2));
+    expect(dynMesh!.geometry.drawRange.count).toBeGreaterThan(0);
+    expect(headPts!.geometry.drawRange.count).toBeGreaterThan(0);
+    renderer.dispose();
+    addSpy.mockRestore();
+  });
+
+  it('calls forceContextLoss() before dispose() so replays cannot hit the WebGL context cap', () => {
+    glMockState.enabled = true;
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    const renderer = createLoomRenderer(canvas)!;
+    renderer.layout(sceneFixture());
+    renderer.dispose();
+    expect(glMockState.forceContextLossCalls).toBe(1);
+    expect(glMockState.disposeCalls).toBe(1);
+    expect(glMockState.lifecycleOrder).toEqual(['forceContextLoss', 'dispose']);
   });
 });

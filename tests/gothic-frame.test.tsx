@@ -97,6 +97,12 @@ it('shows four rose buds, both partner choices and a named keypad for the PIN', 
   expect(html).toContain('aria-label="Xoá một số"');
 });
 
+it('orders the gothic PIN title as partner_a & partner_b, matching the home names', () => {
+  const html = render('gothic', <AuthPinGate {...pinProps} initialPartner="partner_b" />);
+  expect(html).toContain('Jue &amp; Minthư');
+  expect(html).not.toContain('Minthư &amp; Jue');
+});
+
 it('keeps 44 px targets and a visible white focus ring', () => {
   const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
   expect(css).toMatch(/min-height:\s*44px/);

@@ -556,6 +556,62 @@ describe('loom intro orchestration and integration', () => {
     lease.release();
   });
 
+  it('stops the intro wind after the fade-out when the intro ends on its own, and at once on skip', async () => {
+    setupHeroTarget();
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const introStop = vi.fn();
+    const sound = {
+      play: vi.fn((event: GothicSoundEvent): SoundHandle | null =>
+        event === 'intro' ? { stop: introStop } : null),
+    };
+    const onDone = vi.fn();
+
+    runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound,
+      now: () => Date.now(),
+      onDone,
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    // Natural completion at LOOM.end * LOOM_STRETCH (15.3 s): fade-out finishes first, then stop fires at +0.6 s.
+    await vi.advanceTimersByTimeAsync(Math.round(LOOM.end * LOOM_STRETCH * 1000) + 50);
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(introStop).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(600);
+    expect(introStop).toHaveBeenCalledOnce();
+
+    // Skip stops the intro wind immediately.
+    const skipStop = vi.fn();
+    const fake2 = makeFakeRenderer();
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake2.renderer,
+      raster: emptyRaster,
+      sound: { play: (event) => (event === 'intro' ? { stop: skipStop } : null) },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(skipStop).not.toHaveBeenCalled();
+    ctrl.skip();
+    expect(skipStop).toHaveBeenCalledOnce();
+
+    lease.release();
+  });
+
   it('completes at 15.3 s: reveal, complete, lease released with the ribbon finished', async () => {
     const hero = setupHeroTarget();
     setupPaintingImg();
@@ -669,6 +725,60 @@ describe('loom intro orchestration and integration', () => {
 
     await vi.advanceTimersByTimeAsync(15350);
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('fetches home-loom.json only when the home painting is present on screen', async () => {
+    const hero = setupHeroTarget();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const fakeNoPainting = makeFakeRenderer();
+    const assetSpy = vi.fn(async () => sampleAsset());
+
+    // Case 1: no painting in the DOM -> asset must NOT be fetched.
+    const ctrl1 = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: assetSpy,
+      renderer: () => fakeNoPainting.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fakeNoPainting.renderer.layout).toHaveBeenCalledOnce();
+    expect(assetSpy).not.toHaveBeenCalled();
+    ctrl1.dispose();
+    lease.release();
+    cleanHero?.();
+    cleanHero = undefined;
+
+    // Case 2: no painting initially (hero not mounted yet), then hero mounts with painting -> asset fetches once.
+    const fakeLatePainting = makeFakeRenderer();
+    const lateAssetSpy = vi.fn(async () => sampleAsset());
+    const ctrl2 = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease: null,
+      asset: lateAssetSpy,
+      renderer: () => fakeLatePainting.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(lateAssetSpy).not.toHaveBeenCalled();
+
+    setupPaintingImg();
+    setupHeroTarget();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lateAssetSpy).toHaveBeenCalledOnce();
+    expect(fakeLatePainting.scenes).toHaveLength(1);
+    expect(fakeLatePainting.scenes[0].painting).not.toBeNull();
+    expect(fakeLatePainting.scenes[0].strands.some((s) => s.name === 'trang')).toBe(true);
+    ctrl2.dispose();
+    expect(hero).toBeTruthy();
   });
 
   it.each(['resize', 'hide'] as const)('finishes cleanly on %s', async (trigger) => {
@@ -1284,6 +1394,191 @@ describe('loom intro orchestration and integration', () => {
         expect(path.pts[2 * i + 3]).toBeLessThanOrEqual(668);
       }
     }
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('computes loom ribbon band width from the ribbon layer width (< 600 -> 36, >= 600 -> 52), not the viewport width', async () => {
+    win.innerWidth = 1440;
+    win.innerHeight = 900;
+    win.devicePixelRatio = 1;
+
+    // Desktop viewport (1440 px), but the ribbon layer itself is 560 px wide (< 600 -> band 36, k = 36/32 = 1.125).
+    const hero = setupHeroTarget();
+    hero.ribbon.rect = { x: 440, y: 80, left: 440, top: 80, width: 560, height: 700, right: 1000, bottom: 780 };
+    // Re-register with a clean horizontal ribbon path spanning the ribbon layer [400..1040] in viewport coords.
+    cleanHero?.();
+    const weaves: (SilkWeave | null)[] = [];
+    cleanHero = registerHeroHandoff(() => ({
+      sign: hero.sign as unknown as HTMLElement,
+      strings: hero.strings as unknown as SVGSVGElement,
+      ribbon: hero.ribbon as unknown as HTMLElement,
+      points: [
+        [-40, 500, 0],
+        [140, 500, 0],
+        [280, 500, 0],
+        [420, 500, 0],
+        [600, 500, 0],
+      ],
+      hold: hero.hold,
+      weave: (w: SilkWeave | null) => { weaves.push(w); },
+    }));
+
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.scenes).toHaveLength(1);
+    expect(fake.scenes[0].ribbonViewport?.width).toBe(560);
+
+    // Advance to the exact midpoint of LOOM.form (beat 8.825 s -> clock.form = 0.5).
+    // On a horizontal path [400..1040] (L=640) with viewport [440..1000]:
+    // With band=36 (k=1.125): leftEdge=404 -> s0≈4, rightEdge=1036 -> s1≈636, formMid ≈ 320 + 55*1.125 = 381.875.
+    // With band=52 (k=1.625, viewport bug): leftEdge=388 -> s0=0, rightEdge=1052 -> s1=640, formMid ≈ 320 + 55*1.625 = 409.375.
+    await vi.advanceTimersByTimeAsync(Math.round(8.825 * LOOM_STRETCH * 1000));
+    const latestWeave = weaves.at(-1)!;
+    expect(latestWeave).toBeTruthy();
+    expect(latestWeave.form).toBeLessThan(395);
+    expect(latestWeave.form).toBeGreaterThan(370);
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('weaves the shipped home-loom.json painting by beat 6.1 and both bars by beat 9.85 on 390x844 (spec §12)', async () => {
+    const shippedAsset: LoomAsset = JSON.parse(readFileSync('public/worlds/gothic/home-loom.json', 'utf8'));
+    win.innerWidth = 390;
+    win.innerHeight = 844;
+    win.devicePixelRatio = 2;
+
+    const header = getNode('.gothic-header');
+    header.rect = { x: 0, y: 0, left: 0, top: 0, width: 390, height: 56, right: 390, bottom: 56 };
+    const brand = getNode('.gothic-brand');
+    brand.rect = { x: 16, y: 14, left: 16, top: 14, width: 120, height: 28, right: 136, bottom: 42 };
+    const brandText = { nodeType: 3, textContent: 'D', parentElement: brand };
+    (brand as any).nodeType = 1;
+    (brand as any).ownerDocument = doc;
+    (brand as any).childNodes = [brandText];
+    const avatar = getNode('.partner-switch .avatar');
+    avatar.rect = { x: 336, y: 10, left: 336, top: 10, width: 36, height: 36, right: 372, bottom: 46 };
+    (avatar as any).ownerDocument = doc;
+    header.querySelector = (s: string) => {
+      if (s === '.gothic-brand') return brand;
+      if (s === '.partner-switch .avatar') return avatar;
+      return null;
+    };
+
+    const tabbar = getNode('.gothic-tabbar');
+    tabbar.rect = { x: 0, y: 770, left: 0, top: 770, width: 390, height: 74, right: 390, bottom: 844 };
+    (tabbar as any).ownerDocument = doc;
+    const diamond = getNode('.gothic-diamond');
+    diamond.rect = { x: 34, y: 774, left: 34, top: 774, width: 10, height: 14, right: 44, bottom: 788 };
+    (diamond as any).ownerDocument = doc;
+    tabbar.querySelector = (s: string) => (s === '.gothic-diamond' ? diamond : null);
+    tabbar.querySelectorAll = () => [];
+
+    const stageArt = getNode('.gothic-home-stage > .hero-art');
+    stageArt.rect = { x: 0, y: 56, left: 0, top: 56, width: 390, height: 714, right: 390, bottom: 770 };
+
+    const img = setupPaintingImg();
+    img.rect = { x: -61, y: 168, left: -61, top: 168, width: 512, height: 768, right: 451, bottom: 936 };
+
+    const selSlot = getNode('.hang-slot.is-selected');
+    selSlot.rect = { x: 51, y: 110, left: 51, top: 110, width: 288, height: 221, right: 339, bottom: 331 };
+    const selSign = getNode('sel-sign-390');
+    selSign.rect = { x: 51, y: 152, left: 51, top: 152, width: 288, height: 179, right: 339, bottom: 331 };
+    selSlot.querySelector = (s: string) => (s === '.sign' ? selSign : null);
+
+    const namesEl = getNode('.gothic-hero-names');
+    namesEl.rect = { x: 90, y: 610, left: 90, top: 610, width: 210, height: 48, right: 300, bottom: 658 };
+    const namesText = { nodeType: 3, textContent: 'A', parentElement: namesEl };
+    (namesEl as any).nodeType = 1;
+    (namesEl as any).ownerDocument = doc;
+    (namesEl as any).childNodes = [namesText];
+    const footEl = getNode('.gothic-hero-foot');
+    footEl.rect = { x: 0, y: 595, left: 0, top: 595, width: 390, height: 170, right: 390, bottom: 765 };
+
+    doc.createRange = () => {
+      let target: any = null;
+      return {
+        setStart(node: any) { target = node; },
+        setEnd() {},
+        getClientRects() {
+          if (target === brandText) return [{ left: 20, top: 18, right: 40, bottom: 38, width: 20, height: 20 }];
+          if (target === namesText) return [{ left: 170, top: 616, right: 200, bottom: 650, width: 30, height: 34 }];
+          return [];
+        },
+      };
+    };
+
+    setupHeroTarget();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => shippedAsset,
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.scenes).toHaveLength(1);
+    const scene = fake.scenes[0];
+    const strandNames = new Set(scene.strands.map((s) => s.name));
+    for (const required of ['trang', 'nang', 'chang', 'trai', 'phai', 'dauTrai', 'dauPhai', 'tabTrai', 'tabPhai'] as const) {
+      expect(strandNames.has(required), `missing strand ${required}`).toBe(true);
+    }
+
+    const { gw, gh, cell, T } = scene.weave;
+    const moonWallR = scene.moon.r * 0.88;
+    let maxPaintingT = -Infinity;
+    let maxBarT = -Infinity;
+    let paintingCells = 0;
+    let barCells = 0;
+
+    for (let gy = 0; gy < gh; gy++) {
+      const y = (gy + 0.5) * cell;
+      for (let gx = 0; gx < gw; gx++) {
+        const x = (gx + 0.5) * cell;
+        const t = T[gy * gw + gx];
+        if (y < 56 || y >= 770) {
+          barCells++;
+          expect(Number.isFinite(t), `bar cell (${x},${y}) never woven`).toBe(true);
+          if (t > maxBarT) maxBarT = t;
+        } else {
+          // Skip the moon's own open window (walled from t = 0 outside the board).
+          const inBoard = x >= selSign.rect.left - 2 && x <= selSign.rect.right + 2 && y >= 110 && y <= selSign.rect.bottom + 2;
+          const inMoonWall = !inBoard && Math.hypot(x - scene.moon.x, y - scene.moon.y) < moonWallR;
+          if (inMoonWall) continue;
+          paintingCells++;
+          expect(Number.isFinite(t), `home cell (${x},${y}) never woven`).toBe(true);
+          if (t > maxPaintingT) maxPaintingT = t;
+        }
+      }
+    }
+
+    expect(paintingCells).toBeGreaterThan(100_000);
+    expect(barCells).toBeGreaterThan(30_000);
+    expect(maxPaintingT).toBeLessThanOrEqual(6.1);
+    expect(maxBarT).toBeLessThanOrEqual(9.85);
 
     ctrl.dispose();
     lease.release();

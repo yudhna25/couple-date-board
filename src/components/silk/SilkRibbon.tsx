@@ -8,6 +8,7 @@ import { useSilkSupport } from './useSilkSupport';
 export type { SilkFallbackReason, SilkRibbonHandle, SilkWeave } from './silk-renderer';
 
 const MAX_CONTEXT_LOSS_RETRIES = 3;
+const CONTEXT_LOSS_BUDGET_RESET_MS = 60_000;
 
 export interface SilkRibbonProps {
   points: RibbonPoint[];
@@ -48,6 +49,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   const canvas = useRef<HTMLCanvasElement>(null);
   const controller = useRef<ReturnType<typeof import('./silk-renderer').createSilkRenderer> | null>(null);
   const retries = useRef(0);
+  const retrySerial = useRef(0);
   const fallbackReason = useRef<SilkFallbackReason | undefined>(undefined);
   const latest = useRef({ points, paused, onReady, onNotReady, onFallback });
   latest.current.paused = paused;
@@ -83,7 +85,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     if (supported === true && !failed) notified.current = false;
   }, [supported, failed]);
   useEffect(() => {
-    if (!failed || !retryPending) return;
+    if (!failed || !retryPending || artStyle !== 'gothic') return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let listening = false;
     const retry = () => {
@@ -92,8 +94,9 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
         listening = false;
       }
       retries.current += 1;
+      retrySerial.current += 1;
       setRetryPending(false);
-      setRetryNonce(retries.current);
+      setRetryNonce(retrySerial.current);
       setFailed(false);
     };
     const onVisible = () => {
@@ -120,23 +123,41 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
         document.removeEventListener('visibilitychange', onVisible);
       }
     };
-  }, [failed, retryPending]);
+  }, [failed, retryPending, artStyle]);
   useEffect(() => {
     if (!supported || failed || !canvas.current) return;
     let cancelled = false;
+    let readyResetTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearReadyReset = () => {
+      if (readyResetTimer !== undefined) {
+        clearTimeout(readyResetTimer);
+        readyResetTimer = undefined;
+      }
+    };
     const target = canvas.current;
     latest.current.onNotReady?.();
     // No three.js import in the SSR graph or unsupported states.
     void import('./silk-renderer').then(({ createSilkRenderer }) => {
       if (cancelled) return;
       const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, wave, frame: frameRef.current, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
-        onReady: () => { if (!cancelled) latest.current.onReady?.(); },
+        onReady: () => {
+          if (cancelled) return;
+          clearReadyReset();
+          if (artStyle === 'gothic' && retries.current > 0) {
+            readyResetTimer = setTimeout(() => {
+              readyResetTimer = undefined;
+              if (!cancelled) retries.current = 0;
+            }, CONTEXT_LOSS_BUDGET_RESET_MS);
+          }
+          latest.current.onReady?.();
+        },
         onFallback: (reason) => {
           if (cancelled) return;
+          clearReadyReset();
           fallbackReason.current = reason;
           latest.current.onNotReady?.();
           setFailed(true);
-          if (reason === 'context-lost' && retries.current < MAX_CONTEXT_LOSS_RETRIES) {
+          if (artStyle === 'gothic' && reason === 'context-lost' && retries.current < MAX_CONTEXT_LOSS_RETRIES) {
             setRetryPending(true);
           } else {
             setRetryPending(false);
@@ -148,6 +169,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       if (weaveRef.current) controller.current.setWeave?.(weaveRef.current);
     }).catch(() => {
       if (!cancelled) {
+        clearReadyReset();
         fallbackReason.current = 'error';
         setRetryPending(false);
         setFailed(true);
@@ -155,6 +177,7 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
     });
     return () => {
       cancelled = true;
+      clearReadyReset();
       const previous = controller.current;
       controller.current = null;
       latest.current.onNotReady?.();

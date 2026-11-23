@@ -292,6 +292,20 @@ it('stops the recorded wick at the scheduled audio time and stops a new wick whe
   expect(gothicSound.play('page')).toBeNull();
 });
 
+it('can start the wick without replaying the match foley when an existing deletion takes over', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  await vi.advanceTimersByTimeAsync(0);
+  const before = ctx().sources.length;
+  gothicSound.play('del', 1);
+  const added = ctx().sources.slice(before);
+  // Only the looping wick source should be created, no non-looping match foley.
+  expect(added).toHaveLength(1);
+  expect(added[0].loop).toBe(true);
+  expect(added[0].start).toHaveBeenCalledWith(10.01);
+});
+
 it('cancels a pending synthesised wick when switched off before it lights', async () => {
   stubBrowser();
   const { gothicSound } = await loadSound();

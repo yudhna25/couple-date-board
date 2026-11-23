@@ -85,7 +85,7 @@ function GothicStop({ stage, index, nowMs, viewerId, onToggleTodo, dateId, gothi
   const start = Date.parse(stage.startAt);
   const end = Date.parse(stage.endAt);
   const minutes = Math.ceil((end - nowMs) / 60_000);
-  const fill = state === 'open' ? '100%' : live ? '50%' : '0%';
+  const clipBottom = state === 'open' ? '0%' : live ? '50%' : '100%';
 
   useEffect(() => {
     if (!live) return;
@@ -131,7 +131,7 @@ function GothicStop({ stage, index, nowMs, viewerId, onToggleTodo, dateId, gothi
           </defs>
           <g mask={`url(#${id}-draw)`}>
             <rect width="14" height="100%" fill={`url(#${id}-thorn-dim)`} className="gothic-branch-dim" />
-            <rect width="14" height={fill} fill={`url(#${id}-thorn)`} className="gothic-branch-lit" />
+            <rect width="14" height="100%" fill={`url(#${id}-thorn)`} className="gothic-branch-lit" style={{ clipPath: `inset(0 0 ${clipBottom} 0)` }} />
           </g>
         </svg>
       </div>

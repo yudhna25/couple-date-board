@@ -366,7 +366,11 @@ interface RibbonSample {
   k: number;
 }
 
-function buildRibbonSample(ribbonPath: RibbonPoint[] | null, w: number): RibbonSample | null {
+export function buildRibbonSample(
+  ribbonPath: RibbonPoint[] | null,
+  w: number,
+  ribbonViewport?: { left: number; right: number; width: number } | null,
+): RibbonSample | null {
   if (!ribbonPath || ribbonPath.length < 2) return null;
   const segs = 120;
   const N = segs + 1;
@@ -393,12 +397,15 @@ function buildRibbonSample(ribbonPath: RibbonPoint[] | null, w: number): RibbonS
     TX[i] = dx / l;
     TY[i] = dy / l;
   }
-  const band = w < 600 ? 36 : 52;
+  const ribbonW = ribbonViewport && ribbonViewport.width > 0 ? ribbonViewport.width : w;
+  const band = ribbonW < 600 ? 36 : 52;
   const k = band / 32;
+  const leftEdge = (ribbonViewport ? ribbonViewport.left : 0) - band;
+  const rightEdge = (ribbonViewport ? ribbonViewport.right : w) + band;
   let s0 = 0;
   let s1 = L;
-  for (let i = 0; i < N; i++) if (X[i] < -band) s0 = S[i];
-  for (let i = N - 1; i >= 0; i--) if (X[i] > w + band) s1 = S[i];
+  for (let i = 0; i < N; i++) if (X[i] < leftEdge) s0 = S[i];
+  for (let i = N - 1; i >= 0; i--) if (X[i] > rightEdge) s1 = S[i];
   if (s1 <= s0) {
     s0 = 0;
     s1 = L;
@@ -1595,7 +1602,27 @@ function buildParticleGeometries(
 /**
  * Full-screen WebGL loom renderer. Returns null if WebGL is unavailable.
  */
+function probeWebGL2(canvas: HTMLCanvasElement): boolean {
+  const doc = canvas.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  if (doc && typeof doc.createElement === 'function') {
+    try {
+      const probe = doc.createElement('canvas');
+      const gl = probe?.getContext?.('webgl2');
+      if (!gl) return false;
+      (gl as WebGL2RenderingContext).getExtension?.('WEBGL_lose_context')?.loseContext?.();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (typeof canvas.getContext === 'function') {
+    try { return !!canvas.getContext('webgl2'); } catch { return false; }
+  }
+  return true;
+}
+
 export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | null {
+  if (!probeWebGL2(canvas)) return null;
   let glRenderer: THREE.WebGLRenderer;
   try {
     glRenderer = new THREE.WebGLRenderer({
@@ -1693,16 +1720,57 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
   const MAX_DYN_SEGS = 2800;
   let dynPosAttr: THREE.BufferAttribute | null = null;
   let dynSideAttr: THREE.BufferAttribute | null = null;
+  let dynPosArr: Float32Array | null = null;
+  let dynSideArr: Float32Array | null = null;
   let dynGeo: THREE.BufferGeometry | null = null;
   const dynPosRange = { start: 0, count: 0 };
   const dynSideRange = { start: 0, count: 0 };
+  let segCount = 0;
 
   const MAX_HEADS = 512;
   let headPosAttr: THREE.BufferAttribute | null = null;
   let headParamAttr: THREE.BufferAttribute | null = null;
+  let headPosArr: Float32Array | null = null;
+  let headParamArr: Float32Array | null = null;
   let headGeo: THREE.BufferGeometry | null = null;
   const headPosRange = { start: 0, count: 0 };
   const headParamRange = { start: 0, count: 0 };
+  let headCount = 0;
+
+  const addDynSeg = (ax: number, ay: number, bx: number, by: number, halfW: number, alpha: number) => {
+    if (alpha <= 0.003 || segCount >= MAX_DYN_SEGS || !dynPosArr || !dynSideArr) return;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l = Math.sqrt(dx * dx + dy * dy);
+    if (l < 1e-4) return;
+    const nx = (-dy / l) * halfW;
+    const ny = (dx / l) * halfW;
+    const v0 = segCount * 4;
+    const p = v0 * 3;
+    const s = v0 * 2;
+    dynPosArr[p] = ax - nx; dynPosArr[p + 1] = ay - ny; dynPosArr[p + 2] = 0;
+    dynPosArr[p + 3] = ax + nx; dynPosArr[p + 4] = ay + ny; dynPosArr[p + 5] = 0;
+    dynPosArr[p + 6] = bx - nx; dynPosArr[p + 7] = by - ny; dynPosArr[p + 8] = 0;
+    dynPosArr[p + 9] = bx + nx; dynPosArr[p + 10] = by + ny; dynPosArr[p + 11] = 0;
+    dynSideArr[s] = -1; dynSideArr[s + 1] = alpha;
+    dynSideArr[s + 2] = 1; dynSideArr[s + 3] = alpha;
+    dynSideArr[s + 4] = -1; dynSideArr[s + 5] = alpha;
+    dynSideArr[s + 6] = 1; dynSideArr[s + 7] = alpha;
+    segCount++;
+  };
+
+  const addHead = (x: number, y: number, r: number, alpha: number, coreFrac = 0, coronaAlpha = 0) => {
+    if (alpha <= 0.003 || r <= 0 || headCount >= MAX_HEADS || !headPosArr || !headParamArr) return;
+    headPosArr[headCount * 3] = x;
+    headPosArr[headCount * 3 + 1] = y;
+    headPosArr[headCount * 3 + 2] = 0;
+    const o = headCount * 4;
+    headParamArr[o] = r;
+    headParamArr[o + 1] = alpha;
+    headParamArr[o + 2] = coreFrac;
+    headParamArr[o + 3] = coronaAlpha;
+    headCount++;
+  };
 
   const SHUTTLE_STEPS = 12;
   let shuttlePosAttr: THREE.BufferAttribute | null = null;
@@ -1740,7 +1808,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     const headerBottom = scene.chrome?.headerBottom ?? 0;
     const tabTop = scene.chrome?.tabTop ?? h;
     frameLayout = buildLoomFrameGeometryData({ w, h, headerBottom, tabTop });
-    ribbonSample = buildRibbonSample(scene.ribbonPath, w);
+    ribbonSample = buildRibbonSample(scene.ribbonPath, w, scene.ribbonViewport);
 
     // 1. Warp threads + launch times matched to the 7 scene strands
     warpThreads = [];
@@ -1987,8 +2055,10 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
 
     // Layer 2: Dynamic loom lines (warp threads, warp-over-ribbon, heddle flare, weights, head needles, shuttle outline)
     dynGeo = new THREE.BufferGeometry();
-    dynPosAttr = new THREE.BufferAttribute(new Float32Array(MAX_DYN_SEGS * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    dynSideAttr = new THREE.BufferAttribute(new Float32Array(MAX_DYN_SEGS * 4 * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    dynPosArr = new Float32Array(MAX_DYN_SEGS * 4 * 3);
+    dynSideArr = new Float32Array(MAX_DYN_SEGS * 4 * 2);
+    dynPosAttr = new THREE.BufferAttribute(dynPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+    dynSideAttr = new THREE.BufferAttribute(dynSideArr, 2).setUsage(THREE.DynamicDrawUsage);
     dynPosAttr.addUpdateRange(0, 0);
     dynSideAttr.addUpdateRange(0, 0);
     const dynIdx = new Uint16Array(MAX_DYN_SEGS * 6);
@@ -2212,8 +2282,10 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
 
     // Layer 6: Dynamic bead heads & bloom sprites (strand bead heads, active child heads, warp beads, shuttle comet, flashes)
     headGeo = new THREE.BufferGeometry();
-    headPosAttr = new THREE.BufferAttribute(new Float32Array(MAX_HEADS * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    headParamAttr = new THREE.BufferAttribute(new Float32Array(MAX_HEADS * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    headPosArr = new Float32Array(MAX_HEADS * 3);
+    headParamArr = new Float32Array(MAX_HEADS * 4);
+    headPosAttr = new THREE.BufferAttribute(headPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+    headParamAttr = new THREE.BufferAttribute(headParamArr, 4).setUsage(THREE.DynamicDrawUsage);
     headPosAttr.addUpdateRange(0, 0);
     headParamAttr.addUpdateRange(0, 0);
     headGeo.setAttribute('position', headPosAttr);
@@ -2322,47 +2394,10 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     if (shardMesh) shardMesh.visible = budget.shards && t >= 0.95 && t <= 8.6;
 
     // Fill dynamic glow-line quads & bloom/bead head sprites (zero heap allocations)
-    let segCount = 0;
-    let headCount = 0;
-    const dynPos = dynPosAttr!.array as Float32Array;
-    const dynSide = dynSideAttr!.array as Float32Array;
-    const headPos = headPosAttr!.array as Float32Array;
-    const headParam = headParamAttr!.array as Float32Array;
-
-    const addDynSeg = (ax: number, ay: number, bx: number, by: number, halfW: number, alpha: number) => {
-      if (alpha <= 0.003 || segCount >= MAX_DYN_SEGS) return;
-      const dx = bx - ax;
-      const dy = by - ay;
-      const l = Math.sqrt(dx * dx + dy * dy);
-      if (l < 1e-4) return;
-      const nx = (-dy / l) * halfW;
-      const ny = (dx / l) * halfW;
-      const v0 = segCount * 4;
-      const p = v0 * 3;
-      const s = v0 * 2;
-      dynPos[p] = ax - nx; dynPos[p + 1] = ay - ny; dynPos[p + 2] = 0;
-      dynPos[p + 3] = ax + nx; dynPos[p + 4] = ay + ny; dynPos[p + 5] = 0;
-      dynPos[p + 6] = bx - nx; dynPos[p + 7] = by - ny; dynPos[p + 8] = 0;
-      dynPos[p + 9] = bx + nx; dynPos[p + 10] = by + ny; dynPos[p + 11] = 0;
-      dynSide[s] = -1; dynSide[s + 1] = alpha;
-      dynSide[s + 2] = 1; dynSide[s + 3] = alpha;
-      dynSide[s + 4] = -1; dynSide[s + 5] = alpha;
-      dynSide[s + 6] = 1; dynSide[s + 7] = alpha;
-      segCount++;
-    };
-
-    const addHead = (x: number, y: number, r: number, alpha: number, coreFrac = 0, coronaAlpha = 0) => {
-      if (alpha <= 0.003 || r <= 0 || headCount >= MAX_HEADS) return;
-      headPos[headCount * 3] = x;
-      headPos[headCount * 3 + 1] = y;
-      headPos[headCount * 3 + 2] = 0;
-      const o = headCount * 4;
-      headParam[o] = r;
-      headParam[o + 1] = alpha;
-      headParam[o + 2] = coreFrac;
-      headParam[o + 3] = coronaAlpha;
-      headCount++;
-    };
+    segCount = 0;
+    headCount = 0;
+    const dynPos = dynPosArr!;
+    const dynSide = dynSideArr!;
 
     // 1. Growing loom tips & rose/finial bloom flashes
     if (fade > 0.002) {
@@ -2744,6 +2779,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     disposed = true;
     canvas.removeEventListener('webglcontextlost', onContextLost);
     clearSceneResources();
+    try { glRenderer.forceContextLoss(); } catch { /* ignore */ }
     glRenderer.dispose();
   };
 

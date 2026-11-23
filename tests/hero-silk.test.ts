@@ -5,7 +5,7 @@ import type { DatePlan } from '@/types/domain';
 
 // Exercise the hero's own effects/RAF in node; only hook scheduling and DOM/GPU
 // boundaries are substituted (there is no browser renderer in this repository).
-const hooks = vi.hoisted(() => ({ cursor: 0, slots: [] as unknown[], effects: [] as (() => void)[] }));
+const hooks = vi.hoisted(() => ({ cursor: 0, slots: [] as unknown[], layoutEffects: [] as (() => void)[], effects: [] as (() => void)[] }));
 const world = vi.hoisted(() => ({ style: 'illustration' }));
 vi.mock('@/components/ArtWorldProvider', () => ({ useArtStyle: () => world.style, useArtWorld: () => ({ id: world.style }) }));
 vi.mock('react', async (original) => {
@@ -21,6 +21,13 @@ vi.mock('react', async (original) => {
       const i = hooks.cursor++;
       const state = (hooks.slots[i] ?? (hooks.slots[i] = { value: initial })) as { value: unknown };
       return [state.value, (value: unknown) => { state.value = value; }];
+    },
+    useLayoutEffect: (effect: () => void | (() => void), deps: unknown[]) => {
+      const i = hooks.cursor++;
+      const prior = hooks.slots[i] as { deps: unknown[]; cleanup?: () => void } | undefined;
+      if (!prior || deps.some((d, k) => !Object.is(d, prior.deps[k]))) {
+        hooks.layoutEffects.push(() => { prior?.cleanup?.(); hooks.slots[i] = { deps, cleanup: effect() }; });
+      }
     },
     useEffect: (effect: () => void | (() => void), deps: unknown[]) => {
       const i = hooks.cursor++;
@@ -74,7 +81,7 @@ function node(key: string) {
     getTotalLength: () => 400, getPointAtLength: (length: number) => ({ x: length, y: 50 }),
   };
 }
-function render(selectedDateId = 'a') {
+function render(selectedDateId = 'a', afterLayout?: () => void) {
   hooks.cursor = 0; silkProps = undefined;
   const tree = HangingSignsHero({ heroDates: dates, selectedDateId, onSelectDateId: vi.fn(), viewerId: 'partner_a',
     ribbonText: 'Thương nhau mỗi ngày', nowMs: 0 });
@@ -98,6 +105,8 @@ function render(selectedDateId = 'a') {
     React.Children.forEach(el.props.children, visit);
   }
   visit(tree);
+  hooks.layoutEffects.splice(0).forEach((effect) => effect());
+  afterLayout?.();
   hooks.effects.splice(0).forEach((effect) => effect());
   return found;
 }
@@ -106,7 +115,7 @@ function tick(time: number) {
   const pending = [...frames.values()]; frames.clear(); pending.forEach((fn) => fn(time));
 }
 beforeEach(() => {
-  hooks.cursor = 0; hooks.slots = []; hooks.effects = [];
+  hooks.cursor = 0; hooks.slots = []; hooks.layoutEffects = []; hooks.effects = [];
   world.style = 'illustration';
   nodes = new Map(); frames = new Map(); resizeTargets = []; serial = 0; now = 0; reduced = false; setPath.mockReset(); setReveal.mockReset();
   win = Object.assign(new EventTarget(), { innerWidth: 375, devicePixelRatio: 3,
@@ -535,4 +544,53 @@ it('measures the hem from layout, so the scroll parallax on the painting never c
   const room = parseFloat(stage.properties['--gothic-ribbon-room']);
   expect(room).toBeGreaterThanOrEqual(60);
   expect(room).toBeLessThanOrEqual(80);
+});
+
+it('sets --gothic-ribbon-room during the layout-effect phase before paint', () => {
+  world.style = 'gothic';
+  Object.assign(win, { innerWidth: 430 });
+
+  let appliedRoom = 0;
+  const stage = node('hero-stage gothic-home-stage');
+  stage.style.setProperty = vi.fn((name: string, value: string) => {
+    stage.properties[name] = value;
+    if (name === '--gothic-ribbon-room') appliedRoom = parseFloat(value) || 0;
+  });
+  stage.clientWidth = 430;
+  Object.defineProperty(stage, 'clientHeight', { get: () => 614 + appliedRoom });
+  stage.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+
+  const artEl = { getBoundingClientRect: () => rect(0, 56, 430, 614) };
+  const imgEl = {
+    offsetParent: artEl,
+    offsetTop: 73.7,
+    offsetHeight: 657,
+    getBoundingClientRect: () => rect(-42, 56 + 73.7, 438, 657),
+  };
+  const namesEl = { getBoundingClientRect: () => rect(16, 56 + 445.6 + appliedRoom, 398, 54) };
+  Object.assign(stage, {
+    querySelector: (sel: string) => (sel === '.gothic-hero-art img' ? imgEl : sel === '.gothic-hero-names' ? namesEl : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  Object.assign(doc, {
+    createRange: () => ({
+      selectNodeContents: () => {},
+      getBoundingClientRect: () => rect(144, 56 + 445.6 + appliedRoom, 142, 54),
+    }),
+  });
+  const ribbon = node('ribbon');
+  ribbon.clientWidth = 430;
+  ribbon.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+  nodes.set('hero-stage gothic-home-stage', stage);
+  nodes.set('ribbon', ribbon);
+
+  let roomAfterLayout: string | undefined;
+  render('a', () => {
+    roomAfterLayout = stage.properties['--gothic-ribbon-room'];
+  });
+
+  expect(roomAfterLayout).toBeDefined();
+  expect(parseFloat(roomAfterLayout!)).toBeGreaterThanOrEqual(60);
+  expect(stage.properties['--gothic-ribbon-room']).toBe(roomAfterLayout);
 });

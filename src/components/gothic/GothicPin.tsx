@@ -114,7 +114,7 @@ export function GothicPin({ partners, initialPartner = 'partner_a', onCancel, ve
 
   return (
     <Sheet inline className="gothic-pin" onClose={onCancel && phase === 'entry' ? onCancel : undefined}
-      title={`${partners.partner_b.displayName} & ${partners.partner_a.displayName}`}>
+      title={`${partners.partner_a.displayName} & ${partners.partner_b.displayName}`}>
       <div className="gothic-pin-body" onKeyDown={handleKeyDown} data-phase={phase}>
         <p>Nhập mã để mở cổng hoa hồng.</p>
         <fieldset className="gothic-pin-partners" aria-disabled={phase !== 'entry' || undefined}>

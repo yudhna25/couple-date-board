@@ -52,6 +52,7 @@ export interface LoomScene {
   strands: { name: StrandName; main: TimedPath; children: TimedPath[]; ta: number; tb: number }[];
   weave: Weave;
   ribbonPath: RibbonPoint[] | null;
+  ribbonViewport?: { left: number; right: number; width: number } | null;
   chrome?: {
     headerBottom: number;
     tabTop: number;
@@ -60,6 +61,7 @@ export interface LoomScene {
 }
 
 const WAIT_DEADLINE_MS = 2500;
+const INTRO_AUDIO_TAIL_MS = 600;
 const MOON_IN_PAINTING = { x: 500.2 / 1024, y: 397.8 / 1536, r: 76.2 / 1024 } as const;
 const PAINTING_STRANDS = new Set<StrandName>(['trang', 'nang', 'chang', 'trai', 'phai']);
 const SCENE_LAUNCH_ORDER: readonly StrandName[] = ['trang', 'nang', 'chang', 'bang', 'trai', 'phai', 'ten'];
@@ -476,7 +478,8 @@ function measureRibbonMetrics(
   }
   const L = distances[segments];
   if (!(L > 0)) return null;
-  const band = vw < 600 ? 36 : 52;
+  const ribbonW = viewport && viewport.width > 0 ? viewport.width : vw;
+  const band = ribbonW < 600 ? 36 : 52;
   const k = band / 32;
   const leftEdge = (viewport ? viewport.left : 0) - band;
   const rightEdge = (viewport ? viewport.right : vw) + band;
@@ -669,10 +672,23 @@ export function runLoomIntro(o: {
   let unsubHero: (() => void) | null = null;
   let rafId: number | null = null;
   let introHandle: SoundHandle | null = null;
+  let introTailTimer: ReturnType<typeof setTimeout> | null = null;
   let shimmerHandle: SoundHandle | null = null;
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const win = o.doc.defaultView ?? (typeof window !== 'undefined' ? window : null);
+
+  const stopIntroNow = () => {
+    if (introTailTimer !== null) {
+      clearTimeout(introTailTimer);
+      introTailTimer = null;
+    }
+    if (introHandle) {
+      const handle = introHandle;
+      introHandle = null;
+      try { handle.stop(); } catch { /* ignore */ }
+    }
+  };
 
   const scheduleTimer = (fn: () => void, ms: number) => {
     const id = setTimeout(() => {
@@ -701,9 +717,10 @@ export function runLoomIntro(o: {
       try { shimmerHandle.stop(); } catch { /* ignore */ }
       shimmerHandle = null;
     }
-    if (stopIntroAudio && introHandle) {
-      try { introHandle.stop(); } catch { /* ignore */ }
-      introHandle = null;
+    if (stopIntroAudio) {
+      stopIntroNow();
+    } else if (introHandle && introTailTimer === null) {
+      introTailTimer = setTimeout(stopIntroNow, INTRO_AUDIO_TAIL_MS);
     }
     if (activeLease) {
       try { activeLease.setRibbonWeave(null); } catch { /* ignore */ }
@@ -722,7 +739,10 @@ export function runLoomIntro(o: {
   };
 
   const finish = (notify: boolean, stopIntroAudio: boolean) => {
-    if (ended) return;
+    if (ended) {
+      if (stopIntroAudio) stopIntroNow();
+      return;
+    }
     ended = true;
     cleanup(stopIntroAudio);
     if (notify) o.onDone();
@@ -753,7 +773,8 @@ export function runLoomIntro(o: {
       o.doc.querySelector?.('img[src*="worlds/gothic/home"]')) as HTMLImageElement | null;
 
   let loadedAsset: LoomAsset | null = null;
-  let assetSettled = false;
+  let assetStarted = false;
+  let assetSettled = true;
   let fontsSettled = false;
   let heroImg: HTMLImageElement | null = findPaintingImg();
   let decodingImg: HTMLImageElement | null = null;
@@ -762,18 +783,6 @@ export function runLoomIntro(o: {
   let inkImg: HTMLImageElement | null = null;
   let inkSettled = true;
   let waitDone = false;
-
-  if (typeof o.doc.createElement === 'function') {
-    inkImg = o.doc.createElement('img') as HTMLImageElement;
-    inkImg.src = '/worlds/gothic/home-ink.webp';
-    if (typeof inkImg.decode === 'function') {
-      inkSettled = false;
-      void Promise.resolve(inkImg.decode()).catch(() => {}).then(() => {
-        inkSettled = true;
-        checkReady();
-      });
-    }
-  }
 
   const startImgDecode = (img: HTMLImageElement | null) => {
     if (!img || img === decodingImg) return;
@@ -796,6 +805,35 @@ export function runLoomIntro(o: {
     } else {
       imgDecoded = img.complete !== false;
       checkReady();
+    }
+  };
+
+  // Only fetch home-loom.json (597 KB) and home-ink.webp when the home painting is present.
+  const startPaintingAssets = (img: HTMLImageElement | null) => {
+    if (!img) return;
+    startImgDecode(img);
+    if (!inkImg && typeof o.doc.createElement === 'function') {
+      inkImg = o.doc.createElement('img') as HTMLImageElement;
+      inkImg.src = '/worlds/gothic/home-ink.webp';
+      if (typeof inkImg.decode === 'function') {
+        inkSettled = false;
+        void Promise.resolve(inkImg.decode()).catch(() => {}).then(() => {
+          inkSettled = true;
+          checkReady();
+        });
+      }
+    }
+    if (!assetStarted) {
+      assetStarted = true;
+      assetSettled = false;
+      void Promise.resolve()
+        .then(() => o.asset())
+        .catch(() => null)
+        .then((res) => {
+          loadedAsset = res;
+          assetSettled = true;
+          checkReady();
+        });
     }
   };
 
@@ -1019,7 +1057,8 @@ export function runLoomIntro(o: {
 
 
     const ribbonPath = activeLease?.ribbonPath ?? null;
-    const ribbonMetrics = measureRibbonMetrics(ribbonPath, activeLease?.ribbonViewport ?? null, w);
+    const ribbonViewport = activeLease?.ribbonViewport ?? null;
+    const ribbonMetrics = measureRibbonMetrics(ribbonPath, ribbonViewport, w);
 
     const scene: LoomScene = {
       w,
@@ -1030,6 +1069,7 @@ export function runLoomIntro(o: {
       strands,
       weave,
       ribbonPath,
+      ribbonViewport,
       chrome: {
         headerBottom,
         tabTop,
@@ -1160,15 +1200,6 @@ export function runLoomIntro(o: {
     beginLayoutAndPlay();
   }, WAIT_DEADLINE_MS);
 
-  void Promise.resolve()
-    .then(() => o.asset())
-    .catch(() => null)
-    .then((res) => {
-      loadedAsset = res;
-      assetSettled = true;
-      checkReady();
-    });
-
   const fontsReady = o.doc.fonts?.ready;
   if (fontsReady && typeof fontsReady.then === 'function') {
     void Promise.resolve(fontsReady).catch(() => {}).then(() => {
@@ -1179,7 +1210,7 @@ export function runLoomIntro(o: {
     fontsSettled = true;
   }
 
-  startImgDecode(heroImg);
+  startPaintingAssets(heroImg);
 
   if (!activeLease) {
     unsubHero = subscribeHeroHandoff(() => {
@@ -1194,7 +1225,7 @@ export function runLoomIntro(o: {
       }
       if (!heroImg) {
         heroImg = findPaintingImg();
-        startImgDecode(heroImg);
+        startPaintingAssets(heroImg);
       }
       checkReady();
     });

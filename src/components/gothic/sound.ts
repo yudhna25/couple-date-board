@@ -444,10 +444,10 @@ const ev: Record<GothicSoundEvent, (this: Sound, t: number, ...args: number[]) =
     this.bell('A4', t + 0.45, 0.05);
     this.arp(['D5', 'F5', 'A5', 'D6'], t + 0.5, 0.09, 0.08);
   },
-  del(t) {
-    this.foley('match', t, { v: 0.8 });
+  del(t, silentMatch = 0) {
+    if (!silentMatch) this.foley('match', t, { v: 0.8 });
     this.wick?.stop(t);
-    this.wick = this.foley('wick', t + 0.5, { v: 1, loop: true });
+    this.wick = this.foley('wick', t + (silentMatch ? 0 : 0.5), { v: 1, loop: true });
   },
   snuff(t) {
     this.stopWick(t);

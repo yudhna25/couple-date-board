@@ -738,12 +738,33 @@ describe('silk renderer lifecycle', () => {
     let loaded!: () => void;
     doc.fonts.load.mockReturnValue(new Promise<void>((resolve) => { loaded = resolve; }));
     const { controller } = await start();
+    doc.createElement.mockClear();
     mutation([], {} as MutationObserver);
     controller.dispose();
     expect(frames.size).toBe(0);
     loaded(); for (let i = 0; i < 4; i++) await Promise.resolve();
     expect(context.fillText).not.toHaveBeenCalled();
     expect(doc.createElement).not.toHaveBeenCalled();
+  });
+
+  it('probes WebGL2 on a throwaway canvas before constructing three.js and falls back quietly without WebGL2', async () => {
+    const probed: string[] = [];
+    // Simulate a WebGL1-only device (getContext('webgl2') -> null, getContext('webgl') -> truthy).
+    doc.createElement = vi.fn(() => ({
+      getContext: (kind: string) => {
+        probed.push(kind);
+        return kind === 'webgl' ? {} : null;
+      },
+      width: 0,
+      height: 0,
+    }));
+    const fallback = vi.fn();
+    const { controller } = await start(fallback);
+    expect(probed).toContain('webgl2');
+    expect(gpu.instances).toHaveLength(0);
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledWith('error');
+    controller.dispose();
   });
 
   it('wave twist bends the band like silk but never turns its back', () => {

@@ -33,6 +33,7 @@ const COLOR_LABELS = {
 const SWATCH_RING = thornPath(circ(26, 26, 22), { steps: 48, every: 4, len: 3, start: 2 });
 const WORLD_FRAME = thornPath(rectLoop(240, 180, 4), { steps: 120, every: 6, len: 3.4, start: 2 });
 const WORLD_DRAW_MS = 350;
+const COLOR_CHIME_INTERVAL_MS = 250;
 const SOUND_SWITCHES = [
   { key: 'sound', label: 'Âm thanh', description: 'Hộp nhạc, chuông, tiếng giấy và tiếng nến theo từng thao tác.' },
   { key: 'music', label: 'Nhạc nền', description: 'Một điệu valse hộp nhạc chơi khẽ.' },
@@ -92,6 +93,7 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const mountedRef = useRef(false);
   const savingRef = useRef(false);
   const worldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastColorChimeAt = useRef(-Infinity);
   const [switchingTo, setSwitchingTo] = useState<ArtStyle | null>(null);
   const id = useId();
   const [readable, setReadable] = useState(false);
@@ -334,7 +336,13 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
                     <input type="color" value={normalizeCustomColor(draft.customVars?.[key]) || vars[key]}
                       onChange={(event) => {
                         const value = event.target.value;
-                        if (gothic) gothicSound.play('swatch');
+                        if (gothic) {
+                          const now = performance.now();
+                          if (now - lastColorChimeAt.current >= COLOR_CHIME_INTERVAL_MS) {
+                            lastColorChimeAt.current = now;
+                            gothicSound.play('swatch');
+                          }
+                        }
                         edit((current) => ({ ...current, customVars: { ...current.customVars, [key]: value } }));
                       }} />
                     <span>{accentOnly ? 'Điểm nhấn' : COLOR_LABELS[key]}</span>

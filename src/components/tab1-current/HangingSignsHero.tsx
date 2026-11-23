@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
   applyWindPush,
@@ -78,6 +78,68 @@ interface SignBox {
 }
 
 const restState = (): SpringSignState => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, dragging: false });
+
+function measureGothicRibbon(heroEl: HTMLDivElement, ribbonLayer: HTMLDivElement | null, gothicRoom: number) {
+  const heroW = heroEl.clientWidth;
+  const heroH = heroEl.clientHeight;
+  const ribbonW = ribbonLayer?.clientWidth || heroW;
+  const ribbonWidth = ribbonW < 600 ? 36 : 52;
+  const hr = typeof heroEl.getBoundingClientRect === 'function' ? heroEl.getBoundingClientRect() : null;
+  const ribbonRect = typeof ribbonLayer?.getBoundingClientRect === 'function'
+    ? ribbonLayer.getBoundingClientRect()
+    : null;
+  const imgEl = typeof heroEl.querySelector === 'function'
+    ? heroEl.querySelector<HTMLImageElement>('.gothic-hero-art img')
+    : null;
+  // Measure the hem from layout (offsetTop/offsetHeight inside the art box), never from the painting's
+  // on-screen rect: its scroll-driven parallax `translate` would push the hem, and the room, down by
+  // up to a third of the painting whenever a re-measure happens while the page is scrolled.
+  const artEl = imgEl?.offsetParent as HTMLElement | null | undefined;
+  const ar = artEl && typeof artEl.getBoundingClientRect === 'function' ? artEl.getBoundingClientRect() : null;
+  const baseHeroH = Math.max(0, heroH - gothicRoom);
+  const hemY = hr && ar && imgEl && imgEl.offsetHeight > 0
+    ? (ar.top - hr.top) + imgEl.offsetTop + GOTHIC_HOME_HEM * imgEl.offsetHeight
+    : baseHeroH * 0.72;
+
+  const namesEl = typeof heroEl.querySelector === 'function'
+    ? heroEl.querySelector<HTMLElement>('.gothic-hero-names')
+    : null;
+  let namesTopBase = NaN;
+  let namesSpan: { left: number; right: number } | null = null;
+  if (namesEl && hr && hr.width > 0) {
+    const nr = namesEl.getBoundingClientRect();
+    if (nr.width > 0) {
+      namesTopBase = (nr.top - hr.top) - gothicRoom;
+      let spanLeft = nr.left;
+      let spanRight = nr.right;
+      if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(namesEl);
+          const rr = range.getBoundingClientRect?.();
+          if (rr && rr.width > 0) {
+            spanLeft = rr.left;
+            spanRight = rr.right;
+          }
+        } catch {
+          // Fall back to element rect when Range measurement is unavailable.
+        }
+      }
+      const originX = ribbonRect && ribbonRect.width > 0 ? ribbonRect.left : hr.left;
+      namesSpan = { left: spanLeft - originX, right: spanRight - originX };
+    }
+  }
+
+  const gLayout = computeGothicRibbonLayout({
+    heroW: ribbonW,
+    heroH: baseHeroH,
+    ribbonWidth,
+    hemY,
+    namesTopBase,
+    namesSpan,
+  });
+  return { ribbonW, ribbonWidth, gLayout };
+}
 
 export function HangingSignsHero({
   heroDates,
@@ -170,6 +232,23 @@ export function HangingSignsHero({
     // lockSignature captures every lock change; heroDates/nowMs are read fresh inside.
   }, [lockSignature]);
 
+  // Set `--gothic-ribbon-room` before the first paint so reloads without the intro do not jump.
+  useLayoutEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return;
+    if (!gothic) {
+      if (heroEl.style.getPropertyValue?.('--gothic-ribbon-room')) {
+        heroEl.style.removeProperty?.('--gothic-ribbon-room');
+      }
+      return;
+    }
+    const currentRoom = parseFloat(heroEl.style.getPropertyValue?.('--gothic-ribbon-room') || '') || 0;
+    const { gLayout } = measureGothicRibbon(heroEl, ribbonLayerRef.current, currentRoom);
+    if (Math.abs(gLayout.room - currentRoom) >= 1) {
+      heroEl.style.setProperty('--gothic-ribbon-room', `${gLayout.room}px`);
+    }
+  }, [heroDates.length, gothic]);
+
   // One rAF loop drives every sign, its strings, and the ribbon.
   useEffect(() => {
     const heroEl = heroRef.current;
@@ -214,60 +293,7 @@ export function HangingSignsHero({
       // carries its rim and halo offscreen under the dancers' hem while pushing
       // the foot down by `--gothic-ribbon-room` whenever the gap is too tight.
       if (gothic) {
-        const hr = typeof heroEl.getBoundingClientRect === 'function' ? heroEl.getBoundingClientRect() : null;
-        const ribbonRect = typeof ribbonLayerRef.current?.getBoundingClientRect === 'function'
-          ? ribbonLayerRef.current.getBoundingClientRect()
-          : null;
-        const imgEl = typeof heroEl.querySelector === 'function'
-          ? heroEl.querySelector<HTMLImageElement>('.gothic-hero-art img')
-          : null;
-        // Measure the hem from layout (offsetTop/offsetHeight inside the art box), never from the painting's
-        // on-screen rect: its scroll-driven parallax `translate` would push the hem, and the room, down by
-        // up to a third of the painting whenever a re-measure happens while the page is scrolled.
-        const artEl = imgEl?.offsetParent as HTMLElement | null | undefined;
-        const ar = artEl && typeof artEl.getBoundingClientRect === 'function' ? artEl.getBoundingClientRect() : null;
-        const baseHeroH = Math.max(0, heroH - gothicRoom);
-        const hemY = hr && ar && imgEl && imgEl.offsetHeight > 0
-          ? (ar.top - hr.top) + imgEl.offsetTop + GOTHIC_HOME_HEM * imgEl.offsetHeight
-          : baseHeroH * 0.72;
-
-        const namesEl = typeof heroEl.querySelector === 'function'
-          ? heroEl.querySelector<HTMLElement>('.gothic-hero-names')
-          : null;
-        let namesTopBase = NaN;
-        let namesSpan: { left: number; right: number } | null = null;
-        if (namesEl && hr && hr.width > 0) {
-          const nr = namesEl.getBoundingClientRect();
-          if (nr.width > 0) {
-            namesTopBase = (nr.top - hr.top) - gothicRoom;
-            let spanLeft = nr.left;
-            let spanRight = nr.right;
-            if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
-              try {
-                const range = document.createRange();
-                range.selectNodeContents(namesEl);
-                const rr = range.getBoundingClientRect?.();
-                if (rr && rr.width > 0) {
-                  spanLeft = rr.left;
-                  spanRight = rr.right;
-                }
-              } catch {
-                // Fall back to element rect when Range measurement is unavailable.
-              }
-            }
-            const originX = ribbonRect && ribbonRect.width > 0 ? ribbonRect.left : hr.left;
-            namesSpan = { left: spanLeft - originX, right: spanRight - originX };
-          }
-        }
-
-        const gLayout = computeGothicRibbonLayout({
-          heroW: ribbonW,
-          heroH: baseHeroH,
-          ribbonWidth,
-          hemY,
-          namesTopBase,
-          namesSpan,
-        });
+        const { gLayout } = measureGothicRibbon(heroEl, ribbonLayerRef.current, gothicRoom);
         ribbonOptions.centerY = gLayout.centerY;
         ribbonOptions.rise = gLayout.rise;
         ribbonOptions.startAt = gLayout.startAt;

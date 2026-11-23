@@ -41,6 +41,7 @@ function mmss(ms: number): string {
 export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }: UndoDeleteBarProps) {
   const gothic = useArtStyle() === 'gothic';
   const burning = useRef<string | null>(null);
+  const seenKeys = useRef<Set<string> | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const busyRef = useRef<Set<string>>(new Set());
@@ -66,18 +67,31 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
     return () => clearTimeout(id);
   }, [items, receivedAt]);
 
-  const visible = items
+  const active = items
     .map((t) => ({ ...t, left: timeLeft(t, now, receivedAt) }))
-    .filter((t) => t.left > 0 && !hidden.has(deletionKey(t)))
-    .slice(0, 3);
+    .filter((t) => t.left > 0 && !hidden.has(deletionKey(t)));
+  const visible = gothic ? active.slice(0, 1) : active.slice(0, 3);
+  const moreCount = gothic ? Math.max(0, active.length - 1) : 0;
 
   const wickKey = gothic && visible[0] ? deletionKey(visible[0]) : null;
   useEffect(() => {
+    // Establish baseline on mount (or first server snapshot) so existing trash items never strike a match.
+    if (seenKeys.current === null && (items.length > 0 || receivedAt > 0)) {
+      seenKeys.current = new Set(items.map(deletionKey));
+    }
+    const seen = seenKeys.current;
+    const isNew = wickKey !== null && seen !== null && !seen.has(wickKey);
+    if (seen) {
+      for (const item of items) seen.add(deletionKey(item));
+    }
     if (wickKey === burning.current) return;
     if (burning.current && !wickKey && gothic) gothicSound.play('snuff');
-    if (wickKey) gothicSound.play('del');
+    if (wickKey) {
+      if (isNew) gothicSound.play('del');
+      else if (!burning.current) gothicSound.play('del', 1);
+    }
     burning.current = wickKey;
-  }, [gothic, wickKey]);
+  }, [gothic, wickKey, items, receivedAt]);
   useEffect(() => {
     if (!gothic) return;
     return () => {
@@ -147,7 +161,12 @@ export function UndoDeleteBar({ items, receivedAt, viewerId, partners, onUndo }:
           return (
             <div key={key} className="undo-bar" aria-busy={busy.has(key)}>
               <div className="undo-text">
-                <span className="undo-who">{who}</span>
+                <span className="undo-who">
+                  {who}
+                  {gothic && moreCount > 0 && (
+                    <span className="gothic-undo-more" aria-label={`còn ${moreCount} mục nữa`}>+{moreCount}</span>
+                  )}
+                </span>
                 <strong className="undo-title">{t.title}</strong>
               </div>
               <button

@@ -1,8 +1,6 @@
 'use client';
 
 import gsap from 'gsap';
-import { buzz, petalBurst, vineBetween } from '@/components/gothic/motion';
-import { gothicSound } from '@/components/gothic/sound';
 
 const COLORS = ['#FC322A', '#FF7AA2', '#FFD366', '#7F5BFD'];
 const HEART = 'M12 21s-8.5-4.9-8.5-11A4.6 4.6 0 0 1 12 7.4 4.6 4.6 0 0 1 20.5 10c0 6.1-8.5 11-8.5 11z';
@@ -42,7 +40,9 @@ const still = () => reduced() && document.documentElement.dataset.artStyle === '
 /** A little fountain of hearts from a screen point (double-tap a sign, save a 10/10, …). */
 export function burstHearts(x: number, y: number, count = 12) {
   if (typeof window === 'undefined' || still()) return;
-  if (document.documentElement.dataset.artStyle === 'gothic') return petalBurst(x, y, { n: count, heart: true });
+  if (document.documentElement.dataset.artStyle === 'gothic') {
+    return import('@/components/gothic/motion').then(({ petalBurst }) => petalBurst(x, y, { n: count, heart: true }));
+  }
   const root = layer();
   const n = reduced() ? 3 : count;
   for (let i = 0; i < n; i++) {
@@ -73,9 +73,14 @@ export function burstHearts(x: number, y: number, count = 12) {
 /** Hearts drift from one element to another along a soft arc: "send a hug". */
 export function flyHearts(from: Element, to: Element, count = 9): Promise<void> {
   if (typeof document !== 'undefined' && document.documentElement.dataset.artStyle === 'gothic') {
-    gothicSound.play('hug');
-    buzz([10, 30, 10, 30, 40]);
-    return vineBetween(from, to);
+    return Promise.all([
+      import('@/components/gothic/sound'),
+      import('@/components/gothic/motion'),
+    ]).then(([{ gothicSound }, { buzz, vineBetween }]) => {
+      gothicSound.play('hug');
+      buzz([10, 30, 10, 30, 40]);
+      return vineBetween(from, to);
+    });
   }
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || still()) return resolve();

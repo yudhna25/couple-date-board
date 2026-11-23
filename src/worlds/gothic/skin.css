@@ -365,7 +365,7 @@
 :root[data-art-style='gothic'] .gothic-branch { position: absolute; top: 43px; height: calc(100% - 13px); overflow: visible; }
 :root[data-art-style='gothic'] .gothic-branch-stem { stroke: #fff; stroke-width: 1; fill: none; stroke-linecap: round; }
 :root[data-art-style='gothic'] .gothic-branch-dim { opacity: .34; }
-:root[data-art-style='gothic'] .gothic-branch-lit { opacity: .8; transition: height 300ms var(--gothic-in); }
+:root[data-art-style='gothic'] .gothic-branch-lit { opacity: .8; transition: clip-path 300ms var(--gothic-in); }
 :root[data-art-style='gothic'] .gothic-stop-body { position: relative; min-width: 0; }
 :root[data-art-style='gothic'] .gothic-stop-body h3 { margin: 0; }
 :root[data-art-style='gothic'] .gothic-stop-opener { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
@@ -1020,7 +1020,8 @@
   :root[data-art-style='gothic']:not(.rm) .tactile-btn:is(.hot, .ink, [type='submit'])::before,
   :root[data-art-style='gothic']:not(.rm) .gothic-stop-here::before,
   :root[data-art-style='gothic']:not(.rm) .gothic-focus-diamond,
-  :root[data-art-style='gothic']:not(.rm) :is(.sheet-modal .choice-title, .sheet-modal .chip, .gothic-pin-partners label)::before { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
+  :root[data-art-style='gothic']:not(.rm) .sheet-modal .choice-card.is-on .choice-title::before,
+  :root[data-art-style='gothic']:not(.rm) :is(.sheet-modal .chip, .gothic-pin-partners label):is(.is-on, :has(:checked))::before { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
 }
 :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']):active:not(:disabled) {
   background-size: calc(var(--gothic-primary-rule) + 8px) 1px;
@@ -1085,6 +1086,13 @@
 }
 :root[data-art-style='gothic'] :is(.app-toast, .notification-toast, .undo-bar)::after { inset: auto 12% 4px; }
 :root[data-art-style='gothic'] .undo-title { font: italic 400 16px/1.25 var(--font-sans); }
+:root[data-art-style='gothic'] .gothic-undo-more {
+  display: inline-block;
+  margin-inline-start: 8px;
+  font: 600 11px/1 var(--gothic-label);
+  letter-spacing: .06em;
+  color: #f2f2f2;
+}
 :root[data-art-style='gothic'] .undo-time { background: transparent; color: #bdbdbd; }
 :root[data-art-style='gothic'] .undo-close, :root[data-art-style='gothic'] .notification-text-button { min-width: 44px; min-height: 44px; }
 :root[data-art-style='gothic'] :is(.undo-close, .notification-close):active { background: #242424; color: #f2f2f2; }

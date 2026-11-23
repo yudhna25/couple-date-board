@@ -65,6 +65,9 @@ it('maps stage states to rose rows and shows the vibe painting only on the live 
   expect(html).toContain('Thứ Hai');
   expect(html).toContain('Hành trình hôm nay');
   expect(html).toContain('Ba đoá hồng. Một đoá đã nở.');
+  expect(html).toContain('clip-path:inset(0 0 0% 0)');
+  expect(html).toContain('clip-path:inset(0 0 50% 0)');
+  expect(html).toContain('clip-path:inset(0 0 100% 0)');
   expect(html).not.toMatch(/class="st(?: |")|STAGE_VIBE|here-badge/);
 });
 

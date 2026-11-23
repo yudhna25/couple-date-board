@@ -43,7 +43,7 @@ function MomentStrip({ moment, onDone }: { moment: GothicMoment; onDone(): void 
     const sub = subtitle.current;
     const still = reducedMotion();
     const reveal = still ? undefined : window.setTimeout(() => { if (sub) void inkIn(sub, 0.7); }, 550);
-    const hold = window.setTimeout(() => setPhase('leaving'), still ? 3000 : 4400);
+    const hold = window.setTimeout(() => setPhase('leaving'), 3000);
     return () => {
       window.clearTimeout(reveal);
       window.clearTimeout(hold);

@@ -270,3 +270,31 @@ it('sets the compact letter sender in the gothic label face, never Grenze Gotisc
   // globals.css gives .letter.compact .letter-from var(--font-display) at 1.05rem (16.8 px).
   expect(css()).toMatch(/\.letter\.compact\s+\.letter-from\s*\{[^}]*var\(--gothic-label\)/);
 });
+
+it('animates candle-sway only on selected chip, choice-title and PIN flames, never invisible ones', () => {
+  const skin = css();
+  // Must not animate unselected choice-title, chip, or PIN label flames.
+  expect(skin).not.toMatch(/:is\(\.sheet-modal \.choice-title,\s*\.sheet-modal \.chip,\s*\.gothic-pin-partners label\)::before\s*\{[^}]*gothic-candle-sway/);
+  // Must animate the selected states plus primary buttons, current-stop marker and focus marker.
+  const block = skin.match(/([^{}]*gothic-stop-here::before[^{}]*)\{[^}]*animation:\s*gothic-candle-sway/)?.[1] ?? '';
+  expect(block).toContain(".tactile-btn:is(.hot, .ink, [type='submit'])::before");
+  expect(block).toContain('.gothic-stop-here::before');
+  expect(block).toContain('.gothic-focus-diamond');
+  expect(block).toContain('.sheet-modal .choice-card.is-on .choice-title::before');
+  expect(block).toContain(':is(.sheet-modal .chip, .gothic-pin-partners label):is(.is-on, :has(:checked))::before');
+});
+
+it('holds the big-moment banner for 3 s (spec §6) and animates the thorn branch with clip-path instead of height (spec §7.7)', () => {
+  const banner = readFileSync('src/components/gothic/GothicBanner.tsx', 'utf8');
+  expect(banner).not.toContain('4400');
+  expect(banner).toMatch(/setPhase\('leaving'\),\s*3000\)/);
+
+  const skin = css();
+  expect(skin).not.toMatch(/transition:[^;]*\bheight\b/);
+  expect(skin).toMatch(/\.gothic-branch-lit\s*\{[^}]*transition:\s*clip-path\s+300ms/);
+  const keyframes = [...skin.matchAll(/@keyframes\s+[\w-]+\s*\{[\s\S]*?\n\}/g)].map((m) => m[0]).join('\n');
+  expect(keyframes).not.toMatch(/\bheight\s*:/);
+
+  const journey = readFileSync('src/components/gothic/GothicJourney.tsx', 'utf8');
+  expect(journey).toMatch(/className="gothic-branch-lit"[^>]*clipPath:/);
+});

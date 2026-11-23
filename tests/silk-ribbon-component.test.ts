@@ -120,24 +120,24 @@ it('reports a later GPU fallback after reduced motion has been disabled again', 
   await render(seed(), 48, undefined, fallback);
   expect(fallback).toHaveBeenCalledTimes(2);
 });
-it('rebuilds the WebGL ribbon after a context loss once the page is visible', async () => {
+it('rebuilds the WebGL ribbon after a context loss in gothic once the page is visible', async () => {
   vi.useFakeTimers();
   const doc = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal('document', doc);
   const ready = vi.fn(), fallback = vi.fn(), notReady = vi.fn();
-  const first = await render(seed(), 48, ready, fallback, notReady);
+  const first = await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' });
   expect(first).not.toBeNull();
   expect(runtime.create).toHaveBeenCalledTimes(1);
 
   // Visible now: falls back to SVG, then retries after 1000 ms.
   runtime.create.mock.calls[0][1].onFallback('context-lost');
-  const fallen = await render(seed(), 48, ready, fallback, notReady);
+  const fallen = await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' });
   expect(fallen).toBeNull();
   expect(fallback).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(999);
-  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  expect(await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' })).toBeNull();
   vi.advanceTimersByTime(1);
-  const rebuilt = await render(seed(), 48, ready, fallback, notReady);
+  const rebuilt = await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' });
   expect(rebuilt).not.toBeNull();
   expect(rebuilt.key).not.toBe(first.key);
   expect(runtime.create).toHaveBeenCalledTimes(2);
@@ -147,38 +147,96 @@ it('rebuilds the WebGL ribbon after a context loss once the page is visible', as
   // Hidden now: waits for visibilitychange back to visible before retrying.
   doc.hidden = true;
   runtime.create.mock.calls[1][1].onFallback('context-lost');
-  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  expect(await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' })).toBeNull();
   vi.advanceTimersByTime(5000);
-  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  expect(await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' })).toBeNull();
   expect(runtime.create).toHaveBeenCalledTimes(2);
   doc.hidden = false;
   doc.dispatchEvent(new Event('visibilitychange'));
-  const rebuiltVisible = await render(seed(), 48, ready, fallback, notReady);
+  const rebuiltVisible = await render(seed(), 48, ready, fallback, notReady, { artStyle: 'gothic' });
   expect(rebuiltVisible).not.toBeNull();
   expect(runtime.create).toHaveBeenCalledTimes(3);
   runtime.create.mock.calls[2][1].onReady();
   expect(ready).toHaveBeenCalledTimes(2);
 });
-it('stops retrying after three context losses', async () => {
+it('does not retry after a context loss outside gothic (spec §13)', async () => {
   vi.useFakeTimers();
   const doc = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal('document', doc);
-  await render(seed());
+  const fallback = vi.fn();
+  await render(seed(), 48, undefined, fallback, undefined, { artStyle: 'illustration' });
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+  runtime.create.mock.calls[0][1].onFallback('context-lost');
+  expect(await render(seed(), 48, undefined, fallback, undefined, { artStyle: 'illustration' })).toBeNull();
+  expect(fallback).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(5000);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  expect(await render(seed(), 48, undefined, fallback, undefined, { artStyle: 'illustration' })).toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+});
+it('stops retrying after three context losses in gothic', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', doc);
+  await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' });
   expect(runtime.create).toHaveBeenCalledTimes(1);
   for (let i = 0; i < 3; i++) {
     runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
-    expect(await render(seed())).toBeNull();
+    expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
     vi.advanceTimersByTime(1000);
-    expect(await render(seed())).not.toBeNull();
+    expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).not.toBeNull();
   }
   expect(runtime.create).toHaveBeenCalledTimes(4);
   // A fourth context loss exceeds the 3-retry budget and stays on SVG.
   runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
-  expect(await render(seed())).toBeNull();
+  expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
   vi.advanceTimersByTime(5000);
   doc.dispatchEvent(new Event('visibilitychange'));
-  expect(await render(seed())).toBeNull();
+  expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
   expect(runtime.create).toHaveBeenCalledTimes(4);
+});
+it('resets the context-loss retry budget after 60 s of continuous readiness, not immediately on ready', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', doc);
+  const first = await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' });
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+
+  // Crash right after onReady twice, then recover and stay ready for 60 s.
+  for (let i = 0; i < 2; i++) {
+    runtime.create.mock.calls.at(-1)![1].onReady();
+    vi.advanceTimersByTime(59_999);
+    runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
+    expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).not.toBeNull();
+  }
+  expect(runtime.create).toHaveBeenCalledTimes(3);
+
+  // Staying ready for 60 s resets the retry budget.
+  runtime.create.mock.calls.at(-1)![1].onReady();
+  vi.advanceTimersByTime(60_000);
+
+  let prevKey = first.key;
+  for (let i = 0; i < 3; i++) {
+    runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
+    expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
+    vi.advanceTimersByTime(1000);
+    const rebuilt = await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' });
+    expect(rebuilt).not.toBeNull();
+    expect(rebuilt.key).not.toBe(prevKey);
+    prevKey = rebuilt.key;
+    // Crash immediately after onReady: must NOT reset the budget.
+    runtime.create.mock.calls.at(-1)![1].onReady();
+  }
+  expect(runtime.create).toHaveBeenCalledTimes(6);
+
+  // Fourth loss without 60 s of readiness hits the cap and stops retrying.
+  runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
+  expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
+  vi.advanceTimersByTime(5000);
+  expect(await render(seed(), 48, undefined, undefined, undefined, { artStyle: 'gothic' })).toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(6);
 });
 it('an init error stays on the SVG fallback', async () => {
   vi.useFakeTimers();
