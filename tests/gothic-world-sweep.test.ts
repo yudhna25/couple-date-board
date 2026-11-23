@@ -317,6 +317,10 @@ it('defers offscreen gothic sections with content-visibility, removes idle will-
   expect(skin).not.toMatch(/:not\(\.rm\)\s+\.tactile-btn\[type='submit'\]:disabled::before\s*\{[^}]*animation:/);
   expect(skin).not.toContain('.tab1-grid:has(#gothic-journey)');
   expect(skin).not.toContain('.hero-block:has(.gothic-home-stage)');
-  expect(skin).toMatch(/@supports\s+selector\(:active-view-transition\)\s*\{[\s\S]*:root\[data-art-style='gothic'\]:not\(\.rm\)\s+\.tab-page\s*\{\s*animation:\s*none;\s*\}/);
-  expect(skin).toMatch(/::view-transition-group\(root\)\s*\{\s*animation:\s*none;\s*\}/);
+  // Jue (23/11, iPhone): tab switches still stuttered. A view transition froze the screen to snapshot the
+  // whole page, then blurred that full-screen snapshot every frame; the new page now just fades in.
+  expect(skin).not.toMatch(/view-transition/);
+  expect(skin).toMatch(/:not\(\.rm\)\s+\.tab-page\s*\{\s*animation:\s*gothic-tab-in\s/);
+  expect(skin.match(/@keyframes gothic-tab-in\s*\{[^}]*\}/)?.[0]).not.toMatch(/filter|blur|transform/);
+  expect(readFileSync('src/app/page.tsx', 'utf8')).not.toContain('startViewTransition');
 });

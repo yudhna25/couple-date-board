@@ -729,7 +729,8 @@
   @media (hover: hover) and (pointer: fine) {
     :root[data-art-style='gothic']:not(.rm) .gothic-create:hover .gothic-create-spin { animation: gothic-spin 14s linear infinite; }
   }
-  :root[data-art-style='gothic']:not(.rm) .tab-page { animation: gothic-ink-in 280ms var(--gothic-in) both; }
+  /* Opacity only: a full-page blur or view transition stuttered on iPhone (Jue, 23/11). */
+  :root[data-art-style='gothic']:not(.rm) .tab-page { animation: gothic-tab-in 220ms var(--gothic-in) both; }
   :root[data-art-style='gothic']:not(.rm) .gothic-tabbar [aria-current='page'] svg {
     stroke-dasharray: 90;
     animation: gothic-icon-draw 260ms var(--gothic-in) both;
@@ -743,23 +744,10 @@
     opacity: .07;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
-  @supports selector(:active-view-transition) {
-    /* When view transitions are supported, ::view-transition-new(gothic-tab-page) owns the ink-in
-       animation; keep .tab-page animation off even after :active-view-transition clears so the
-       blur fade never plays twice back-to-back. */
-    :root[data-art-style='gothic']:not(.rm) .tab-page { animation: none; }
-    :root[data-art-style='gothic']:not(.rm):active-view-transition .tab-page { view-transition-name: gothic-tab-page; }
-    :root[data-art-style='gothic']::view-transition { pointer-events: none; }
-    :root[data-art-style='gothic']::view-transition-group(root) { animation: none; }
-    :root[data-art-style='gothic']::view-transition-old(root) { animation: none; opacity: 0; }
-    :root[data-art-style='gothic']::view-transition-new(root) { animation: none; }
-    :root[data-art-style='gothic']::view-transition-group(gothic-tab-page) { animation: none; }
-    :root[data-art-style='gothic']::view-transition-old(gothic-tab-page) { animation: gothic-banner-out 160ms var(--gothic-out) both; }
-    :root[data-art-style='gothic']::view-transition-new(gothic-tab-page) { animation: gothic-ink-in 280ms var(--gothic-in) both; }
-  }
 }
 
 @keyframes gothic-spin { to { transform: rotate(360deg); } }
+@keyframes gothic-tab-in { from { opacity: 0; } }
 @keyframes gothic-ink-in { from { opacity: 0; filter: blur(6px); } }
 @keyframes gothic-icon-draw { from { stroke-dashoffset: 90; } to { stroke-dashoffset: 0; } }
 @keyframes gothic-grain {

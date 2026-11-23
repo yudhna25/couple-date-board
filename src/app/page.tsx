@@ -1,14 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { AuthPinGate } from '@/components/AuthPinGate';
 import { NavigationShell, TabKey } from '@/components/NavigationShell';
 import { Intro } from '@/components/intro/Intro';
 import { GothicBanner } from '@/components/gothic/GothicBanner';
 import { GothicFocusDiamond } from '@/components/gothic/GothicFocusDiamond';
 import { GothicLoader } from '@/components/gothic/GothicLoader';
-import { reducedMotion } from '@/components/gothic/motion';
 import { gothicSound, installAudioUnlock } from '@/components/gothic/sound';
 import { CoupleArt } from '@/components/CoupleArt';
 import { CreateDateModal } from '@/components/tab1-current/CreateDateModal';
@@ -65,11 +63,6 @@ export default function CoupleDateBoardApp() {
   const [tabDir, setTabDir] = useState(0);
   const selectTab = useCallback(
     (next: TabKey) => {
-      if (gothic && next !== activeTab && document.startViewTransition
-        && CSS.supports('selector(:active-view-transition)') && !reducedMotion()) {
-        document.startViewTransition(() => flushSync(() => setActiveTab(next)));
-        return;
-      }
       setTabDir(Math.sign(Number(next.slice(3)) - Number(activeTab.slice(3))));
       setActiveTab(next);
     },
