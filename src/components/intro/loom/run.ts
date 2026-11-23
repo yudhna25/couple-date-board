@@ -22,6 +22,8 @@ import {
   type TextRaster,
 } from './dom-routes';
 import { LOOM, LOOM_STRETCH, loomClock, type LoomClock } from './timeline';
+import { nearBranch, readMoonBranch } from './moon-branch';
+import { readMoonSky, type MoonSky } from './moon-sky';
 
 export interface LoomRenderer {
   layout(scene: LoomScene): void;
@@ -48,6 +50,8 @@ export interface LoomScene {
     image?: HTMLImageElement;
     clip?: LoomBox;
     stage?: { rect: { x: number; y: number; w: number; h: number }; desktop: boolean };
+    /** The painting's sky around the moon without its objects (moon-sky.ts), in the ink map's px. */
+    sky?: MoonSky;
   } | null;
   strands: { name: StrandName; main: TimedPath; children: TimedPath[]; ta: number; tb: number }[];
   weave: Weave;
@@ -968,7 +972,7 @@ export function runLoomIntro(o: {
           desktop: desktopShade,
         }
       : undefined;
-    const painting = paintingRect && inkImg
+    const painting: LoomScene['painting'] = paintingRect && inkImg
       ? { rect: paintingRect, ink: inkImg, image: heroImg ?? undefined, clip: paintingClip, stage: stageMeta }
       : null;
 
@@ -1025,6 +1029,14 @@ export function runLoomIntro(o: {
 
     const cell = w * h <= 500_000 ? 1 : 2;
     const moonWallR = moon.r * 0.88;
+    // The thorn branch across the moon leaves the moon's wall so it opens when its strand passes (spec §9a).
+    const inkW = inkImg?.naturalWidth || 1024;
+    const inkH = inkImg?.naturalHeight || 1536;
+    const moonInInk = { x: MOON_IN_PAINTING.x * inkW, y: MOON_IN_PAINTING.y * inkH, r: MOON_IN_PAINTING.r * inkW };
+    const branch = painting ? readMoonBranch(o.doc, painting.ink, moonInInk) : null;
+    // The moonlit sky the cover shows before the weave: the painting's own, with its objects taken out.
+    const sky = painting?.image ? readMoonSky(o.doc, painting.image, painting.ink, moonInInk) : null;
+    if (painting && sky) painting.sky = sky;
     const weave = buildWeave({
       w,
       h,
@@ -1046,6 +1058,9 @@ export function runLoomIntro(o: {
             for (let i = 0; i < paintingExcludes.length; i++) {
               const e = paintingExcludes[i];
               if (x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1) return false;
+            }
+            if (branch && nearBranch(branch, ((x - painting.rect.x) / painting.rect.w) * inkW, ((y - painting.rect.y) / painting.rect.h) * inkH)) {
+              return false;
             }
             return true;
           }

@@ -264,20 +264,25 @@ describe('loom renderer geometry and lifecycle', () => {
     texDispose.mockRestore();
   });
 
-  it('draws the whole moon and its painted radial glow from one calibrated painting source without an occlusion seam', () => {
+  it('lights the moon through its own window in a moonlit sky that shows no shape of the painting before its strand', () => {
     expect(coverFragment).toContain('uPaintTex');
     expect(coverFragment).toContain('sampleWeave');
     expect(coverFragment).toContain('uStageRect');
     expect(coverFragment).toContain('uInkTex');
     // One-source rule: coverFragment does not split moon rendering on occluded vs unoccluded cells
     expect(coverFragment).not.toContain('if (occluded > 0.5)');
-    // Soft painted moonlight glow extends past 0.94 r (within the 3.4 r aura) multiplied by 1 - sharpInk so arch/thorn lines stay covered until T
+    // The sky around the moon (out to 3.4 r) depends on the distance alone, so no head, arch or thorn shows in it
+    // before its strand passes (spec §9a): no painted sky behind the heads, no ink-masked painting in the annulus.
     expect(coverFragment).toMatch(/smoothstep\s*\(\s*0\.94\s*,\s*[23]\.\d+/);
-    expect(coverFragment).toContain('1.0 - sharpInk');
-    // Rim band (0.94 r to ~1.25 r) is excluded from the ink mask so the moon's bright limb is not treated as a dark ring,
-    // and the disc feathers smoothly into the annulus
-    expect(coverFragment).toContain('smoothstep(1.18, 1.32, md)');
+    expect(coverFragment).toContain('moonSkyLum(md)');
+    // With the painting's sky map (moon-sky.ts) the sky matches the painting around the heads; by distance is the fallback.
+    expect(coverFragment).toContain('uSkyTex');
+    expect(coverFragment).toContain('uHasSky');
+    expect(coverFragment).not.toContain('headSkyPass');
+    expect(coverFragment).not.toContain('sampleAnnulusSharpInk');
+    // The disc feathers from 0.88 r into the sky, and paints the moon over the thorn branch until the branch's cells open.
     expect(coverFragment).toContain('smoothstep(0.88, 1.00, md)');
+    expect(coverFragment).toContain('branchInk(pUv)');
     // Moon aura in glowFragment stays outside the interior disc so overlay moon luminance matches the DOM moon
     // and is masked by coverAlpha = 1.0 - open so once a board cell's T arrives, nothing of the moon window draws over the board
     expect(glowFragment).toContain('smoothstep(0.94, 1.12, md)');

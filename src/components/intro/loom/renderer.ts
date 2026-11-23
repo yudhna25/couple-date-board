@@ -1906,6 +1906,32 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       resources.push(dummyP);
     }
 
+    // The painting's sky around the moon (moon-sky.ts), one grey texel per cell, sampled linearly.
+    const sky = hasPaintTex ? scene.painting?.sky : undefined;
+    let skyTex: THREE.DataTexture;
+    if (sky) {
+      const px = new Uint8Array(sky.n * sky.n * 4);
+      for (let i = 0; i < sky.n * sky.n; i++) {
+        const v = Math.round(Math.min(1, Math.max(0, sky.lum[i])) * 255);
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+        px[i * 4 + 3] = 255;
+      }
+      skyTex = new THREE.DataTexture(px, sky.n, sky.n, THREE.RGBAFormat);
+      skyTex.minFilter = THREE.LinearFilter;
+      skyTex.magFilter = THREE.LinearFilter;
+      skyTex.wrapS = THREE.ClampToEdgeWrapping;
+      skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    } else {
+      skyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+    }
+    skyTex.needsUpdate = true;
+    resources.push(skyTex);
+    const inkW = scene.painting?.ink?.naturalWidth || 1024;
+    const inkH = scene.painting?.ink?.naturalHeight || 1536;
+    const skyBox = sky
+      ? new THREE.Vector4(sky.x0 / inkW, sky.y0 / inkH, sky.w / inkW, sky.h / inkH)
+      : new THREE.Vector4(0, 0, 1, 1);
+
     // Full-screen quad (top-left uv=(0,0) -> (0,0), bottom-right uv=(1,1) -> (w,-h))
     const fsGeo = new THREE.BufferGeometry();
     fsGeo.setAttribute(
@@ -1946,6 +1972,9 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       uUseLinearWeave: { value: useLinearWeave ? 1 : 0 },
       uPaintTex: { value: paintTex },
       uInkTex: { value: inkTex },
+      uSkyTex: { value: skyTex },
+      uSkyBox: { value: skyBox },
+      uHasSky: { value: sky ? 1 : 0 },
       uSize: { value: new THREE.Vector2(w, h) },
       uGridSize: { value: new THREE.Vector2(scene.weave.gw, scene.weave.gh) },
       uCell: { value: scene.weave.cell },

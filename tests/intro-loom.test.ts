@@ -759,9 +759,10 @@ describe('loom intro orchestration and integration', () => {
     expect(fake.scenes).toHaveLength(1);
     const { weave } = fake.scenes[0];
     expect(fake.scenes[0].painting).toBeNull();
-    for (let i = 0; i < weave.T.length; i++) {
-      expect(weave.T[i]).toBeLessThanOrEqual(6.1);
-    }
+    // One expect over the latest cell (330k cells): a per-cell expect made this test take seconds.
+    let latest = -Infinity;
+    for (let i = 0; i < weave.T.length; i++) latest = Math.max(latest, weave.T[i]);
+    expect(latest).toBeLessThanOrEqual(6.1);
 
     await vi.advanceTimersByTimeAsync(15350);
     expect(onDone).toHaveBeenCalledOnce();
@@ -1218,6 +1219,8 @@ describe('loom intro orchestration and integration', () => {
     expect(fake.scenes).toHaveLength(1);
     const scene = fake.scenes[0];
     expect(scene.painting?.image).toBe(img);
+    // Without a readable canvas there is no sky map: the cover falls back to the sky by distance.
+    expect(scene.painting?.sky).toBeUndefined();
 
     // Moon center is around y ≈ 367: upper moon (y = 350) overlaps the board (<= 380), so the board weaves over it (finite T);
     // lower moon (y = 390) is outside the board (> 380), walled (T = Infinity), so the moon shines through its own window.
@@ -1227,6 +1230,67 @@ describe('loom intro orchestration and integration', () => {
     const lowerY = Math.floor((scene.moon.y + 20) / cell);
     expect(Number.isFinite(T[upperY * gw + gx])).toBe(true);
     expect(T[lowerY * gw + gx]).toBe(Infinity);
+
+    ctrl.dispose();
+    lease.release();
+  });
+
+  it('keeps the thorn branch across the moon covered until its strand opens it, while the rest of the moon stays its own window', async () => {
+    setupHeroTarget();
+    const img = setupPaintingImg();
+    // Ink map: one strong line across the moon at painting y = 380, x 460..520 (the moon sits at (500, 398), r 76).
+    let dx = 0, dy = 0;
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        drawImage: (_img: unknown, x: number, y: number) => { dx = x; dy = y; },
+        getImageData: (sx: number, sy: number, w: number, h: number) => {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const px = sx + x - dx, py = sy + y - dy;
+              const v = py === 380 && px >= 460 && px <= 520 ? 160 : 0;
+              const i = (y * w + x) * 4;
+              data[i] = data[i + 1] = data[i + 2] = v;
+              data[i + 3] = 255;
+            }
+          }
+          return { data, width: w, height: h };
+        },
+      }),
+    };
+    doc.createElement = (tag?: string) => (tag === 'canvas' ? canvas : new FakeNode());
+
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.scenes).toHaveLength(1);
+    const { gw, cell, T } = fake.scenes[0].weave;
+    const at = (px: number, py: number) => {
+      const x = img.rect.left + (px / 1024) * img.rect.width;
+      const y = img.rect.top + (py / 1536) * img.rect.height;
+      return T[Math.floor(y / cell) * gw + Math.floor(x / cell)];
+    };
+    // The branch leaves the moon's wall: it opens with the weave, after the moon has shown.
+    expect(Number.isFinite(at(490, 380))).toBe(true);
+    expect(at(490, 380)).toBeGreaterThan(LOOM.moon[1]);
+    // The moon away from the branch is still its own window.
+    expect(at(500, 440)).toBe(Infinity);
+    // The cover gets the painting's sky around the moon, read through the same canvas.
+    expect(fake.scenes[0].painting?.sky?.lum.length).toBeGreaterThan(0);
 
     ctrl.dispose();
     lease.release();

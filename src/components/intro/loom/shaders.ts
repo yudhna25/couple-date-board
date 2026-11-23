@@ -61,6 +61,9 @@ export const coverFragment = /* glsl */ `
   uniform sampler2D uWeaveTex;
   uniform sampler2D uPaintTex;
   uniform sampler2D uInkTex;
+  uniform sampler2D uSkyTex;
+  uniform vec4 uSkyBox;
+  uniform float uHasSky;
   uniform vec2 uGridSize;
   uniform float uCell;
   uniform float uTime;
@@ -80,35 +83,60 @@ export const coverFragment = /* glsl */ `
     return step(b.x, p.x) * step(p.x, b.z) * step(b.y, p.y) * step(p.y, b.w);
   }
 
-  float sampleAnnulusSharpInk(vec2 pUv) {
-    // Same ink map as the glow pass: suppress detected ink lines and their surrounding arch/thorn/head outlines
-    // across the glow annulus so arch carvings, thorn branches and head outlines stay covered until their cell's T arrives.
+  // Strong ink (the thorn branch) within 8 texels; the moon's faint crater lines stay below the threshold.
+  // moon-branch.ts unwalls every cell this can touch (BRANCH_INK 0.17, BRANCH_REACH 12 px).
+  float branchInk(vec2 pUv) {
     vec2 s1 = vec2(2.5 / 1024.0, 2.5 / 1536.0);
-    vec2 s2 = vec2(5.5 / 1024.0, 5.5 / 1536.0);
-    vec2 s3 = vec2(9.5 / 1024.0, 9.5 / 1536.0);
-    float c = texture2D(uInkTex, pUv).r;
-    float r1 = max(
-      max(texture2D(uInkTex, pUv + vec2(s1.x, 0.0)).r, texture2D(uInkTex, pUv - vec2(s1.x, 0.0)).r),
-      max(texture2D(uInkTex, pUv + vec2(0.0, s1.y)).r, texture2D(uInkTex, pUv - vec2(0.0, s1.y)).r)
-    );
-    float d2 = max(
-      max(texture2D(uInkTex, pUv + s2).r, texture2D(uInkTex, pUv - s2).r),
-      max(texture2D(uInkTex, pUv + vec2(s2.x, -s2.y)).r, texture2D(uInkTex, pUv + vec2(-s2.x, s2.y)).r)
-    );
-    float r2 = max(
-      max(texture2D(uInkTex, pUv + vec2(s2.x, 0.0)).r, texture2D(uInkTex, pUv - vec2(s2.x, 0.0)).r),
-      max(texture2D(uInkTex, pUv + vec2(0.0, s2.y)).r, texture2D(uInkTex, pUv - vec2(0.0, s2.y)).r)
-    );
-    float r3 = max(
-      max(texture2D(uInkTex, pUv + vec2(s3.x, 0.0)).r, texture2D(uInkTex, pUv - vec2(s3.x, 0.0)).r),
-      max(texture2D(uInkTex, pUv + vec2(0.0, s3.y)).r, texture2D(uInkTex, pUv - vec2(0.0, s3.y)).r)
-    );
-    float ink = max(c, max(r1 * 0.95, max(max(r2, d2) * 0.88, r3 * 0.78)));
-    return smoothstep(0.11, 0.28, ink);
+    vec2 s2 = vec2(5.0 / 1024.0, 5.0 / 1536.0);
+    vec2 s3 = vec2(8.0 / 1024.0, 8.0 / 1536.0);
+    float ink = texture2D(uInkTex, pUv).r;
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982;
+      vec2 d = vec2(cos(a), sin(a));
+      ink = max(ink, texture2D(uInkTex, pUv + d * s1).r);
+      ink = max(ink, texture2D(uInkTex, pUv + d * s2).r);
+      ink = max(ink, texture2D(uInkTex, pUv + d * s3).r);
+    }
+    return smoothstep(0.17, 0.26, ink);
   }
 
-  vec3 sampleCalibratedPainting(vec2 pUv, vec2 px) {
+  // The moon's own colour at pUv with the thorn branch painted over by the moon around it,
+  // so the branch shows only when its cells open (spec §9a).
+  vec3 cleanMoon(vec2 pUv) {
     vec3 col = texture2D(uPaintTex, pUv).rgb;
+    float b = branchInk(pUv);
+    if (b < 0.001) return col;
+    vec2 r1 = vec2(5.0 / 1024.0, 5.0 / 1536.0);
+    vec2 r2 = vec2(10.0 / 1024.0, 10.0 / 1536.0);
+    vec3 taps[16];
+    float hi = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982 + 0.3926991;
+      vec2 d = vec2(cos(a), sin(a));
+      taps[i] = texture2D(uPaintTex, pUv + d * r1).rgb;
+      taps[i + 8] = texture2D(uPaintTex, pUv + d * r2).rgb;
+    }
+    for (int i = 0; i < 16; i++) hi = max(hi, dot(taps[i], vec3(0.2126, 0.7152, 0.0722)));
+    // Mean of the moon taps (those near the brightest), leaving out the dark branch.
+    vec3 sum = vec3(0.0);
+    float wsum = 0.0;
+    for (int i = 0; i < 16; i++) {
+      float w = smoothstep(hi - 0.16, hi - 0.06, dot(taps[i], vec3(0.2126, 0.7152, 0.0722)));
+      sum += taps[i] * w;
+      wsum += w;
+    }
+    vec3 moon = sum / max(wsum, 0.001);
+    float dark = smoothstep(0.02, 0.10, dot(moon - col, vec3(0.2126, 0.7152, 0.0722)));
+    return mix(col, moon, b * dark);
+  }
+
+  // The painting's sky around the moon by distance alone: the median luminance of its sky rings
+  // (1.1 r: 63/255, 1.2 r: 48, 1.3 r: 40, 1.5 r and out: about 30). No shape of the painting shows in it.
+  float moonSkyLum(float md) {
+    return (30.0 + 33.0 * exp(-(max(md, 1.0) - 1.1) / 0.13)) / 255.0;
+  }
+
+  vec3 calibrate(vec3 col, vec2 px) {
     if (uHasStageShade > 0.5) {
       // Match .gothic-lantern radial vignette centered at (50%, 46%) of .gothic-hero-art
       vec2 lanternCenter = uStageRect.xy + uStageRect.zw * vec2(0.5, 0.46);
@@ -163,9 +191,7 @@ export const coverFragment = /* glsl */ `
     float alpha = 1.0 - open;
     vec3 rgb = vec3(0.0);
 
-    // One-source moon + painted moonlight glow across both occluded and unoccluded cells:
-    // keep the moon disc whole <= 0.94 r (including the branch that crosses it), and in the glow annulus
-    // (0.94 r to 3.4 r) reveal only the soft moonlit sky and mist by multiplying the glow alpha by (1.0 - sharpInk).
+    // One-source moon + moonlit sky across both occluded and unoccluded cells, until each cell's T opens it.
     if (uHasPainting > 0.5 && uHasPaintTex > 0.5 && alpha > 0.001) {
       float ma = smoothstep(uMoonWin.x, uMoonWin.y, uTime);
       if (ma > 0.001 && insideBox(vPx, uPaintClip) > 0.5) {
@@ -174,20 +200,17 @@ export const coverFragment = /* glsl */ `
           vec2 pUv = (vPx - uPaintRect.xy) / max(uPaintRect.zw, vec2(1.0));
           if (pUv.x >= 0.0 && pUv.x <= 1.0 && pUv.y >= 0.0 && pUv.y <= 1.0) {
             float mGrad = mix(0.66, 0.90, smoothstep(1.06, 1.38, md)) * pow(1.0 - smoothstep(0.94, 3.4, md), 0.65);
-            // Keep the moon disc whole <= 0.88 r (including the thorn branch crossing it), feathering the disc into the annulus (0.88..1.00 r)
-            // and excluding the rim band (0.94..1.25 r) from the ink mask so the moon's bright limb melts smoothly into the moonlit sky.
-            vec3 paintCol = sampleCalibratedPainting(pUv, vPx);
+            // The disc (window 0.94 r, feathered 0.88..1.00 r) is the painted moon without its thorn branch;
+            // around it the sky depends on the distance alone, so no head, arch or thorn shows before its strand.
             float discKeep = 1.0 - smoothstep(0.88, 1.00, md);
-            float sharpInk = md > 1.15 ? sampleAnnulusSharpInk(pUv) * smoothstep(1.18, 1.32, md) : 0.0;
-            // In the lower annulus around the couple's heads (pUv.y > 0.312), reveal the soft moonlit sky halo behind their dark silhouettes
-            // while keeping dark silhouette ink lines (dot < 0.20) covered until their cell's T arrives.
-            float paintLum = dot(paintCol, vec3(0.2126, 0.7152, 0.0722));
-            float headSkyPass = smoothstep(0.295, 0.320, pUv.y) * smoothstep(0.15, 0.30, paintLum) * (1.0 - smoothstep(1.65, 2.75, md));
-            sharpInk *= (1.0 - headSkyPass);
-            float moonReveal = mix(mGrad * (1.0 - sharpInk), 1.0, discKeep) * ma;
-            if (moonReveal > 0.001) {
-              rgb = paintCol * moonReveal;
-            }
+            // The painting's own sky with its objects taken out (moon-sky.ts), at full strength to 2.6 r so the weave
+            // opens onto the same brightness (no ring around a head), then fading to black by 3.4 r.
+            float skyL = uHasSky > 0.5
+              ? texture2D(uSkyTex, (pUv - uSkyBox.xy) / uSkyBox.zw).r * (1.0 - smoothstep(2.6, 3.4, md))
+              : moonSkyLum(md) * mGrad;
+            vec3 sky = vec3(skyL);
+            vec3 disc = discKeep > 0.001 ? cleanMoon(pUv) : vec3(0.0);
+            rgb = calibrate(mix(sky, disc, discKeep), vPx) * ma;
           }
         }
       }
