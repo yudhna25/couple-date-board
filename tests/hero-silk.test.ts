@@ -487,3 +487,52 @@ it('sets --gothic-ribbon-room on the gothic stage and stays stable when re-measu
   expect(stage.properties['--gothic-ribbon-room']).toBe(`${firstRoom}px`);
   expect(setPropSpy.mock.calls.filter(([k]) => k === '--gothic-ribbon-room').length).toBe(1);
 });
+
+it('measures the hem from layout, so the scroll parallax on the painting never changes the room (final review, 23/11)', () => {
+  world.style = 'gothic';
+  Object.assign(win, { innerWidth: 430 });
+
+  let appliedRoom = 0;
+  const stage = node('hero-stage gothic-home-stage');
+  stage.style.setProperty = vi.fn((name: string, value: string) => {
+    stage.properties[name] = value;
+    if (name === '--gothic-ribbon-room') appliedRoom = parseFloat(value) || 0;
+  });
+  stage.clientWidth = 430;
+  Object.defineProperty(stage, 'clientHeight', { get: () => 614 + appliedRoom });
+  stage.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+
+  // The page is scrolled: the painting's scroll-driven `translate` moves its on-screen rect 200 px down,
+  // while its layout box (offsetTop / offsetHeight inside the art box) stays put.
+  const artEl = { getBoundingClientRect: () => rect(0, 56, 430, 614) };
+  const imgEl = {
+    offsetParent: artEl,
+    offsetTop: 73.7,
+    offsetHeight: 657,
+    getBoundingClientRect: () => rect(-42, 56 + 73.7 + 200, 438, 657),
+  };
+  const namesEl = { getBoundingClientRect: () => rect(16, 56 + 445.6 + appliedRoom, 398, 54) };
+  Object.assign(stage, {
+    querySelector: (sel: string) => (sel === '.gothic-hero-art img' ? imgEl : sel === '.gothic-hero-names' ? namesEl : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  Object.assign(doc, {
+    createRange: () => ({
+      selectNodeContents: () => {},
+      getBoundingClientRect: () => rect(144, 56 + 445.6 + appliedRoom, 142, 54),
+    }),
+  });
+  const ribbon = node('ribbon');
+  ribbon.clientWidth = 430;
+  ribbon.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+  nodes.set('hero-stage gothic-home-stage', stage);
+  nodes.set('ribbon', ribbon);
+
+  render();
+
+  // Unscrolled, this layout needs about 69 px (hem 441.6, names top 445.6); the parallax must not add 200 px.
+  const room = parseFloat(stage.properties['--gothic-ribbon-room']);
+  expect(room).toBeGreaterThanOrEqual(60);
+  expect(room).toBeLessThanOrEqual(80);
+});

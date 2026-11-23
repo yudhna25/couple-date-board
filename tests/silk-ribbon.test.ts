@@ -511,6 +511,22 @@ describe('silk renderer lifecycle', () => {
     expect(fallback).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
+  it('draws the velvet on every frame while the loom weaves it on a lite phone, even without an external frame (final review, 23/11)', async () => {
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    doc.createElement = vi.fn(() => ({ getContext: () => new Proxy({}, any), width: 0, height: 0 }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('Path2D', class {});
+    const { controller } = await start(vi.fn(), { artStyle: 'gothic', lite: true });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(0); tick(16);
+    // The loom attaches one weave object once and mutates it in place; no external frame is set.
+    controller.setWeave?.({ lanes: [0, 0, 0, 0, 0], form: -1e4, amp: 0 });
+    const render = gpu.instances[0].render;
+    const before = render.mock.calls.length;
+    for (let time = 32; time <= 192; time += 16) tick(time);
+    expect(render.mock.calls.length - before).toBe(11);
+    controller.dispose();
+  });
   it('keeps a slow velvet ribbon moving at the lite cadence', async () => {
     const { LITE_IDLE_FRAME_MS } = await import('@/lib/physics');
     const fallback = vi.fn();

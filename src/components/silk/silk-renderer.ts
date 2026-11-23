@@ -306,7 +306,9 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       sinceDraw += delta;
       const throttled = lite || (usingVelvet && slowVelvet);
       const weaving = usingVelvet && weave !== null;
-      if (externalFrame ? (dirty || weaving) : (!throttled || dirty || sinceDraw >= LITE_IDLE_FRAME_MS)) {
+      // While the loom weaves the velvet it draws every frame, external frame or not (the hero's hold can
+      // pass a null frame while this renderer is still loading, which used to leave phones at the lite cadence).
+      if (weaving || (externalFrame ? dirty : (!throttled || dirty || sinceDraw >= LITE_IDLE_FRAME_MS))) {
         // Reuse the path, scratch buffers and GPU attributes. Paused time never
         // advances the roll, and lite mode only refills on an actual draw.
         if (!usingVelvet && hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();

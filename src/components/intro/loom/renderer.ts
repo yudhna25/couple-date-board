@@ -199,9 +199,12 @@ export function strandBuffers(scene: LoomScene): StrandBuffers {
 /** Adaptive frame budget: drops sparks first, then shards; never drops a line. */
 export function createPerfBudget(thresholdMs = 34, consecutiveLimit = 5) {
   let slowStreak = 0;
+  // Spec 9c: over budget, drop the glitter dust first, then sparks, then shards; never a stroke.
+  let dust = true;
   let sparks = true;
   let shards = true;
   return {
+    get dust() { return dust; },
     get sparks() { return sparks; },
     get shards() { return shards; },
     record(frameMs: number, dtSec: number) {
@@ -213,7 +216,10 @@ export function createPerfBudget(thresholdMs = 34, consecutiveLimit = 5) {
       if (frameMs > thresholdMs) {
         slowStreak++;
         if (slowStreak >= consecutiveLimit) {
-          if (sparks) {
+          if (dust) {
+            dust = false;
+            slowStreak = 0;
+          } else if (sparks) {
             sparks = false;
             slowStreak = 0;
           } else if (shards) {
@@ -2295,9 +2301,9 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     if (motePoints) motePoints.visible = t < 2.6 || (t >= LOOM.dissolve[0] && t <= 10.05);
     if (dustUniforms) dustUniforms.uTime.value = t;
     if (dustPoints) {
-      dustPoints.visible =
+      dustPoints.visible = budget.dust && (
         (t >= dustFirstStart && t <= dustFirstEnd) ||
-        (t >= dustChromeStart && t <= dustChromeEnd);
+        (t >= dustChromeStart && t <= dustChromeEnd));
     }
     if (dustGeoRef && dustPoints?.visible) {
       if (t < 5.5) {

@@ -167,10 +167,14 @@ describe('loom renderer geometry and lifecycle', () => {
     }
   });
 
-  it('drops sparks first, then shards, and never drops lines when frames exceed 34 ms', () => {
+  it('drops dust first, then sparks, then shards, and never drops lines when frames exceed 34 ms (spec 9c)', () => {
     const budget = createPerfBudget();
+    expect(budget.dust).toBe(true);
     expect(budget.sparks).toBe(true);
     expect(budget.shards).toBe(true);
+    for (let i = 0; i < 6; i++) budget.record(40, 0.016);
+    expect(budget.dust).toBe(false);
+    expect(budget.sparks).toBe(true);
     for (let i = 0; i < 6; i++) budget.record(40, 0.016);
     expect(budget.sparks).toBe(false);
     expect(budget.shards).toBe(true);

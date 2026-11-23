@@ -259,7 +259,9 @@
 :root[data-art-style='gothic'] .gothic-home-stage .sign-progress > div { background: var(--ink); transition-duration: 300ms; }
 :root[data-art-style='gothic'] .gothic-home-stage .sign button { min-height: 44px; }
 :root[data-art-style='gothic'] .gothic-home-stage .tactile-btn.ink { color: var(--ink); background: #0f0f0f; }
-:root[data-art-style='gothic'] .gothic-hero-foot { z-index: 1; position: relative; margin: auto 16px 0; padding-top: 12px; text-align: center; }
+/* The foot carries the ribbon room too, so the names move down by exactly the room whether the stage's
+   min-height or its content sets its height; the painting box (bottom: room) keeps its size either way. */
+:root[data-art-style='gothic'] .gothic-hero-foot { z-index: 1; position: relative; margin: auto 16px 0; padding-top: calc(12px + var(--gothic-ribbon-room, 0px)); text-align: center; }
 :root[data-art-style='gothic'] .gothic-hero-names {
   font-family: var(--font-hand);
   font-weight: 400;

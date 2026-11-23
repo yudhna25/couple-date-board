@@ -221,12 +221,14 @@ export function HangingSignsHero({
         const imgEl = typeof heroEl.querySelector === 'function'
           ? heroEl.querySelector<HTMLImageElement>('.gothic-hero-art img')
           : null;
-        const ir = imgEl && typeof imgEl.getBoundingClientRect === 'function'
-          ? imgEl.getBoundingClientRect()
-          : null;
+        // Measure the hem from layout (offsetTop/offsetHeight inside the art box), never from the painting's
+        // on-screen rect: its scroll-driven parallax `translate` would push the hem, and the room, down by
+        // up to a third of the painting whenever a re-measure happens while the page is scrolled.
+        const artEl = imgEl?.offsetParent as HTMLElement | null | undefined;
+        const ar = artEl && typeof artEl.getBoundingClientRect === 'function' ? artEl.getBoundingClientRect() : null;
         const baseHeroH = Math.max(0, heroH - gothicRoom);
-        const hemY = hr && ir && ir.height > 0
-          ? (ir.top - hr.top) + GOTHIC_HOME_HEM * ir.height
+        const hemY = hr && ar && imgEl && imgEl.offsetHeight > 0
+          ? (ar.top - hr.top) + imgEl.offsetTop + GOTHIC_HOME_HEM * imgEl.offsetHeight
           : baseHeroH * 0.72;
 
         const namesEl = typeof heroEl.querySelector === 'function'
