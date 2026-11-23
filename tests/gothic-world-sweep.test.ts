@@ -179,7 +179,8 @@ it('positions a single gothic focus diamond and preserves unclipped 2px white ri
   expect(pos).toEqual({ visible: true, x: 37, y: 57 });
 
   const skin = css();
-  expect(skin).toMatch(/\.gothic-focus-diamond\s*\{[^}]*position:\s*fixed[^}]*width:\s*7px[^}]*height:\s*7px/);
+  // Jue (23/11): the focus marker is the white flame, no longer a 7 px pink rhombus.
+  expect(skin).toMatch(/\.gothic-focus-diamond\s*\{[^}]*position:\s*fixed[^}]*width:\s*6px[^}]*height:\s*10px[^}]*var\(--gothic-flame\)/);
   expect(skin).not.toMatch(/\.sheet-modal\s+\.choice-card,\s*\.sheet-modal\s+\.chip,\s*\.gothic-pin-partners\s+label\):has\(input:focus-visible\)\s*\{\s*outline:\s*none/);
   expect(skin).toMatch(/\.sheet-modal\s*\{[^}]*scroll-padding-block:/);
 });

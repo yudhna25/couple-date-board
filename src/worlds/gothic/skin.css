@@ -381,7 +381,7 @@
   font: 600 13px/1.2 var(--gothic-label);
   letter-spacing: .08em;
 }
-:root[data-art-style='gothic'] .gothic-stop-here::before { content: ''; width: 7px; height: 7px; background: var(--hot); rotate: 45deg; }
+:root[data-art-style='gothic'] .gothic-stop-here::before { content: ''; flex: none; width: 6px; height: 10px; background: var(--gothic-flame) center / contain no-repeat; transform-origin: 50% 100%; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6)); }
 :root[data-art-style='gothic'] .gothic-stop-here small { font: italic 400 13px/1.2 var(--font-sans); color: var(--muted); }
 :root[data-art-style='gothic'] .gothic-stop-vibe { display: block; width: 100%; height: clamp(138px, 33vw, 204px); object-fit: cover; object-position: 50% 32%; mask-image: linear-gradient(#000 65%, transparent); }
 :root[data-art-style='gothic'] .gothic-stop-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 300ms var(--gothic-in); }
@@ -444,6 +444,8 @@
   --gothic-in: cubic-bezier(0.16,1,0.3,1);
   --gothic-out: cubic-bezier(0.7,0,0.84,0);
   --gothic-accent: var(--hot);
+  /* The white candle flame that replaced every pink rhombus marker (Jue, 23/11); paths as in GothicNavigation. */
+  --gothic-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-5.5 -16 11 19'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='.28'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23f)' d='M.6 -15.6C1.9 -12.8 .5 -11 2.3 -8.3C3.7 -6.1 4.3 -3.8 4.3 -1.5C4.3 1.4 2.4 3 0 3C-2.4 3 -4.3 1.4 -4.3 -1.5C-4.3 -4.5 -2.6 -6.7 -1.2 -9.1C-.1 -11 -.6 -13.2 .6 -15.6Z'/%3E%3Cpath fill='%23fff' d='M0 -7.4C1 -5.4 2.1 -3.6 2.1 -1.4C2.1 .7 1.2 1.9 0 1.9C-1.2 1.9 -2.1 .7 -2.1 -1.4C-2.1 -3.5 -.9 -5.2 0 -7.4Z'/%3E%3C/svg%3E");
   --gothic-label: var(--ff-spectral-sc), 'Spectral SC', serif;
   color-scheme: dark;
   scroll-padding-top: 76px;
@@ -533,10 +535,12 @@
   z-index: 9999;
   top: 0;
   left: 0;
-  width: 7px;
-  height: 7px;
-  background: var(--gothic-accent);
-  transform: translate(-50%, -50%) rotate(45deg);
+  width: 6px;
+  height: 10px;
+  background: var(--gothic-flame) center / contain no-repeat;
+  translate: -50% -70%;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6));
   pointer-events: none;
 }
 :root[data-art-style='gothic'] .gothic-focus-diamond[hidden] { display: none; }
@@ -887,10 +891,11 @@
 :root[data-art-style='gothic'] :is(.sheet-modal .choice-title, .sheet-modal .chip, .gothic-pin-partners label)::before {
   content: '';
   flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--gothic-accent);
-  transform: rotate(45deg);
+  width: 6px;
+  height: 10px;
+  background: var(--gothic-flame) center / contain no-repeat;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6));
   opacity: 0;
 }
 :root[data-art-style='gothic'] :is(.sheet-modal .chip, .gothic-pin-partners label)::after {
@@ -1004,13 +1009,16 @@
   height: 15px;
   flex: none;
   margin-inline-end: 10px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-5.5 -16 11 19'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='.28'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23f)' d='M.6 -15.6C1.9 -12.8 .5 -11 2.3 -8.3C3.7 -6.1 4.3 -3.8 4.3 -1.5C4.3 1.4 2.4 3 0 3C-2.4 3 -4.3 1.4 -4.3 -1.5C-4.3 -4.5 -2.6 -6.7 -1.2 -9.1C-.1 -11 -.6 -13.2 .6 -15.6Z'/%3E%3Cpath fill='%23fff' d='M0 -7.4C1 -5.4 2.1 -3.6 2.1 -1.4C2.1 .7 1.2 1.9 0 1.9C-1.2 1.9 -2.1 .7 -2.1 -1.4C-2.1 -3.5 -.9 -5.2 0 -7.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: var(--gothic-flame) center / contain no-repeat;
   transform-origin: 50% 100%;
   filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .9)) drop-shadow(0 0 5px rgba(255, 255, 255, .4));
   transition: filter 200ms var(--gothic-in);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-art-style='gothic']:not(.rm) .tactile-btn:is(.hot, .ink, [type='submit'])::before { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
+  :root[data-art-style='gothic']:not(.rm) .tactile-btn:is(.hot, .ink, [type='submit'])::before,
+  :root[data-art-style='gothic']:not(.rm) .gothic-stop-here::before,
+  :root[data-art-style='gothic']:not(.rm) .gothic-focus-diamond,
+  :root[data-art-style='gothic']:not(.rm) :is(.sheet-modal .choice-title, .sheet-modal .chip, .gothic-pin-partners label)::before { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
 }
 :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']):active:not(:disabled) {
   background-size: calc(var(--gothic-primary-rule) + 8px) 1px;
@@ -1041,7 +1049,7 @@
 @media (hover: hover) and (pointer: fine) {
   :root[data-art-style='gothic'] .sheet-close:hover { opacity: .65; }
   :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']):hover:not(:disabled) { background-size: calc(var(--gothic-primary-rule) + 8px) 1px; }
-  :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']):hover:not(:disabled)::before { transform: rotate(135deg); }
+  :root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit']):hover:not(:disabled)::before { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px rgba(255, 255, 255, .85)); }
   :root[data-art-style='gothic'] .tactile-btn:is(.ghost, .undo-btn, .danger-text):hover:not(:disabled) { color: #fff; }
   :root[data-art-style='gothic'] .tactile-btn:is(.ghost, .undo-btn, .danger-text):hover:not(:disabled)::after { transform: scaleX(1); }
 }

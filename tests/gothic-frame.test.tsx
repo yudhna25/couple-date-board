@@ -49,10 +49,33 @@ it('marks primary buttons such as "Chấm điểm buổi hẹn" with the same wh
   const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
   const marker = css.match(/\.tactile-btn:is\(\.hot, \.ink, \[type='submit'\]\)::before\s*\{([^}]*)\}/)?.[1] ?? '';
   expect(marker).not.toContain('--gothic-accent');
-  expect(marker).toContain('data:image/svg+xml');
-  expect(marker).toContain(FLAME_OUTER);
-  expect(marker).toContain(FLAME_CORE);
-  expect(css).toMatch(/:not\(\.rm\) \.tactile-btn:is\(\.hot, \.ink, \[type='submit'\]\)::before\s*\{[^}]*gothic-candle-sway/);
+  expect(marker).toContain('var(--gothic-flame)');
+  expect(css.match(/--gothic-flame:\s*([^;]+);/)?.[1]).toContain(FLAME_OUTER);
+  expect(css).toMatch(/:not\(\.rm\) \.tactile-btn:is\(\.hot, \.ink, \[type='submit'\]\)::before[^{]*\{[^}]*gothic-candle-sway/);
+});
+
+it('turns every remaining pink rhombus into the white flame (Jue, 23/11: "2")', () => {
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  const flameVar = css.match(/--gothic-flame:\s*([^;]+);/)?.[1] ?? '';
+  expect(flameVar).toContain(FLAME_OUTER);
+  expect(flameVar).toContain(FLAME_CORE);
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+  for (const selector of [
+    ":root[data-art-style='gothic'] .gothic-stop-here::before",
+    ":root[data-art-style='gothic'] .gothic-focus-diamond",
+    ":root[data-art-style='gothic'] :is(.sheet-modal .choice-title, .sheet-modal .chip, .gothic-pin-partners label)::before",
+    ":root[data-art-style='gothic'] .tactile-btn:is(.hot, .ink, [type='submit'])::before",
+  ]) {
+    const body = rule(selector);
+    expect(body, selector).toContain('var(--gothic-flame)');
+    expect(body, selector).not.toMatch(/--gothic-accent|var\(--hot\)|rotate/);
+  }
+  // No pink rhombus is left anywhere, and no flame spins on hover or press.
+  expect(css).not.toMatch(/background:\s*var\(--(gothic-accent|hot)\);[^}]*rotate/);
+  expect(css).not.toMatch(/::before\s*\{\s*transform:\s*rotate\(135deg\)/);
 });
 
 it('keeps the thorn-ringed create button, partner switch, and notification slot', () => {
