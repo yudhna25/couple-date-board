@@ -636,7 +636,7 @@ Jue thử bản build 63582ca qua link tạm: bảng dệt đúng thứ tự, m�
 - Máy chậm thì ruy-băng nhung vẫn chạy, chỉ vẽ thưa khung hơn (như chế độ nhẹ của điện thoại). Chỉ giảm chuyển động mới làm ruy-băng đứng yên.
 - Mất ngữ cảnh WebGL (iOS hay làm vậy khi tab nằm nền lâu) thì chỉ tạm hiện bản SVG tĩnh, rồi dựng lại ruy-băng WebGL khi trang hiện lại hoặc khi trình duyệt trả ngữ cảnh. Không đứng yên vĩnh viễn.
 
-**4. Vị trí ruy-băng trang chủ** (chờ Jue duyệt ảnh thử `ribbon-under-feet.jpg`, 23/11). Ruy-băng hạ xuống dưới chân hai nhân vật, vẫn chéo từ dưới trái lên trên phải, và vẫn nằm trên tên hai bạn. Giữa vạt váy và tên hiện không đủ chỗ cho ruy-băng (trên máy 430 px gần như không còn khe nào), nên tên, đường kẻ và nút "Xem hành trình" hạ xuống đúng bằng phần thiếu, còn tranh giữ nguyên cỡ và chỗ. Ruy-băng chạy thoải ở giữa (dưới vạt váy và trên tên), dốc hơn ở hai đầu. Intro dệt ruy-băng theo đúng đường mới.
+**4. Vị trí ruy-băng trang chủ** (Jue duyệt ảnh thử `ribbon-under-feet.jpg` ngày 23/11: "duyệt làm như ảnh nhé"). Ruy-băng hạ xuống dưới chân hai nhân vật, vẫn chéo từ dưới trái lên trên phải, và vẫn nằm trên tên hai bạn. Giữa vạt váy và tên hiện không đủ chỗ cho ruy-băng (trên máy 430 px gần như không còn khe nào), nên tên, đường kẻ và nút "Xem hành trình" hạ xuống đúng bằng phần thiếu, còn tranh giữ nguyên cỡ và chỗ. Ruy-băng chạy thoải ở giữa (dưới vạt váy và trên tên), dốc hơn ở hai đầu. Intro dệt ruy-băng theo đúng đường mới.
 
 ## 10. Cách làm trong code (cách A)
 
