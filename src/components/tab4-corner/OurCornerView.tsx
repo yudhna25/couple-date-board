@@ -66,11 +66,27 @@ function LetterCount({ value, suffix = '', label }: { value: number | null; suff
     if (!el || value === null || value === 0 || reducedMotion()) return;
     const progress = { value: 0 };
     const precision = Number.isInteger(value) ? 0 : 2;
-    el.textContent = `0${suffix}`;
+    let lastText = `0${suffix}`;
+    let lastWriteAt = 0;
+    el.textContent = lastText;
     const tween = gsap.to(progress, {
-      value, duration: 0.9, ease: 'power2.out',
-      onUpdate: () => { el.textContent = `${progress.value.toFixed(precision)}${suffix}`; },
-      onComplete: () => { el.textContent = final; },
+      value, duration: 0.7, ease: 'power2.out',
+      onUpdate: () => {
+        const now = typeof performance !== 'undefined' ? performance.now() : 0;
+        if (now - lastWriteAt < 75) return;
+        const next = `${progress.value.toFixed(precision)}${suffix}`;
+        if (next !== lastText) {
+          lastText = next;
+          lastWriteAt = now;
+          el.textContent = next;
+        }
+      },
+      onComplete: () => {
+        if (lastText !== final) {
+          lastText = final;
+          el.textContent = final;
+        }
+      },
     });
     return () => { tween.kill(); el.textContent = final; };
   }, [final, suffix, value]);
@@ -434,7 +450,8 @@ export function OurCornerView({
                         id={`nick-${pid}`}
                         className="text-input"
                         maxLength={24}
-                        placeholder={`Biệt danh mới cho ${p.displayName}`}
+                        // Gothic's letter column already names the partner, and is too narrow for the long hint.
+                        placeholder={gothic ? 'Biệt danh mới' : `Biệt danh mới cho ${p.displayName}`}
                         value={nickDraft[pid]}
                         disabled={savingAction !== null}
                         onChange={(e) => setNickDraft((d) => ({ ...d, [pid]: e.target.value }))}

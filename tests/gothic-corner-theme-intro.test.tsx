@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
@@ -45,6 +46,24 @@ it('writes the love letter: names in script, counters, the accent heart', () => 
   expect(html).toMatch(/>2<.*ngày bên nhau/);
   expect(html).toContain('aria-label="Chọc yêu Minthư"');
   expect(html).not.toContain('class="bcard buddy');
+});
+
+it('keeps the nickname hint short enough for the narrow letter column, and never spins the busy flame (Jue, 23/11)', () => {
+  const html = render(<OurCornerView
+    partners={{
+      partner_a: { id: 'partner_a', displayName: 'Jue', gender: 'male', email: '', avatarUrl: '', catchphrase: '' },
+      partner_b: { id: 'partner_b', displayName: 'Minthư', gender: 'female', email: '', avatarUrl: '', catchphrase: '' },
+    }}
+    dates={[]} ratings={[]} relationshipStartIso="2026-11-20"
+    nowMs={Date.parse('2026-11-21T10:00:00+07:00')} threshold={6} viewerId="partner_a"
+    onChangeThreshold={vi.fn()} onResolveNote={vi.fn()} onSaveProfile={vi.fn()}
+    onSaveRelationship={vi.fn()} onInteraction={vi.fn()} />);
+  // The column already carries the partner's name; "cho Bé" was cut off on a 375 px phone.
+  expect(html).toContain('placeholder="Biệt danh mới"');
+  expect(html).not.toContain('placeholder="Biệt danh mới cho');
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  expect(css).toMatch(/\.text-input,\s*\.sheet-modal select\)\s*\{[^}]*text-overflow:\s*ellipsis/);
+  expect(css).not.toMatch(/\.tactile-btn\[type='submit'\]:disabled::before\s*\{[^}]*gothic-spin/);
 });
 
 it('lists gothic first, offers its four spot colours, and the two sound switches', () => {

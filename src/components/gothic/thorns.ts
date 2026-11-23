@@ -78,3 +78,95 @@ export const rectLoop = (w: number, h: number, inset: number): Shape => {
     return [inset, inset + height - s];
   };
 };
+
+const MAX_SVG_THORN_CACHE = 64;
+const MAX_WAVE_THORN_CACHE = 128;
+const svgThornCache = new Map<string, string>();
+const waveThornCache = new Map<string, string>();
+
+function setBounded(cache: Map<string, string>, key: string, value: string, max: number): string {
+  if (cache.size >= max) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+  return value;
+}
+
+export function clearThornCaches(): void {
+  svgThornCache.clear();
+  waveThornCache.clear();
+}
+
+/**
+ * Sample an SVG path once and build both velvet border thorn paths, cached by path string + width.
+ * Replaces 6x getPointAtLength calls per step with a single centerline pass on miss and 0 calls on hit.
+ */
+export function sampleSvgThorns(
+  geom: { getTotalLength(): number; getPointAtLength(distance: number): { x: number; y: number } },
+  pathD: string,
+  ribbonWidth: number,
+): string {
+  const key = `${pathD}|${ribbonWidth}`;
+  const cached = svgThornCache.get(key);
+  if (cached !== undefined) return cached;
+
+  const length = geom.getTotalLength();
+  if (length <= 0) return setBounded(svgThornCache, key, '', MAX_SVG_THORN_CACHE);
+
+  const steps = Math.max(1, Math.ceil(length / (ribbonWidth * 0.13)));
+  const count = steps + 1;
+  const px = new Float64Array(count);
+  const py = new Float64Array(count);
+  for (let i = 0; i < count; i++) {
+    const pt = geom.getPointAtLength((i / steps) * length);
+    px[i] = pt.x;
+    py[i] = pt.y;
+  }
+
+  const nx = new Float64Array(count);
+  const ny = new Float64Array(count);
+  for (let i = 0; i < count; i++) {
+    const prev = i > 0 ? i - 1 : 0;
+    const next = i < steps ? i + 1 : steps;
+    const dx = px[next] - px[prev];
+    const dy = py[next] - py[prev];
+    const len = Math.hypot(dx, dy) || 1;
+    nx[i] = -dy / len;
+    ny[i] = dx / len;
+  }
+
+  const stepLen = length / steps;
+  const thornLen = ribbonWidth * 0.057;
+  const result = [-1, 1]
+    .map((side) => {
+      let idx = 0;
+      return thornPath(
+        () => {
+          const i = idx++;
+          const at = i * stepLen;
+          const offset = side * ribbonWidth * (0.33 + 0.027 * Math.sin((at / ribbonWidth) * 8.25));
+          return [px[i] + nx[i] * offset, py[i] + ny[i] * offset];
+        },
+        { steps, every: 2, len: thornLen },
+      );
+    })
+    .join(' ');
+
+  return setBounded(svgThornCache, key, result, MAX_SVG_THORN_CACHE);
+}
+
+/** Cached thornPath(wave(...)) keyed by rounded endpoints and wave/thorn options. */
+export function cachedThornWave(
+  a: Pt,
+  b: Pt,
+  amp: number,
+  cycles: number,
+  phase: number,
+  opts: { steps: number; every: number; len: number; start?: number },
+): string {
+  const key = `${a[0].toFixed(1)},${a[1].toFixed(1)}|${b[0].toFixed(1)},${b[1].toFixed(1)}|${amp}|${cycles}|${phase}|${opts.steps}|${opts.every}|${opts.len}|${opts.start ?? 3}`;
+  const cached = waveThornCache.get(key);
+  if (cached !== undefined) return cached;
+  return setBounded(waveThornCache, key, thornPath(wave(a, b, amp, cycles, phase), opts), MAX_WAVE_THORN_CACHE);
+}

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import type { SilkWeave } from '@/components/silk/silk-renderer';
-import { velvetTokens } from '@/components/silk/velvet-tile';
+import { buildVelvetTile, clearVelvetTileCache, velvetTokens } from '@/components/silk/velvet-tile';
 import { HangingSignsHero } from '@/components/tab1-current/HangingSignsHero';
 import { acquireHeroHandoff, registerHeroHandoff } from '@/lib/hero-handoff';
 import { getWorldPack } from '@/worlds';
@@ -84,4 +84,40 @@ it('draws the SVG fallback as black velvet with a silver rim, embroidery and Spe
   expect(html).toContain('gothic-velvet-thorns');
   expect(html).toContain('Minh Thư ❦ Jue');
   expect(css).toMatch(/gothic-velvet-text[^}]*letter-spacing:\s*0?\.2em/);
+});
+
+it('caches the velvet tile canvas by text, font, width and DPR across mounts', () => {
+  clearVelvetTileCache();
+  const created: object[] = [];
+  const ctxProxy = new Proxy({}, {
+    get: (_t, key) =>
+      key === 'measureText'
+        ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 })
+        : vi.fn(),
+    set: () => true,
+  });
+  vi.stubGlobal('document', {
+    createElement: vi.fn(() => {
+      const c = { width: 0, height: 0, getContext: () => ctxProxy };
+      created.push(c);
+      return c;
+    }),
+  });
+  vi.stubGlobal('Path2D', class {});
+  try {
+    const a = buildVelvetTile('Minh Thư ♥ Jue', '"Spectral SC", serif', 36, 1.5);
+    const b = buildVelvetTile('Minh Thư ♥ Jue', '"Spectral SC", serif', 36, 1.5);
+    expect(b).toBe(a);
+    expect(created).toHaveLength(1);
+
+    // Changing any key component (text, font, width, DPR) builds a fresh tile.
+    expect(buildVelvetTile('Other', '"Spectral SC", serif', 36, 1.5)).not.toBe(a);
+    expect(buildVelvetTile('Minh Thư ♥ Jue', 'Georgia, serif', 36, 1.5)).not.toBe(a);
+    expect(buildVelvetTile('Minh Thư ♥ Jue', '"Spectral SC", serif', 52, 1.5)).not.toBe(a);
+    expect(buildVelvetTile('Minh Thư ♥ Jue', '"Spectral SC", serif', 36, 1)).not.toBe(a);
+    expect(created).toHaveLength(5);
+  } finally {
+    clearVelvetTileCache();
+    vi.unstubAllGlobals();
+  }
 });

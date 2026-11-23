@@ -201,6 +201,11 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   if (!supported || failed) return null;
   // dispose() explicitly releases its context. A recreated renderer must own a
   // fresh canvas rather than reuse the context being lost by its predecessor.
+  // In gothic, an anchor lets the velvet renderer park and reattach its live WebGL
+  // canvas across Home tab remounts, avoiding context/shader churn on tab switches.
   const canvasKey = JSON.stringify([ribbonText, width, twist, twistSpeed, wave, segments, artStyle, lite, pauseWhileScrolling, retryNonce]);
+  if (artStyle === 'gothic') {
+    return <span key={canvasKey} ref={canvas as unknown as React.RefObject<HTMLSpanElement>} className={className} style={{ display: 'none', ...style }} aria-hidden="true" />;
+  }
   return <canvas key={canvasKey} ref={canvas} className={className} style={{ width: '100%', height: '100%', pointerEvents: 'none', ...style }} aria-hidden="true" />;
 });

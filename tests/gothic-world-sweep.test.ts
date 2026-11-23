@@ -301,3 +301,22 @@ it('holds the big-moment banner for 3 s (spec §6) and animates the thorn branch
   const journey = readFileSync('src/components/gothic/GothicJourney.tsx', 'utf8');
   expect(journey).toMatch(/className="gothic-branch-lit"[^>]*clipPath:/);
 });
+
+it('defers offscreen gothic sections with content-visibility, removes idle will-change and scopes submit-spinner to aria-busy', () => {
+  const skin = css();
+  expect(skin).toMatch(/#gothic-journey\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).toMatch(/\.gothic-stop\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).toMatch(/\.gothic-chapter\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).toMatch(/\.gothic-scrapbook\s+\.scrap-card\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).toMatch(/\.gothic-letter-notes\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).toMatch(/\.gothic-theme\s+\.theme-form\s*>\s*:is\(\.tactile-card,\s*\.theme-live-preview,\s*\.gothic-sound-options,\s*\.theme-actions\):nth-child\(n\+2\)\s*\{[^}]*content-visibility:\s*auto[^}]*contain-intrinsic-size:/);
+  expect(skin).not.toMatch(/#app::after\s*\{[^}]*animation:\s*gothic-grain/);
+  expect(skin).toMatch(/\.gothic-home-stage\s+\.signwrap\s*\{[^}]*will-change:\s*auto/);
+  expect(skin).toMatch(/\.gothic-hero-art\s+img\s*\{[^}]*will-change:\s*auto/);
+  expect(skin).toMatch(/\[aria-busy='true'\]\s+\.tactile-btn\[type='submit'\]:disabled::before\s*\{[^}]*animation:/);
+  expect(skin).not.toMatch(/:not\(\.rm\)\s+\.tactile-btn\[type='submit'\]:disabled::before\s*\{[^}]*animation:/);
+  expect(skin).not.toContain('.tab1-grid:has(#gothic-journey)');
+  expect(skin).not.toContain('.hero-block:has(.gothic-home-stage)');
+  expect(skin).toMatch(/@supports\s+selector\(:active-view-transition\)\s*\{[\s\S]*:root\[data-art-style='gothic'\]:not\(\.rm\)\s+\.tab-page\s*\{\s*animation:\s*none;\s*\}/);
+  expect(skin).toMatch(/::view-transition-group\(root\)\s*\{\s*animation:\s*none;\s*\}/);
+});

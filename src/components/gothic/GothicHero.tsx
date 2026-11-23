@@ -17,7 +17,7 @@ import { reducedMotion } from './motion';
 
 export const GOTHIC_JOURNEY_ID = 'gothic-journey';
 
-export function GothicHeroArt({ shed }: { shed?: Ref<ShedPetals> }) {
+export const GothicHeroArt = React.memo(function GothicHeroArt({ shed }: { shed?: Ref<ShedPetals> }) {
   return (
     <>
       <div className="hero-art gothic-hero-art">
@@ -28,7 +28,7 @@ export function GothicHeroArt({ shed }: { shed?: Ref<ShedPetals> }) {
       <Petals ref={shed} />
     </>
   );
-}
+});
 
 export function GothicHero({
   heroDates, viewerId, nowMs, selected, partners, onBloomKey, hideMoment,
@@ -50,27 +50,43 @@ export function GothicHero({
     const el = namesRef.current;
     if (!el || typeof window === 'undefined') return;
     let alive = true;
+    let lastFitKey = '';
     const fit = () => {
       if (!alive || !el.isConnected) return;
+      const available = el.clientWidth;
+      const fontsStatus = document.fonts?.status ?? '';
+      const key = `${available}|${fontsStatus}`;
+      if (key === lastFitKey && available > 0) return;
+      lastFitKey = key;
+
+      const prevFontSize = el.style.fontSize;
+      const prevWhiteSpace = el.style.whiteSpace;
       el.style.fontSize = '';
       el.style.whiteSpace = 'nowrap';
-      const available = el.clientWidth;
       const needed = el.scrollWidth;
-      const designPx = parseFloat(getComputedStyle(el).fontSize);
-      if (available > 0 && needed > available + 1 && Number.isFinite(designPx) && designPx > 0) {
-        const fitted = fitGothicNameSize(designPx, needed, available);
-        el.style.fontSize = `${fitted}px`;
-        // If even at the 60% floor the text overflows (e.g. 320 px), allow clean wrapping instead of clipping.
-        if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = '';
+      if (available > 0 && needed > available + 1) {
+        const designPx = parseFloat(getComputedStyle(el).fontSize);
+        if (Number.isFinite(designPx) && designPx > 0) {
+          const fitted = fitGothicNameSize(designPx, needed, available);
+          el.style.fontSize = `${fitted}px`;
+          // If even at the 60% floor the text overflows (e.g. 320 px), allow clean wrapping instead of clipping.
+          if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = '';
+        } else {
+          el.style.whiteSpace = '';
+        }
       } else {
         el.style.whiteSpace = '';
       }
-      el.dispatchEvent(new CustomEvent('gothic-names-fit', { bubbles: true }));
+      if (el.style.fontSize !== prevFontSize || el.style.whiteSpace !== prevWhiteSpace) {
+        el.dispatchEvent(new CustomEvent('gothic-names-fit', { bubbles: true }));
+      }
     };
     fit();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     ro?.observe(el.parentElement ?? el);
-    void document.fonts?.ready?.then(fit);
+    if (document.fonts?.status !== 'loaded') {
+      void document.fonts?.ready?.then(fit);
+    }
     return () => {
       alive = false;
       ro?.disconnect();

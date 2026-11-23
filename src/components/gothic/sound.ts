@@ -626,7 +626,8 @@ function syncAudio(): void {
       if (!Context) return;
       try {
         const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-        if (session) session.type = 'ambient';
+        // 'playback' keeps playing with the iPhone silent switch on (Jue, 23/11); 'ambient' was muted by it.
+        if (session) session.type = 'playback';
       } catch { /* Older Safari may reject audioSession writes. */ }
       engine = new Sound(new Context());
     }

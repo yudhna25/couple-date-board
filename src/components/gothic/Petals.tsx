@@ -17,7 +17,9 @@ export function Petals({ ref }: { ref?: Ref<ShedPetals> }) {
     const ctx = el.getContext('2d');
     if (!ctx) return;
 
-    let w = 0, h = 0, raf = 0, last = 0, visible = false;
+    let w = 0, h = 0, dpr = 1, raf = 0, last = 0, visible = false;
+    const lite = window.innerWidth < 900 || matchMedia('(pointer: coarse)').matches;
+    const minFrameMs = lite ? 33 : 0;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const rand = (min: number, max: number) => min + Math.random() * (max - min);
     const spawn = (x = rand(0, w), y = rand(-80, -12), falling = false) => ({
@@ -26,9 +28,12 @@ export function Petals({ ref }: { ref?: Ref<ShedPetals> }) {
     });
     let petals: ReturnType<typeof spawn>[] = [];
     const dust: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+    const unitPetal = typeof Path2D !== 'undefined'
+      ? new Path2D('M0-1.3C1-1 1 1 0 1.3C-1 1 -1-1 0-1.3Z')
+      : null;
 
     function size() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
       w = el.clientWidth;
       h = el.clientHeight;
       el.width = Math.round(w * dpr);
@@ -38,9 +43,16 @@ export function Petals({ ref }: { ref?: Ref<ShedPetals> }) {
     }
 
     function draw(now: number) {
-      const dt = Math.min(.05, (now - last) / 1000);
+      const elapsed = now - last;
+      if (minFrameMs && elapsed < minFrameMs) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      const dt = Math.min(.05, elapsed / 1000);
       last = now;
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx!.clearRect(0, 0, w, h);
+      ctx!.fillStyle = '#e9e9e9';
       for (let i = petals.length - 1; i >= 0; i--) {
         const p = petals[i];
         p.phase += dt * (p.fade ? 22 : p.spin);
@@ -53,31 +65,41 @@ export function Petals({ ref }: { ref?: Ref<ShedPetals> }) {
           continue;
         }
         const r = p.r;
-        ctx!.save();
-        ctx!.translate(p.x, p.y);
-        ctx!.rotate(p.phase * .6);
-        ctx!.scale(Math.cos(p.phase), 1);
+        const rot = p.phase * .6;
+        const c = Math.cos(rot), s = Math.sin(rot);
+        const sx = Math.cos(p.phase) * r;
         ctx!.globalAlpha = .75 * (1 - p.fade);
-        ctx!.fillStyle = '#e9e9e9';
-        ctx!.beginPath();
-        ctx!.moveTo(0, -r * 1.3);
-        ctx!.bezierCurveTo(r, -r, r, r, 0, r * 1.3);
-        ctx!.bezierCurveTo(-r, r, -r, -r, 0, -r * 1.3);
-        ctx!.fill();
-        ctx!.restore();
-      }
-      for (let i = dust.length - 1; i >= 0; i--) {
-        const p = dust[i];
-        p.life -= dt * 2;
-        if (p.life <= 0) {
-          dust.splice(i, 1);
-          continue;
+        if (unitPetal) {
+          ctx!.setTransform(dpr * c * sx, dpr * s * sx, -dpr * s * r, dpr * c * r, dpr * p.x, dpr * p.y);
+          ctx!.fill(unitPetal);
+        } else {
+          ctx!.save();
+          ctx!.translate(p.x, p.y);
+          ctx!.rotate(rot);
+          ctx!.scale(Math.cos(p.phase), 1);
+          ctx!.beginPath();
+          ctx!.moveTo(0, -r * 1.3);
+          ctx!.bezierCurveTo(r, -r, r, r, 0, r * 1.3);
+          ctx!.bezierCurveTo(-r, r, -r, -r, 0, -r * 1.3);
+          ctx!.fill();
+          ctx!.restore();
         }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        ctx!.globalAlpha = p.life;
+      }
+      if (dust.length) {
+        ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx!.fillStyle = '#fff';
-        ctx!.fillRect(p.x, p.y, 1, 1);
+        for (let i = dust.length - 1; i >= 0; i--) {
+          const p = dust[i];
+          p.life -= dt * 2;
+          if (p.life <= 0) {
+            dust.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          ctx!.globalAlpha = p.life;
+          ctx!.fillRect(p.x, p.y, 1, 1);
+        }
       }
       ctx!.globalAlpha = 1;
       raf = requestAnimationFrame(draw);

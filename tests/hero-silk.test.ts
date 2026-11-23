@@ -594,3 +594,16 @@ it('sets --gothic-ribbon-room during the layout-effect phase before paint', () =
   expect(parseFloat(roomAfterLayout!)).toBeGreaterThanOrEqual(60);
   expect(stage.properties['--gothic-ribbon-room']).toBe(roomAfterLayout);
 });
+
+it('registers for the intro even when gothic velvet is ready before the first hero frame (replay, Jue 23/11)', async () => {
+  const { subscribeHeroHandoff } = await import('@/lib/hero-handoff');
+  world.style = 'gothic';
+  const ready = vi.fn(); const stop = subscribeHeroHandoff(ready);
+  // On an intro replay everything is cached: the velvet reports ready before the hero loop has drawn once.
+  render(undefined, () => { nodes.get('ribbon')!.dataset.silkReady = 'true'; });
+  silkProps?.onReady?.();
+  tick(4); tick(8); tick(12);
+  expect(ready).toHaveBeenCalled();
+  stop();
+  for (const slot of hooks.slots) (slot as { cleanup?: () => void })?.cleanup?.();
+});

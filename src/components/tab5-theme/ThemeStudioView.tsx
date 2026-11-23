@@ -34,6 +34,7 @@ const SWATCH_RING = thornPath(circ(26, 26, 22), { steps: 48, every: 4, len: 3, s
 const WORLD_FRAME = thornPath(rectLoop(240, 180, 4), { steps: 120, every: 6, len: 3.4, start: 2 });
 const WORLD_DRAW_MS = 350;
 const COLOR_CHIME_INTERVAL_MS = 250;
+let themeStudioHydrated = false;
 const SOUND_SWITCHES = [
   { key: 'sound', label: 'Âm thanh', description: 'Hộp nhạc, chuông, tiếng giấy và tiếng nến theo từng thao tác.' },
   { key: 'music', label: 'Nhạc nền', description: 'Một điệu valse hộp nhạc chơi khẽ.' },
@@ -90,11 +91,14 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
   const editBaseRef = useRef(theme);
   const draftRef = useRef(draft);
   const previewRef = useRef(onPreviewTheme);
+  const previewedDirtyRef = useRef(false);
   const mountedRef = useRef(false);
   const savingRef = useRef(false);
   const worldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastColorChimeAt = useRef(-Infinity);
   const [switchingTo, setSwitchingTo] = useState<ArtStyle | null>(null);
+  const [belowFoldReady, setBelowFoldReady] = useState(() => resolveArtStyle(theme.artStyle) !== 'gothic' || !themeStudioHydrated);
+  const belowFoldSentinelRef = useRef<HTMLDivElement | null>(null);
   const id = useId();
   const [readable, setReadable] = useState(false);
   previewRef.current = onPreviewTheme;
@@ -143,13 +147,43 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
     return () => {
       mountedRef.current = false;
       if (worldTimer.current) clearTimeout(worldTimer.current);
-      previewRef.current(savedRef.current);
+      const savedStyle = resolveArtStyle(savedRef.current.artStyle);
+      const domStyle = typeof document !== 'undefined' ? document.documentElement?.getAttribute?.('data-art-style') : null;
+      if (previewedDirtyRef.current || (domStyle && domStyle !== savedStyle)) {
+        previewedDirtyRef.current = false;
+        previewRef.current(savedRef.current);
+      }
     };
   }, []);
 
-  useEffect(() => { previewRef.current(draft); }, [draft, theme]);
+  useEffect(() => {
+    const isDirty = !themesEqual(draft, savedRef.current);
+    if (!isDirty && !previewedDirtyRef.current) return;
+    previewedDirtyRef.current = isDirty;
+    previewRef.current(draft);
+  }, [draft, theme]);
 
   useEffect(() => { setReadable(document.documentElement.dataset.readableBody === '1'); }, []);
+
+  useEffect(() => {
+    themeStudioHydrated = true;
+    if (belowFoldReady) return;
+    const sentinel = belowFoldSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') {
+      setBelowFoldReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        setBelowFoldReady(true);
+      },
+      { rootMargin: '300px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [belowFoldReady]);
 
   function toggleReadable(on: boolean) {
     setReadable(on);
@@ -284,6 +318,10 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
           </div>
         </fieldset>
 
+        {!belowFoldReady ? (
+          <div ref={belowFoldSentinelRef} style={{ minHeight: 1100 }} aria-hidden="true" />
+        ) : (
+        <>
         <div className="theme-live-preview" data-art-style={style} style={vars as React.CSSProperties} aria-label={`Xem trước ${world.label}`}>
           <div className="theme-preview-sign">
             <span className="theme-preview-eyebrow">{world.label}</span>
@@ -413,6 +451,8 @@ export function ThemeStudioView({ theme, onSaveTheme, onPreviewTheme, onReplayIn
             {saving ? 'Đang lưu…' : dirty ? 'Lưu giao diện' : 'Đã lưu'}
           </button>
         </div>
+        </>
+        )}
       </form>
     </section>
   );

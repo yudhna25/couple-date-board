@@ -162,7 +162,8 @@ it('preloads the ten approved foley files only after an enabled unlock', async (
   const { gothicSound } = await loadSound();
   expect(fetch).not.toHaveBeenCalled();
   gothicSound.unlock();
-  expect(audioSession.type).toBe('ambient');
+  // Jue (23/11): sound plays even with the iPhone silent switch on, so the session is 'playback'.
+  expect(audioSession.type).toBe('playback');
   expect(ctx().compressors).toHaveLength(1);
   expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual(
     ['bookshut', 'cloth', 'creak', 'leaves', 'match', 'page', 'snuff', 'unfold', 'wick', 'wind']

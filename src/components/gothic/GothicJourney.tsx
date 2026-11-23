@@ -17,6 +17,7 @@ import { circ, thornPath, wave } from './thorns';
 const tickRing = thornPath(circ(12, 12, 9), { steps: 36, every: 6, start: 1, len: 2.6 });
 const branch = thornPath(wave([6, 0], [6, 24], 1, 1), { steps: 24, every: 7, start: 3, len: 4 });
 const seenJourneys = new Set<string>();
+let journeyHydrated = false;
 
 type JourneyProps = LiveTimelineProps & { stages: DateStage[] };
 
@@ -26,13 +27,37 @@ function stopState(stage: DateStage, nowMs: number): RoseState {
 }
 
 export function GothicJourney({ date, stages, viewerId, nowMs, onToggleTodo, gothicBloomKey }: JourneyProps) {
+  const sectionRef = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
+  // Render full list on SSR / initial hydration; on client tab remounts, defer the below-the-fold
+  // rose/branch DOM until the journey approaches the viewport or receives focus ("Xem hành trình").
+  const [stopsMounted, setStopsMounted] = useState(() => !journeyHydrated || stages.length === 0);
   const calendar = gothicDateParts(getFirstStageStartMs(date));
   const completed = stages.filter(stage => stopState(stage, nowMs) === 'open').length;
 
   useEffect(() => {
-    const el = list.current!;
-    if (seenJourneys.has(date.id)) return;
+    journeyHydrated = true;
+    if (stopsMounted) return;
+    const target = list.current ?? sectionRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      setStopsMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        setStopsMounted(true);
+      },
+      { rootMargin: '200px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [stopsMounted]);
+
+  useEffect(() => {
+    const el = list.current;
+    if (!el || !stopsMounted || seenJourneys.has(date.id)) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
@@ -46,10 +71,17 @@ export function GothicJourney({ date, stages, viewerId, nowMs, onToggleTodo, got
       observer.disconnect();
       for (const path of el.querySelectorAll<SVGPathElement>('.gothic-branch-reveal')) gsap.killTweensOf(path);
     };
-  }, [date.id]);
+  }, [date.id, stopsMounted]);
 
   return (
-    <section id={GOTHIC_JOURNEY_ID} className="gothic-journey" tabIndex={-1} aria-label="Hành trình hôm nay">
+    <section
+      ref={sectionRef}
+      id={GOTHIC_JOURNEY_ID}
+      className="gothic-journey"
+      tabIndex={-1}
+      aria-label="Hành trình hôm nay"
+      onFocus={() => { if (!stopsMounted) setStopsMounted(true); }}
+    >
       <div className="gothic-journey-head">
         <img src={GOTHIC_SCENES.journey} alt="" loading="lazy" />
         {calendar && <div className="gothic-journey-day"><b>{calendar.day}</b><small>{calendar.weekday}</small></div>}
@@ -59,32 +91,36 @@ export function GothicJourney({ date, stages, viewerId, nowMs, onToggleTodo, got
         <p>{roseCount(stages.length, completed)}</p>
         {!stages.length && <p>{date.title}</p>}
       </header>
-      <ol className="gothic-stops" ref={list}>
-        {stages.map((stage, index) => (
-          <GothicStop key={stage.id} stage={stage} index={index} nowMs={nowMs} viewerId={viewerId}
-            onToggleTodo={onToggleTodo} dateId={date.id} gothicBloomKey={gothicBloomKey} />
-        ))}
+      <ol className="gothic-stops" ref={list} style={!stopsMounted && stages.length ? { minHeight: stages.length * 140 } : undefined}>
+        {stopsMounted && stages.map((stage, index) => {
+          const state = stopState(stage, nowMs);
+          const minutes = state === 'now' ? Math.ceil((Date.parse(stage.endAt) - nowMs) / 60_000) : 0;
+          return (
+            <GothicStop key={stage.id} stage={stage} index={index} state={state} minutes={minutes}
+              viewerId={viewerId} onToggleTodo={onToggleTodo} dateId={date.id} gothicBloomKey={gothicBloomKey} />
+          );
+        })}
       </ol>
     </section>
   );
 }
 
-type StopProps = Pick<LiveTimelineProps, 'viewerId' | 'nowMs' | 'onToggleTodo' | 'gothicBloomKey'> & {
+type StopProps = Pick<LiveTimelineProps, 'viewerId' | 'onToggleTodo' | 'gothicBloomKey'> & {
   stage: DateStage;
   index: number;
   dateId: string;
+  state: RoseState;
+  minutes: number;
 };
 
-function GothicStop({ stage, index, nowMs, viewerId, onToggleTodo, dateId, gothicBloomKey }: StopProps) {
+const GothicStop = React.memo(function GothicStop({ stage, index, state, minutes, viewerId, onToggleTodo, dateId, gothicBloomKey }: StopProps) {
   const [expanded, setExpanded] = useState(false);
   const [inView, setInView] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const id = useId();
-  const state = stopState(stage, nowMs);
   const live = state === 'now';
   const start = Date.parse(stage.startAt);
   const end = Date.parse(stage.endAt);
-  const minutes = Math.ceil((end - nowMs) / 60_000);
   const clipBottom = state === 'open' ? '0%' : live ? '50%' : '100%';
 
   useEffect(() => {
@@ -185,4 +221,4 @@ function GothicStop({ stage, index, nowMs, viewerId, onToggleTodo, dateId, gothi
       </div>
     </li>
   );
-}
+});

@@ -15,18 +15,30 @@ export function Lantern() {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
     let held: number | null = null;
-    const xTo = gsap.quickTo(el, 'x', { duration: .45, ease: 'power3.out' });
-    const yTo = gsap.quickTo(el, 'y', { duration: .45, ease: 'power3.out' });
+    let moved = false;
+    let xTo: ReturnType<typeof gsap.quickTo> | null = null;
+    let yTo: ReturnType<typeof gsap.quickTo> | null = null;
     const active = () => visible && !document.hidden && !reducedMotion();
 
+    function ensureMouseTweens() {
+      if (!xTo) {
+        xTo = gsap.quickTo(el, 'x', { duration: .45, ease: 'power3.out' });
+        yTo = gsap.quickTo(el, 'y', { duration: .45, ease: 'power3.out' });
+      }
+    }
+
     function sync() {
-      el.toggleAttribute('data-paused', !active());
-      if (active()) return;
+      const isOn = active();
+      el.toggleAttribute('data-paused', !isOn);
+      if (isOn) return;
       held = null;
       el.removeAttribute('data-follow');
-      xTo.tween.pause();
-      yTo.tween.pause();
-      gsap.set(el, { x: 0, y: 0 });
+      xTo?.tween.pause();
+      yTo?.tween.pause();
+      if (moved) {
+        moved = false;
+        gsap.set(el, { x: 0, y: 0 });
+      }
     }
 
     function move(e: PointerEvent) {
@@ -35,9 +47,11 @@ export function Lantern() {
       const x = e.clientX - left - width / 2;
       const y = e.clientY - top - height * .46;
       el.setAttribute('data-follow', '');
+      moved = true;
       if (e.pointerType === 'mouse') {
-        xTo(x);
-        yTo(y);
+        ensureMouseTweens();
+        xTo!(x);
+        yTo!(y);
       } else {
         gsap.set(el, { x, y });
       }
@@ -53,13 +67,17 @@ export function Lantern() {
       if (e.pointerId !== held) return;
       held = null;
       el.removeAttribute('data-follow');
-      gsap.set(el, { x: 0, y: 0 });
+      if (moved) {
+        moved = false;
+        gsap.set(el, { x: 0, y: 0 });
+      }
     }
 
     function leave(e: PointerEvent) {
-      if (e.pointerType === 'mouse' && active()) {
-        xTo(0);
-        yTo(0);
+      if (e.pointerType === 'mouse' && active() && moved) {
+        moved = false;
+        xTo?.(0);
+        yTo?.(0);
       }
     }
 
@@ -85,8 +103,8 @@ export function Lantern() {
       window.removeEventListener('pointercancel', release);
       document.removeEventListener('visibilitychange', sync);
       motion.removeEventListener('change', sync);
-      xTo.tween.kill();
-      yTo.tween.kill();
+      xTo?.tween.kill();
+      yTo?.tween.kill();
     };
   }, []);
 

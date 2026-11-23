@@ -106,7 +106,7 @@
 }
 
 /* Home and rose journey */
-:root[data-art-style='gothic'] .hero-block:has(.gothic-home-stage) { container: gothic-home / inline-size; }
+:root[data-art-style='gothic'] .hero-block { container: gothic-home / inline-size; }
 :root[data-art-style='gothic'] .gothic-home-stage {
   display: flex;
   flex-direction: column;
@@ -130,6 +130,7 @@
   width: auto;
   max-width: none;
   transform: translateX(-50%);
+  will-change: auto;
   pointer-events: none;
   user-select: none;
 }
@@ -147,9 +148,9 @@
   position: absolute;
   top: 46%;
   left: 50%;
-  width: 2600px;
-  height: 2600px;
-  margin: -1300px 0 0 -1300px;
+  width: 1400px;
+  height: 1400px;
+  margin: -700px 0 0 -700px;
   pointer-events: none;
   background: radial-gradient(circle, transparent 70px, rgb(0 0 0 / .35) 212px);
 }
@@ -212,9 +213,10 @@
   pointer-events: auto;
   transition: none;
 }
-:root[data-art-style='gothic'] .gothic-home-stage .signwrap { touch-action: pan-x; }
+:root[data-art-style='gothic'] .gothic-home-stage .signwrap { touch-action: pan-x; will-change: auto; }
 /* One board has no carousel to swipe: a sideways drag swings the sign, and vertical swipes scroll the page (Jue, 23/11). */
 :root[data-art-style='gothic'] .gothic-home-stage .sign-rail.count-1 .signwrap { touch-action: pan-y; }
+:root[data-art-style='gothic'] .gothic-home-stage .slot-strings { contain: layout style; }
 :root[data-art-style='gothic'] .gothic-home-stage .slot-strings path { stroke-width: 1.35; stroke-linejoin: round; }
 :root[data-art-style='gothic'] .gothic-static-vine { position: absolute; z-index: 2; top: 0; width: 20px; height: 70px; fill: none; stroke: var(--ink); stroke-width: 1.35; pointer-events: none; }
 :root[data-art-style='gothic'] .gothic-static-vine.l { left: 26px; }
@@ -308,8 +310,12 @@
   :root[data-art-style='gothic'] .gothic-home-stage { margin-inline: -16px; }
 }
 
-:root[data-art-style='gothic'] .tab1-grid:has(#gothic-journey) { display: block; max-width: 640px; margin-inline: auto; }
-:root[data-art-style='gothic'] #gothic-journey { scroll-margin-top: 18px; }
+:root[data-art-style='gothic'] .tab1-grid { display: block; max-width: 640px; margin-inline: auto; }
+:root[data-art-style='gothic'] #gothic-journey {
+  scroll-margin-top: 18px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
 :root[data-art-style='gothic'] #gothic-journey.brief { background: none; box-shadow: none; border: 0; }
 :root[data-art-style='gothic'] .gothic-journey { position: relative; padding-bottom: 36px; }
 :root[data-art-style='gothic'] .gothic-journey-head { position: relative; height: clamp(274px, 84vw, 440px); }
@@ -341,6 +347,8 @@
   grid-template-columns: 40px minmax(0, 1fr);
   gap: 10px;
   padding: 14px 12px 16px 4px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
 }
 :root[data-art-style='gothic'] .gothic-stop::after {
   content: '';
@@ -434,8 +442,15 @@
     :root[data-art-style='gothic'] .gothic-lantern[data-paused] { animation-play-state: paused; }
   }
 }
-@keyframes gothic-lantern-drift { 50% { translate: 0 -140px; } }
-@keyframes gothic-lantern-flicker { 30%, 70% { opacity: .88; } 53% { opacity: .97; } }
+@keyframes gothic-lantern-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -140px, 0); }
+}
+@keyframes gothic-lantern-flicker {
+  0%, 100% { opacity: 1; }
+  30%, 70% { opacity: .88; }
+  53% { opacity: .97; }
+}
 @keyframes gothic-painting-scroll { from { translate: 0 0; } to { translate: 0 36%; } }
 @media (prefers-reduced-motion: reduce) {
   :root[data-art-style='gothic'] :is(.gothic-petals, #gothic-burst) { display: none; }
@@ -600,6 +615,7 @@
   margin-inline: auto;
   padding: 12px 0 max(10px, env(safe-area-inset-bottom));
   background: linear-gradient(to top, #000 84%, rgba(0,0,0,.94) 95%, transparent);
+  contain: layout style;
 }
 :root[data-art-style='gothic'] .gothic-tabbar::before {
   content: '';
@@ -619,6 +635,7 @@
   justify-items: center;
   width: 20%;
   pointer-events: none;
+  contain: layout style;
   transform: translateX(calc(var(--gothic-tab-index) * 100%));
   transition: transform 300ms var(--gothic-in);
 }
@@ -631,10 +648,8 @@
   transform-origin: 50% 100%;
   filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .9)) drop-shadow(0 0 6px rgba(255, 255, 255, .45));
 }
-:root[data-art-style='gothic'] .gothic-tab-flame-core { transform-box: fill-box; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-art-style='gothic']:not(.rm) .gothic-tab-flame { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
-  :root[data-art-style='gothic']:not(.rm) .gothic-tab-flame-core { animation: gothic-candle-flicker .9s ease-in-out infinite; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-tab-flame { animation: gothic-candle-sway 1.3s ease-in-out infinite, gothic-candle-flicker .9s ease-in-out infinite; }
 }
 @keyframes gothic-candle-sway {
   0%, 100% { transform: skewX(0deg) scale(1, 1); }
@@ -643,10 +658,10 @@
   70% { transform: skewX(-2deg) scale(.98, 1.04); }
 }
 @keyframes gothic-candle-flicker {
-  0%, 100% { opacity: 1; transform: scale(1, 1); }
-  30% { opacity: .78; transform: scale(.9, .96); }
-  55% { opacity: .95; transform: scale(1.04, 1.03); }
-  80% { opacity: .84; transform: scale(.94, .98); }
+  0%, 100% { opacity: 1; }
+  30% { opacity: .78; }
+  55% { opacity: .95; }
+  80% { opacity: .84; }
 }
 :root[data-art-style='gothic'] :is(.gothic-tabbar button, .gothic-create, .gothic-pin-keys button) {
   min-width: 44px;
@@ -723,15 +738,19 @@
     content: '';
     position: fixed;
     z-index: 100;
-    inset: -40px;
+    inset: 0;
     pointer-events: none;
     opacity: .07;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    animation: gothic-grain 1.2s steps(6) infinite;
   }
   @supports selector(:active-view-transition) {
-    :root[data-art-style='gothic']:not(.rm):active-view-transition .tab-page { animation: none; view-transition-name: gothic-tab-page; }
+    /* When view transitions are supported, ::view-transition-new(gothic-tab-page) owns the ink-in
+       animation; keep .tab-page animation off even after :active-view-transition clears so the
+       blur fade never plays twice back-to-back. */
+    :root[data-art-style='gothic']:not(.rm) .tab-page { animation: none; }
+    :root[data-art-style='gothic']:not(.rm):active-view-transition .tab-page { view-transition-name: gothic-tab-page; }
     :root[data-art-style='gothic']::view-transition { pointer-events: none; }
+    :root[data-art-style='gothic']::view-transition-group(root) { animation: none; }
     :root[data-art-style='gothic']::view-transition-old(root) { animation: none; opacity: 0; }
     :root[data-art-style='gothic']::view-transition-new(root) { animation: none; }
     :root[data-art-style='gothic']::view-transition-group(gothic-tab-page) { animation: none; }
@@ -744,10 +763,11 @@
 @keyframes gothic-ink-in { from { opacity: 0; filter: blur(6px); } }
 @keyframes gothic-icon-draw { from { stroke-dashoffset: 90; } to { stroke-dashoffset: 0; } }
 @keyframes gothic-grain {
-  20% { transform: translate(-14px, 9px); }
-  40% { transform: translate(11px, -17px); }
-  60% { transform: translate(-9px, -6px); }
-  80% { transform: translate(16px, 13px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-14px, 9px, 0); }
+  40% { transform: translate3d(11px, -17px, 0); }
+  60% { transform: translate3d(-9px, -6px, 0); }
+  80% { transform: translate3d(16px, 13px, 0); }
 }
 
 /* Shared sheets and controls */
@@ -821,6 +841,7 @@
   background-position: left bottom, right bottom 2px;
   background-repeat: no-repeat;
   font: 400 16px/1.3 var(--font-sans);
+  text-overflow: ellipsis;
   box-shadow: none;
   transition: background-size 280ms var(--gothic-in);
 }
@@ -1119,7 +1140,8 @@
   :root[data-art-style='gothic']:not(.rm) :is(.field-error, .form-alert, .undo-error, .gothic-toast-error, .notification-push-feedback.is-error) {
     animation: gothic-shake 320ms var(--gothic-out) both;
   }
-  :root[data-art-style='gothic']:not(.rm) .tactile-btn[type='submit']:disabled::before { animation: gothic-spin 1.6s linear infinite; }
+  /* A busy save makes the button's candle flicker fast; a flame never spins (Jue, 23/11). */
+  :root[data-art-style='gothic']:not(.rm) [aria-busy='true'] .tactile-btn[type='submit']:disabled::before { animation: gothic-candle-flicker .45s ease-in-out infinite; }
   :root[data-art-style='gothic']:not(.rm) .app-toast {
     animation: gothic-toast-up 350ms var(--gothic-in) both, gothic-banner-out 300ms var(--gothic-out) 3900ms forwards;
   }
@@ -1274,6 +1296,8 @@
   gap: 12px;
   padding: 17px 8px 17px 2px;
   background: linear-gradient(90deg, transparent, #ffffff20, transparent) top / 100% 1px no-repeat;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
 }
 :root[data-art-style='gothic'] .gothic-chapter::after {
   content: '';
@@ -1399,7 +1423,11 @@
   box-shadow: none;
   background: linear-gradient(90deg, transparent, #ffffff36, transparent) top / 100% 1px no-repeat;
 }
-:root[data-art-style='gothic'] .gothic-scrapbook .scrap-card { animation: none; }
+:root[data-art-style='gothic'] .gothic-scrapbook .scrap-card {
+  animation: none;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
 :root[data-art-style='gothic'] .gothic-scrapbook .scrap-thumb {
   position: relative;
   border: 0;
@@ -1643,6 +1671,7 @@
   margin-top: calc(96px + .8rem);
   color: var(--gothic-accent);
   transform-origin: 50% 60%;
+  contain: layout style;
 }
 
 :root[data-art-style='gothic'] .gothic-beat svg { fill: currentColor; stroke: #000; }
@@ -1674,11 +1703,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+:root[data-art-style='gothic'] .gothic-letter-counts > div { contain: layout style; }
 
 :root[data-art-style='gothic'] .gothic-letter-counts b {
   display: block;
   font: 600 clamp(1.35rem, 6vw, 2.15rem)/1.15 var(--gothic-label);
   font-variant-numeric: tabular-nums lining-nums;
+  contain: layout style;
 }
 
 :root[data-art-style='gothic'] .gothic-letter-counts small {
@@ -1689,6 +1720,10 @@
 }
 
 :root[data-art-style='gothic'] .gothic-letter > .field-hint { margin-block: 4px; overflow-wrap: anywhere; }
+:root[data-art-style='gothic'] .gothic-letter-notes {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
 :root[data-art-style='gothic'] .gothic-letter-notes .letter {
   border: 0;
   box-shadow: none;
@@ -1697,6 +1732,10 @@
 }
 
 /* Wear the current world's art inside a monochrome picker. */
+:root[data-art-style='gothic'] .gothic-theme .theme-form > :is(.tactile-card, .theme-live-preview, .gothic-sound-options, .theme-actions):nth-child(n+2) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
 :root[data-art-style='gothic'] .gothic-theme :is(.tactile-card, .theme-live-preview, .theme-preview-sign, .theme-notice, .gothic-sound-options) {
   min-width: 0;
   padding-inline: 0;
@@ -1880,7 +1919,7 @@
 }
 
 @keyframes gothic-letter-beat {
-  0%, 40%, 70%, 100% { transform: scale(1); }
-  20% { transform: scale(1.15); }
-  53% { transform: scale(1.08); }
+  0%, 40%, 70%, 100% { transform: scale3d(1, 1, 1); }
+  20% { transform: scale3d(1.15, 1.15, 1); }
+  53% { transform: scale3d(1.08, 1.08, 1); }
 }

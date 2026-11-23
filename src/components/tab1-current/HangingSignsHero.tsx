@@ -34,7 +34,7 @@ import { burstHearts } from '@/lib/hearts';
 import { MangaBoardFace, MangaChapter, MangaSplashArt, MangaSplashPaper, mangaChapters, type CoverPartners } from './MangaTitlePage';
 import { GothicHero, GothicHeroArt } from '@/components/gothic/GothicHero';
 import { computeGothicDrop } from '@/components/gothic/drop';
-import { thornPath, wave as thornWave } from '@/components/gothic/thorns';
+import { cachedThornWave, sampleSvgThorns, thornPath, wave as thornWave } from '@/components/gothic/thorns';
 import { gothicSound } from '@/components/gothic/sound';
 import { gothicEase, petalBurst, reducedMotion as gothicReducedMotion } from '@/components/gothic/motion';
 import type { ShedPetals } from '@/components/gothic/Petals';
@@ -172,7 +172,9 @@ export function HangingSignsHero({
   const ribbonLayerRef = useRef<HTMLDivElement | null>(null);
   const silkRef = useRef<SilkRibbonHandle | null>(null);
   const ribbonPathRef = useRef<RibbonPoint[]>(Array.from({ length: 5 }, () => [0, 0, 0]));
-  const [silkWidth, setSilkWidth] = useState(64);
+  const [silkWidth, setSilkWidth] = useState(() =>
+    gothic ? (typeof window !== 'undefined' && window.innerWidth < 600 ? 36 : 52) : 64
+  );
   const restoreRibbonRef = useRef<() => void>(() => {});
   const ribbonBodyRef = useRef<SVGPathElement | null>(null);
   const velvetThornsRef = useRef<SVGPathElement | null>(null);
@@ -312,11 +314,16 @@ export function HangingSignsHero({
         ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * 0.55) : undefined;
         ribbonOptions.startAt = { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
       }
-      const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
-      if (textEl && typeof textEl.getComputedTextLength === 'function') {
-        ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
+      if (!gothic) {
+        const textEl = ribbonTextRef.current?.parentElement as SVGTextElement | null;
+        if (textEl && typeof textEl.getComputedTextLength === 'function') {
+          ribbonUnit = textEl.getComputedTextLength() / RIBBON_REPEATS;
+        }
       }
     };
+
+    const lastSignTransforms = Array.from({ length: MAX_SIGNS }, () => '');
+    const lastStringPaths = Array.from({ length: MAX_SIGNS }, (): [string, string] => ['', '']);
 
     const drawSign = (i: number, dt = 0) => {
       const el = signRefs.current[i];
@@ -326,9 +333,13 @@ export function HangingSignsHero({
       const { x, y, r } = still ? { x: 0, y: 0, r: 0 } : s;
       const rotY = Math.max(-16, Math.min(16, x * 0.12));
       const rotX = Math.max(-10, Math.min(10, -y * 0.1));
-      el.style.transform = still && gothic ? 'none' : `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
+      const nextTransform = still && gothic ? 'none' : `perspective(1000px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotateZ(${r.toFixed(
         2
       )}deg) rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg)`;
+      if (lastSignTransforms[i] !== nextTransform || el.style.transform !== nextTransform) {
+        lastSignTransforms[i] = nextTransform;
+        el.style.transform = still && gothic ? 'none' : nextTransform;
+      }
       if (anime) {
         // While held, the pointer sets the angle directly rather than stepping spring velocity.
         const speed = s.dragging && dt ? (r - lastAngles[i]) / dt : s.vr;
@@ -363,9 +374,15 @@ export function HangingSignsHero({
         const y2 = cy + (dx * sin + dy * cos + y) * scale;
         // A slack string: the control point hangs below the midpoint when the sign is lifted.
         const sag = Math.max(0, box.top - (y2 - 0)) * 0.35;
-        path.setAttribute('d', gothic
-          ? thornPath(thornWave([nail, 0], [x2, y2], 2.5, 1.2, side * 2), { steps: 24, every: 4, len: 3.6 })
-          : `M${nail},0 Q${((nail + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+        const qx = Math.round(x2 * 2) / 2;
+        const qy = Math.round(y2 * 2) / 2;
+        const d = gothic
+          ? cachedThornWave([nail, 0], [qx, qy], 2.5, 1.2, side * 2, { steps: 24, every: 4, len: 3.6 })
+          : `M${nail},0 Q${((nail + x2) / 2).toFixed(1)},${((y2) / 2 + sag).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+        if (lastStringPaths[i][side] !== d) {
+          lastStringPaths[i][side] = d;
+          path.setAttribute('d', d);
+        }
       }
     };
 
@@ -488,6 +505,7 @@ export function HangingSignsHero({
       applySvgReveal(silkReady ? undefined : onTip);
     }
     let unregisterHandoff: (() => void) | undefined;
+    let lastSvgRibbonD = '';
     let lastVelvetPath = '';
     let velvetKey = '';
     const drawRibbon = (now: number) => {
@@ -505,23 +523,15 @@ export function HangingSignsHero({
       const useSvg = ribbonLayerRef.current?.dataset.silkReady !== 'true';
       if (useSvg) {
         const d = catmullRomToSvgPath(points);
-        outline.setAttribute('d', d);
-        body.setAttribute('d', d);
+        if (d !== lastSvgRibbonD) {
+          lastSvgRibbonD = d;
+          outline.setAttribute('d', d);
+          body.setAttribute('d', d);
+        }
         const thorns = velvetThornsRef.current;
         if (thorns && d !== lastVelvetPath) {
           lastVelvetPath = d;
-          const length = body.getTotalLength();
-          const steps = Math.max(1, Math.ceil(length / (ribbonWidth * 0.13)));
-          thorns.setAttribute('d', [-1, 1].map((side) => thornPath((progress) => {
-            const at = progress * length;
-            const p = body.getPointAtLength(at);
-            const before = body.getPointAtLength(Math.max(0, at - 1));
-            const after = body.getPointAtLength(Math.min(length, at + 1));
-            const dx = after.x - before.x, dy = after.y - before.y;
-            const normalLength = Math.hypot(dx, dy) || 1;
-            const offset = side * ribbonWidth * (0.33 + 0.027 * Math.sin(at / ribbonWidth * 8.25));
-            return [p.x - dy * offset / normalLength, p.y + dx * offset / normalLength];
-          }, { steps, every: 2, len: ribbonWidth * 0.057 })).join(' '));
+          thorns.setAttribute('d', sampleSvgThorns(body, d, ribbonWidth));
         }
         if (ribbonReveal < 1) applySvgReveal();
       }
@@ -543,6 +553,7 @@ export function HangingSignsHero({
     };
     restoreRibbonRef.current = () => {
       if (ribbonLayerRef.current) ribbonLayerRef.current.dataset.silkReady = 'false';
+      lastSvgRibbonD = '';
       measure();
       drawRibbon(performance.now());
     };
@@ -596,6 +607,12 @@ export function HangingSignsHero({
           }
         }
         drawRibbon(now);
+      }
+      // In gothic, once every sign is at rest and WebGL velvet is painting itself,
+      // this hero loop has nothing left to animate until a drag, kick or resize wakes it.
+      if (gothic && !loopOptions.busy && !isBusy() && ribbonLayerRef.current?.dataset.silkReady === 'true') {
+        rafId = 0;
+        return;
       }
       rafId = requestAnimationFrame(frame);
     };

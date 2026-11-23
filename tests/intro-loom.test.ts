@@ -666,6 +666,46 @@ describe('loom intro orchestration and integration', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
+  it('keeps asking for the hero when its board is not mounted yet, so a replay still weaves the ribbon (Jue, 23/11)', async () => {
+    // On a replay the home registers before its selected board exists: the first acquire fails.
+    const sign = getNode('hero-sign');
+    sign.rect = { x: 51, y: 152, left: 51, top: 152, width: 288, height: 179, right: 339, bottom: 331 };
+    const ribbon = getNode('.ribbon');
+    ribbon.dataset.silkReady = 'true';
+    ribbon.rect = { x: 0, y: 82, left: 0, top: 82, width: 390, height: 718, right: 390, bottom: 800 };
+    let boardMounted = false;
+    const weave = vi.fn();
+    cleanHero = registerHeroHandoff(() => ({
+      sign: boardMounted ? (sign as unknown as HTMLElement) : null,
+      ribbon: ribbon as unknown as HTMLElement,
+      points: [[-54, 718, 0], [90, 560, 0], [195, 515, 0], [300, 465, 0], [444, 415, 0]],
+      hold: vi.fn(() => vi.fn()),
+      weave,
+    }));
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease: null,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fake.renderer.layout).not.toHaveBeenCalled();
+    boardMounted = true;
+    await vi.advanceTimersByTimeAsync(400);
+    // The loom got the hero (ribbon hidden for the weave) and laid out long before the 2.5 s deadline.
+    expect(ribbon.style.opacity).toBe('0');
+    expect(fake.renderer.layout).toHaveBeenCalledOnce();
+    expect(fake.scenes[0].ribbonPath).not.toBeNull();
+    ctrl.dispose();
+  });
+
   it('waits for document.fonts.ready before measuring', async () => {
     setupHeroTarget();
     setupPaintingImg();

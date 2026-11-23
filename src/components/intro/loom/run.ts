@@ -1213,10 +1213,18 @@ export function runLoomIntro(o: {
   startPaintingAssets(heroImg);
 
   if (!activeLease) {
-    unsubHero = subscribeHeroHandoff(() => {
+    // The home can register before its selected board is mounted (an intro replay, with every asset cached):
+    // that first acquire fails, so keep asking every 120 ms until the wait ends (Jue, 23/11).
+    let acquireRetry: ReturnType<typeof setTimeout> | null = null;
+    const tryAcquire = () => {
       if (ended || waitDone || activeLease) return;
       const acquired = acquireHeroHandoff({ keepSign: true });
-      if (!acquired) return;
+      if (!acquired) {
+        if (acquireRetry === null) {
+          acquireRetry = scheduleTimer(() => { acquireRetry = null; tryAcquire(); }, 120);
+        }
+        return;
+      }
       activeLease = acquired;
       ownsLease = true;
       if (unsubHero) {
@@ -1228,7 +1236,8 @@ export function runLoomIntro(o: {
         startPaintingAssets(heroImg);
       }
       checkReady();
-    });
+    };
+    unsubHero = subscribeHeroHandoff(tryAcquire);
   }
 
   checkReady();

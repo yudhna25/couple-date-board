@@ -1,6 +1,12 @@
 const TILE_HEIGHT = 192;
 const FONT_SIZE = 112;
 const FLEURON = '❦';
+const MAX_TILE_CACHE = 16;
+const tileCache = new Map<string, HTMLCanvasElement>();
+
+export function clearVelvetTileCache(): void {
+  tileCache.clear();
+}
 
 export function velvetTokens(text: string): { kind: 'text' | 'fleuron'; value: string }[] {
   const tokens: { kind: 'text' | 'fleuron'; value: string }[] = [];
@@ -41,7 +47,11 @@ function vine(ctx: CanvasRenderingContext2D, width: number, center: number, dir:
 }
 
 /** An RGB mask tile: letters in red, thorn embroidery in green, letter glow in blue. */
-export function buildVelvetTile(text: string, font: string): HTMLCanvasElement {
+export function buildVelvetTile(text: string, font: string, ribbonWidth = 0, dpr = 1): HTMLCanvasElement {
+  const key = `${text}\0${font}\0${ribbonWidth}\0${dpr}`;
+  const cached = tileCache.get(key);
+  if (cached) return cached;
+
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Velvet text canvas unavailable');
@@ -113,5 +123,10 @@ export function buildVelvetTile(text: string, font: string): HTMLCanvasElement {
   ctx.fillStyle = ctx.strokeStyle = '#0f0';
   vine(ctx, width, 22, 1);
   vine(ctx, width, TILE_HEIGHT - 22, -1);
+  if (tileCache.size >= MAX_TILE_CACHE) {
+    const oldest = tileCache.keys().next().value;
+    if (oldest !== undefined) tileCache.delete(oldest);
+  }
+  tileCache.set(key, canvas);
   return canvas;
 }

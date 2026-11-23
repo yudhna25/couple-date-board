@@ -527,6 +527,21 @@ describe('silk renderer lifecycle', () => {
     expect(render.mock.calls.length - before).toBe(11);
     controller.dispose();
   });
+  it('paints the weave in the same turn the loom hands it over, so the stale finished frame never shows', async () => {
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    doc.createElement = vi.fn(() => ({ getContext: () => new Proxy({}, any), width: 0, height: 0 }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('Path2D', class {});
+    const { controller } = await start(vi.fn(), { artStyle: 'gothic', lite: true });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(0); tick(16); tick(80);
+    const render = gpu.instances[0].render;
+    const before = render.mock.calls.length;
+    controller.setWeave?.({ lanes: [0, 0, 0, 0, 0], form: -1e4, amp: 0 });
+    // No animation frame has run: the weave must already be on the canvas.
+    expect(render.mock.calls.length).toBe(before + 1);
+    controller.dispose();
+  });
   it('keeps a slow velvet ribbon moving at the lite cadence', async () => {
     const { LITE_IDLE_FRAME_MS } = await import('@/lib/physics');
     const fallback = vi.fn();
@@ -760,6 +775,102 @@ describe('silk renderer lifecycle', () => {
     controller.dispose();
   });
 
+  it('reuses the cached velvet tile canvas across two gothic renderer creations', async () => {
+    const { clearVelvetTileCache } = await import('@/components/silk/velvet-tile');
+    clearVelvetTileCache();
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    const created: object[] = [];
+    doc.createElement = vi.fn(() => {
+      const c = { getContext: () => new Proxy({}, any), width: 0, height: 0 };
+      created.push(c);
+      return c;
+    });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('Path2D', class {});
+
+    const first = await start(vi.fn(), { artStyle: 'gothic', lite: true });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(0);
+    expect(created).toHaveLength(1);
+    first.controller.dispose();
+
+    const second = await start(vi.fn(), { artStyle: 'gothic', lite: true });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(16);
+    expect(created).toHaveLength(1);
+    second.controller.dispose();
+    clearVelvetTileCache();
+  });
+
+  it('parks and reuses the gothic velvet WebGL renderer across clean anchor unmounts, and disposes on context loss', async () => {
+    const { clearVelvetTileCache } = await import('@/components/silk/velvet-tile');
+    const { createSilkRenderer, disposeParkedGothicSilk } = await import('@/components/silk/silk-renderer');
+    clearVelvetTileCache();
+    disposeParkedGothicSilk();
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    doc.createElement = vi.fn(() => {
+      const el = Object.assign(new EventTarget(), {
+        tagName: 'CANVAS',
+        width: 0,
+        height: 0,
+        className: '',
+        style: {} as Record<string, string>,
+        parentNode: null as { removeChild: (n: unknown) => void } | null,
+        setAttribute: vi.fn(),
+        remove() { this.parentNode?.removeChild(this); },
+        getBoundingClientRect: () => ({ width: 390, height: 600 }),
+        getContext: () => new Proxy({}, any),
+      });
+      return el;
+    });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('Path2D', class {});
+
+    const children: unknown[] = [];
+    const parent = {
+      insertBefore(node: { parentNode: unknown }) { node.parentNode = parent; children.push(node); return node; },
+      removeChild(node: { parentNode: unknown }) { const idx = children.indexOf(node); if (idx >= 0) children.splice(idx, 1); node.parentNode = null; return node; },
+    };
+    const makeAnchor = () => ({ tagName: 'SPAN', parentElement: parent, className: '', style: {} } as unknown as HTMLCanvasElement);
+
+    const ready1 = vi.fn();
+    const c1 = createSilkRenderer(makeAnchor(), {
+      points: [[0, 100, 0], [390, 100, 0]], ribbonText: 'Thương nhau', width: 36, twist: 0, segments: 120,
+      artStyle: 'gothic', lite: true, onReady: ready1, onFallback: vi.fn(),
+    });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(0);
+    expect(gpu.instances).toHaveLength(1);
+    expect(children).toHaveLength(1);
+    expect(ready1).toHaveBeenCalledOnce();
+
+    // Clean unmount parks the renderer and removes the canvas from the DOM without losing the WebGL context.
+    c1.dispose();
+    expect(children).toHaveLength(0);
+    expect(gpu.instances[0].forceContextLoss).not.toHaveBeenCalled();
+
+    // Remounting reattaches the warm canvas and reuses the single WebGLRenderer.
+    const ready2 = vi.fn();
+    const fallback2 = vi.fn();
+    const c2 = createSilkRenderer(makeAnchor(), {
+      points: [[0, 100, 0], [390, 100, 0]], ribbonText: 'Thương nhau', width: 36, twist: 0, segments: 120,
+      artStyle: 'gothic', lite: true, onReady: ready2, onFallback: fallback2,
+    });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    tick(16);
+    expect(gpu.instances).toHaveLength(1);
+    expect(children).toHaveLength(1);
+    expect(ready2).toHaveBeenCalledOnce();
+
+    // Context loss invalidates the parked renderer and forces full cleanup.
+    (children[0] as EventTarget).dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    expect(fallback2).toHaveBeenCalledWith('context-lost');
+    c2.dispose();
+    expect(gpu.instances[0].forceContextLoss).toHaveBeenCalledOnce();
+    disposeParkedGothicSilk();
+    clearVelvetTileCache();
+  });
+
   it('wave twist bends the band like silk but never turns its back', () => {
     const path: [number, number, number][] = [[0, 0, 0], [300, 120, 0], [700, -40, 0], [1100, 160, 0]];
     for (const phase of [0, 0.7, 2.1, 4.4, 6.1]) {
@@ -785,3 +896,4 @@ describe('page ribbon removal', () => {
     expect('MAX_MASKS' in renderer).toBe(false);
   });
 });
+

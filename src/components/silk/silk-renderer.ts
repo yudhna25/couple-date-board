@@ -54,6 +54,324 @@ const kinds = ['satin', 'toon', 'neon', 'matte-stripe', 'candy', 'pixel'];
 
 const FINISHED_WEAVE: SilkWeave = { lanes: [1e5, -1e5, 1e5, -1e5, 1e5], form: 1e5, amp: 1 };
 
+interface ParkedGothicSilk {
+  key: string;
+  canvas: HTMLCanvasElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.OrthographicCamera;
+  velvet: ReturnType<typeof makeVelvet>;
+  texture: THREE.CanvasTexture;
+  fabricKey: string;
+  ribbonText: string;
+  velvetTime: number;
+  onParkedContextLost: (event: Event) => void;
+  destroy: () => void;
+}
+
+let parkedGothicSilk: ParkedGothicSilk | null = null;
+let pagehideInstalled = false;
+
+export function disposeParkedGothicSilk(): void {
+  const parked = parkedGothicSilk;
+  if (!parked) return;
+  parkedGothicSilk = null;
+  parked.canvas.removeEventListener('webglcontextlost', parked.onParkedContextLost);
+  parked.destroy();
+}
+
+function createPooledGothicVelvet(anchor: HTMLElement, options: SilkRendererOptions) {
+  const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
+  const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
+  const poolKey = `${segments}|${options.width}|${lite ? 1 : 0}`;
+  let currentPoints = options.points;
+  let hasPath = isValidRibbonPath(options.points), needsClear = false, hasDrawn = false;
+
+  let reused: ParkedGothicSilk | null = null;
+  if (parkedGothicSilk) {
+    if (parkedGothicSilk.key === poolKey) {
+      reused = parkedGothicSilk;
+      parkedGothicSilk = null;
+      reused.canvas.removeEventListener('webglcontextlost', reused.onParkedContextLost);
+    } else {
+      disposeParkedGothicSilk();
+    }
+  }
+
+  const canvas = reused ? reused.canvas : document.createElement('canvas');
+  canvas.className = anchor.className || '';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.pointerEvents = 'none';
+  canvas.setAttribute('aria-hidden', 'true');
+  anchor.parentElement!.insertBefore(canvas, anchor);
+
+  const renderer = reused
+    ? reused.renderer
+    : new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: !lite, powerPreference: 'low-power' });
+  const scene = reused ? reused.scene : new THREE.Scene();
+  const camera = reused ? reused.camera : new THREE.OrthographicCamera(0, 1, 0, -1, -10000, 10000);
+  if (!reused) camera.position.z = 1000;
+  let velvet: ReturnType<typeof makeVelvet> | undefined = reused?.velvet;
+  let texture: THREE.CanvasTexture | null = reused?.texture ?? null;
+  let fabricKey = reused && reused.ribbonText === options.ribbonText ? reused.fabricKey : '';
+  let velvetTime = reused?.velvetTime ?? 0;
+
+  let disposed = false, failed = false, visible = true, paused = options.paused ?? false;
+  let raf = 0, last: number | null = null, activeMs = 0, samples = 0, measured = false;
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrolling = false, revision = 0, refreshRaf = 0;
+  let dirty = true, sinceDraw = 0, ready = false;
+  let still = false, reducedStill = false, slowVelvet = false;
+  let revealProgress = 1;
+  let weave: SilkWeave | null = null;
+  let externalFrame = options.frame ?? null;
+  let motionQuery: MediaQueryList | undefined;
+  let onTip: RibbonTipCallback | undefined;
+  const tip = new Float32Array(4);
+
+  const destroyGpu = () => {
+    velvet?.dispose();
+    texture?.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
+
+  try {
+    motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+    reducedStill = motionQuery.matches;
+    still = reducedStill;
+
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; last = null; dirty = true; };
+    const fallback = (reason: SilkFallbackReason) => {
+      if (disposed || failed) return;
+      failed = true; onTip = undefined; stop(); options.onFallback(reason);
+    };
+    const canDraw = () => !disposed && !failed && !document.hidden && visible && !paused && !scrolling &&
+      (hasPath || needsClear) && !!texture && !!velvet && (!still || dirty);
+    const draw = () => {
+      if (!velvet) return false;
+      velvet.group.visible = hasPath;
+      if (hasPath) velvet.update(currentPoints, velvetTime, weave, still, revealProgress);
+      try { renderer.render(scene, camera); } catch { fallback('error'); return false; }
+      if (onTip && hasPath) {
+        ribbonTipAt(currentPoints, revealProgress, tip);
+        onTip(tip[0], tip[1], tip[2], tip[3]);
+      }
+      return true;
+    };
+    const sync = () => {
+      if (!canDraw()) stop();
+      else if (!raf) raf = requestAnimationFrame(frame);
+    };
+    const onMotionChange = () => {
+      reducedStill = motionQuery?.matches ?? false;
+      still = reducedStill;
+      last = null; dirty = true; sync();
+    };
+    function frame(time: number) {
+      raf = 0;
+      if (!canDraw()) { last = null; return; }
+      const delta = last === null ? 0 : time - last;
+      last = time;
+      if (delta > 0 && !measured) {
+        activeMs += delta; samples++;
+        if (activeMs >= 1000) {
+          measured = true;
+          if (!shouldUseSilk({ webgl: true, reducedMotion: false, averageFrameMs: activeMs / samples })) {
+            slowVelvet = true;
+          }
+        }
+      }
+      if (!still) velvetTime += delta / 1000;
+      sinceDraw += delta;
+      const throttled = lite || slowVelvet;
+      const weaving = weave !== null;
+      if (weaving || (externalFrame ? dirty : (!throttled || dirty || sinceDraw >= LITE_IDLE_FRAME_MS))) {
+        if (!draw()) return;
+        if (hasPath && !ready) { ready = true; options.onReady?.(); }
+        hasDrawn = hasPath; needsClear = false;
+        dirty = false; sinceDraw = 0;
+      }
+      sync();
+    }
+    function resize() {
+      dirty = true;
+      const { width, height } = canvas.getBoundingClientRect();
+      const dpr = Math.min(1.5, devicePixelRatio || 1);
+      if (velvet) velvet.uniforms.uDpr.value = dpr;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(Math.max(1, width), Math.max(1, height), false);
+      camera.right = Math.max(1, width); camera.bottom = -Math.max(1, height);
+      camera.updateProjectionMatrix();
+      sync();
+    }
+    async function refreshFabric() {
+      const ticket = ++revision;
+      try {
+        const root = document.documentElement;
+        const world = getWorldPack(options.artStyle ?? root.dataset.artStyle);
+        const fabric = world.silk;
+        const computed = getComputedStyle(root);
+        const font = computed.getPropertyValue('--gothic-label').trim() || '"Spectral SC", "Palatino Linotype", Georgia, serif';
+        const key = JSON.stringify([world.id, font]);
+        if (key === fabricKey && velvet && texture) {
+          onMotionChange();
+          return;
+        }
+        await document.fonts.ready;
+        if (disposed || failed || ticket !== revision) return;
+        try { await document.fonts.load(`600 112px ${font}`, options.ribbonText || 'OUR DATE BOARD'); } catch { /* Draw with fallback face. */ }
+        if (disposed || failed || ticket !== revision) return;
+        const tile = buildVelvetTile(options.ribbonText, font, options.width, renderer.getPixelRatio());
+        if (!velvet) {
+          velvet = makeVelvet(segments, options.width);
+          scene.add(velvet.group);
+          velvet.uniforms.uDpr.value = renderer.getPixelRatio();
+        }
+        const nextTexture = new THREE.CanvasTexture(tile);
+        nextTexture.flipY = false;
+        nextTexture.wrapS = THREE.RepeatWrapping;
+        nextTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        nextTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        texture?.dispose();
+        texture = velvet.uniforms.uTile.value = nextTexture;
+        velvet.uniforms.uTileLen.value = tile.width / tile.height * options.width * 0.86;
+        velvet.uniforms.uSheen.value = fabric.sheen;
+        fabricKey = key;
+        onMotionChange();
+      } catch { if (ticket === revision) fallback('error'); }
+    }
+    const onScroll = () => {
+      if (!options.pauseWhileScrolling) return;
+      scrolling = true; sync(); clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => { scrolling = false; sync(); }, 180);
+    };
+    const onContextLost = (event: Event) => { event.preventDefault(); fallback('context-lost'); };
+    const intersection = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver((entries) => {
+      visible = entries[0]?.isIntersecting ?? false; sync();
+    });
+    const mutations = new MutationObserver(() => {
+      if (disposed || failed) return;
+      revision++;
+      if (!refreshRaf) refreshRaf = requestAnimationFrame(() => { refreshRaf = 0; void refreshFabric(); });
+    });
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(resize);
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true; revision++; stop(); clearTimeout(scrollTimer); cancelAnimationFrame(refreshRaf);
+      intersection?.disconnect(); mutations.disconnect(); resizeObserver?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      motionQuery?.removeEventListener('change', onMotionChange);
+      canvas.remove();
+
+      const ctxLost = typeof renderer.getContext === 'function' ? renderer.getContext()?.isContextLost?.() : false;
+      if (!failed && !ctxLost && velvet && texture && fabricKey) {
+        const onParkedContextLost = (event: Event) => {
+          event.preventDefault();
+          disposeParkedGothicSilk();
+        };
+        canvas.addEventListener('webglcontextlost', onParkedContextLost);
+        parkedGothicSilk = {
+          key: poolKey,
+          canvas,
+          renderer,
+          scene,
+          camera,
+          velvet,
+          texture,
+          fabricKey,
+          ribbonText: options.ribbonText,
+          velvetTime,
+          onParkedContextLost,
+          destroy: destroyGpu,
+        };
+        if (!pagehideInstalled && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          pagehideInstalled = true;
+          window.addEventListener('pagehide', disposeParkedGothicSilk);
+        }
+      } else {
+        destroyGpu();
+      }
+    }
+
+    try {
+      resize();
+      intersection?.observe(canvas); resizeObserver?.observe(canvas);
+      mutations.observe(document.documentElement, { attributes: true, attributeFilter: ['data-art-style', 'style', 'class'] });
+      document.addEventListener('visibilitychange', sync);
+      if (options.pauseWhileScrolling) window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', resize);
+      canvas.addEventListener('webglcontextlost', onContextLost);
+      motionQuery.addEventListener('change', onMotionChange);
+      void refreshFabric();
+    } catch (error) { dispose(); throw error; }
+
+    return {
+      getFrame() { return { phase: 0, offset: 0 }; },
+      setPathAndFrame(next: RibbonPoint[], nextFrame: SilkFrame, flush = false) {
+        if (disposed || failed) return;
+        currentPoints = next;
+        hasPath = isValidRibbonPath(next);
+        needsClear = !hasPath && hasDrawn;
+        externalFrame = nextFrame;
+        dirty = true;
+        if (flush && canDraw()) {
+          if (!draw()) return;
+          if (hasPath && !ready) { ready = true; options.onReady?.(); }
+          hasDrawn = hasPath; needsClear = false; dirty = false; sinceDraw = 0;
+        }
+        sync();
+      },
+      setFrame(next: SilkFrame | null) {
+        if (disposed || failed) return;
+        externalFrame = next;
+        dirty = true;
+        if (!next) last = null;
+        if (canDraw()) {
+          if (!draw()) return;
+        }
+        sync();
+      },
+      setWeave(next: SilkWeave | null) {
+        if (disposed || failed) return;
+        weave = next;
+        still = reducedStill;
+        dirty = true;
+        // Paint the new weave state in this turn: the loom shows the layer right after, and a stale
+        // finished frame left on the canvas flashed for one frame on iPhone (Jue, 23/11).
+        if (canDraw()) { if (!draw()) return; dirty = false; }
+        sync();
+      },
+      setPath(next: RibbonPoint[]) {
+        if (disposed || failed) return;
+        currentPoints = next;
+        hasPath = isValidRibbonPath(next);
+        needsClear = !hasPath && hasDrawn;
+        dirty = true;
+        sync();
+      },
+      setReveal(reveal: number, nextTip?: RibbonTipCallback) {
+        if (disposed || failed) return;
+        onTip = nextTip;
+        if (Number.isFinite(reveal)) revealProgress = THREE.MathUtils.clamp(reveal, 0, 1);
+        dirty = true; sync();
+      },
+      setPaused(value: boolean) { paused = value; sync(); },
+      dispose,
+    };
+  } catch (error) {
+    if (!disposed) {
+      canvas.remove();
+      destroyGpu();
+    }
+    throw error;
+  }
+}
+
 function makeVelvet(segments: number, width: number) {
   const count = segments + 1;
   const k = width / 32;
@@ -189,6 +507,12 @@ function makeVelvet(segments: number, width: number) {
 }
 
 export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRendererOptions) {
+  if (options.artStyle === 'gothic' && canvas.tagName !== 'CANVAS' && canvas.parentElement) {
+    return createPooledGothicVelvet(canvas, options);
+  }
+  if (options.artStyle && options.artStyle !== 'gothic') {
+    disposeParkedGothicSilk();
+  }
   const lite = options.lite ?? (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
   const segments = Math.max(1, Math.min(lite ? 120 : 160, Math.floor(options.segments)));
   const stripOptions = { width: options.width, twist: options.twist, segments, phase: 0, wave: options.wave ?? 0 };
@@ -361,7 +685,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
           if (key === fabricKey) return;
           try { await document.fonts.load(`600 112px ${font}`, options.ribbonText || 'OUR DATE BOARD'); } catch { /* Draw with the fallback face. */ }
           if (disposed || failed || ticket !== revision) return;
-          const tile = buildVelvetTile(options.ribbonText, font);
+          const tile = buildVelvetTile(options.ribbonText, font, options.width, renderer.getPixelRatio());
           if (!velvet) {
             velvet = makeVelvet(segments, options.width);
             scene.add(velvet.group);
@@ -515,7 +839,12 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         if (disposed || failed) return;
         weave = next;
         syncStill();
-        if (usingVelvet) { dirty = true; sync(); }
+        if (usingVelvet) {
+          dirty = true;
+          // Paint the new weave state in this turn, before the loom shows the layer (iPhone flash, 23/11).
+          if (canDraw()) { if (!draw()) return; dirty = false; }
+          sync();
+        }
       },
       setPath(next: RibbonPoint[]) {
         if (disposed || failed) return;

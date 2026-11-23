@@ -44,3 +44,13 @@ it('releases the probe context and reacts to motion changes until unmounted', ()
   motion.matches = false; motion.dispatchEvent(new Event('change'));
   expect(hooks.values).toEqual([true, false]);
 });
+
+it('caches WebGL2 capability per document so remounting across tab switches probes only once', () => {
+  const { getContext, loseContext } = browser(false, true);
+  useSilkSupport(true);
+  hooks.cleanup?.(); hooks.cleanup = undefined;
+  useSilkSupport(true);
+  expect(getContext).toHaveBeenCalledTimes(1);
+  expect(loseContext).toHaveBeenCalledTimes(1);
+  expect(hooks.values).toEqual([true, true]);
+});
