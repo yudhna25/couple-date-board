@@ -217,6 +217,66 @@ function clipChainToVisible(chain: Chain, bounds: LoomBox, excludes: readonly Lo
   return out;
 }
 
+/** Clip every main and child chain of a StrandRoute to `bounds`, remapping surviving child `at` values. */
+function clipRouteToBounds(route: StrandRoute, bounds: LoomBox): StrandRoute | null {
+  if (bounds.x1 <= bounds.x0 || bounds.y1 <= bounds.y0) return null;
+  const clippedMain: Chain[] = [];
+  const origMarks: number[] = [0];
+  const clipMarks: number[] = [0];
+  let origTotal = 0;
+  let clipTotal = 0;
+
+  for (const chain of route.main) {
+    if (chain.length < 2) continue;
+    origTotal += measureChainLen(chain);
+    const pieces = clipChainToVisible(chain, bounds, []);
+    for (const piece of pieces) {
+      clippedMain.push(piece);
+      clipTotal += measureChainLen(piece);
+    }
+    origMarks.push(origTotal);
+    clipMarks.push(clipTotal);
+  }
+
+  if (!clippedMain.length) return null;
+
+  const remapAt = (u: number): number => {
+    const clamped = Math.min(1, Math.max(0, u));
+    if (!(origTotal > 0) || !(clipTotal > 0)) return clamped;
+    const target = clamped * origTotal;
+    let lo = 0;
+    let hi = origMarks.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (origMarks[mid] < target) lo = mid;
+      else hi = mid;
+    }
+    const span = origMarks[hi] - origMarks[lo];
+    const f = span > 0 ? (target - origMarks[lo]) / span : 0;
+    const mapped = clipMarks[lo] + (clipMarks[hi] - clipMarks[lo]) * f;
+    return Math.min(1, Math.max(0, mapped / clipTotal));
+  };
+
+  const clippedChildren: { at: number; chains: Chain[] }[] = [];
+  for (const cluster of route.children) {
+    const pieces: Chain[] = [];
+    for (const chain of cluster.chains) {
+      if (chain.length < 2) continue;
+      pieces.push(...clipChainToVisible(chain, bounds, []));
+    }
+    if (pieces.length > 0) {
+      clippedChildren.push({ at: remapAt(cluster.at), chains: pieces });
+    }
+  }
+
+  return {
+    name: route.name,
+    start: route.start,
+    main: clippedMain,
+    children: clippedChildren,
+  };
+}
+
 function mapAssetToRoutes(
   asset: LoomAsset,
   rect: { x: number; y: number; w: number; h: number },
@@ -893,7 +953,11 @@ export function runLoomIntro(o: {
       routeList.push(...mapAssetToRoutes(loadedAsset, paintingRect, paintingClip, paintingExcludes));
     }
     if (measured.board) routeList.push(boardRoute(measured.board));
-    if (measured.names) routeList.push(namesRoute(measured.names));
+    if (measured.names) {
+      const namesClip: LoomBox = { x0: -1e6, y0: -1e6, x1: 1e6, y1: tabTop - 0.5 };
+      const clippedNames = clipRouteToBounds(namesRoute(measured.names), namesClip);
+      if (clippedNames) routeList.push(clippedNames);
+    }
     if (measured.header) routeList.push(...headerRoutes(measured.header, beam));
     if (measured.tabs) routeList.push(...tabRoutes(measured.tabs, weights));
 

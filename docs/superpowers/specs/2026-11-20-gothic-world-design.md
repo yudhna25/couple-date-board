@@ -638,6 +638,8 @@ Jue thử bản build 63582ca qua link tạm: bảng dệt đúng thứ tự, m�
 
 **4. Vị trí ruy-băng trang chủ** (Jue duyệt ảnh thử `ribbon-under-feet.jpg` ngày 23/11: "duyệt làm như ảnh nhé"). Ruy-băng hạ xuống dưới chân hai nhân vật, vẫn chéo từ dưới trái lên trên phải, và vẫn nằm trên tên hai bạn. Giữa vạt váy và tên hiện không đủ chỗ cho ruy-băng (trên máy 430 px gần như không còn khe nào), nên tên, đường kẻ và nút "Xem hành trình" hạ xuống đúng bằng phần thiếu, còn tranh giữ nguyên cỡ và chỗ. Ruy-băng chạy thoải ở giữa (dưới vạt váy và trên tên), dốc hơn ở hai đầu. Intro dệt ruy-băng theo đúng đường mới.
 
+**5. Dấu tab đang chọn là ngọn lửa trắng** (Jue, 23/11: "cái hình thoi màu đỏ hồng đó khi chọn thì hãy đổi thành ngọn lửa trắng bập bùng nhé"). Viên kim cương hồng trên thanh tab đổi thành một ngọn lửa nến trắng nhỏ đứng trên đường kẻ, trên tab đang chọn: thân thon, ngọn nhọn hơi cong, lõi sáng ở dưới, mờ dần lên ngọn, có quầng sáng nhẹ. Lửa bập bùng (đung đưa 1,3 s, lõi chập chờn 0,9 s) và trượt sang tab mới như cũ. Giảm chuyển động thì lửa đứng yên. Ở intro, dải thanh tab trái vẽ ngọn lửa thay cho viên kim cương. Các chỗ khác dùng màu điểm hồng giữ nguyên.
+
 ## 10. Cách làm trong code (cách A)
 
 - **Thư mục world:** `src/worlds/gothic/` gồm `world.ts`, `skin.css`, `ui.tsx`, `icons.tsx`, `frame.tsx`. Đăng ký vào `src/worlds/index.ts` và `src/worlds/ui.tsx` tại các dấu `@world-imports` và `@world-list`.

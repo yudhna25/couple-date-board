@@ -32,6 +32,18 @@ it('draws the gothic tab bar and a single accent diamond for the current tab', (
   expect(render('anime', <NavigationShell {...navProps} />)).not.toContain('gothic-tabbar');
 });
 
+it('marks the current tab with a flickering white flame instead of the pink rhombus (Jue, 23/11)', () => {
+  const html = render('gothic', <NavigationShell {...navProps} />);
+  expect(html).toMatch(/class="gothic-diamond"[^>]*>\s*<svg[^>]*class="gothic-tab-flame"/);
+  expect(html.match(/class="gothic-tab-flame-(outer|core)"/g)).toHaveLength(2);
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  expect(css).not.toMatch(/\.gothic-diamond::before\s*\{[^}]*--gothic-accent/);
+  expect(css).toMatch(/\.gothic-tab-flame\s*\{[^}]*fill:\s*#fff/);
+  expect(css).toMatch(/:not\(\.rm\)[^{]*\.gothic-tab-flame[^{]*\{[^}]*animation:[^}]*gothic-candle-sway/);
+  expect(css).toMatch(/@keyframes gothic-candle-sway/);
+  expect(css).toMatch(/@keyframes gothic-candle-flicker/);
+});
+
 it('keeps the thorn-ringed create button, partner switch, and notification slot', () => {
   const html = render('gothic', <NavigationShell {...navProps} notificationSlot={<button>Thông báo</button>} />);
   expect(html).toMatch(/<button[^>]*class="[^"]*gothic-create[^"]*"[^>]*aria-label="Tạo lịch hẹn"[^>]*>[\s\S]*?class="gothic-create-ring"/);

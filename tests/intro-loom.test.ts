@@ -1216,4 +1216,76 @@ describe('loom intro orchestration and integration', () => {
     ctrl.dispose();
     lease.release();
   });
+
+  it('clips the names strand ("ten") so nothing draws below the tab bar top', async () => {
+    win.innerWidth = 430;
+    win.innerHeight = 740;
+    win.devicePixelRatio = 2;
+
+    const tabbar = getNode('.gothic-tabbar');
+    tabbar.rect = { x: 0, y: 668, left: 0, top: 668, width: 430, height: 72, right: 430, bottom: 740 };
+
+    const namesEl = getNode('.gothic-hero-names');
+    namesEl.rect = { x: 140, y: 510, left: 140, top: 510, width: 150, height: 50, right: 290, bottom: 560 };
+    const nameText = { nodeType: 3, textContent: 'A', parentElement: namesEl };
+    (namesEl as any).nodeType = 1;
+    (namesEl as any).ownerDocument = doc;
+    (namesEl as any).childNodes = [nameText];
+
+    const ruleEl = getNode('.gothic-hero-foot .gothic-sheet-rule');
+    ruleEl.rect = { x: 95, y: 580, left: 95, top: 580, width: 240, height: 18, right: 335, bottom: 598 };
+    (ruleEl as any).ownerDocument = doc;
+
+    // Link sits completely below tabTop (668), as happens on 430x740 with +65 px ribbon room.
+    const linkEl = getNode('.gothic-home-link');
+    linkEl.rect = { x: 140, y: 676, left: 140, top: 676, width: 150, height: 44, right: 290, bottom: 720 };
+    const linkText = { nodeType: 3, textContent: 'X', parentElement: linkEl };
+    (linkEl as any).nodeType = 1;
+    (linkEl as any).ownerDocument = doc;
+    (linkEl as any).childNodes = [linkText];
+
+    doc.createRange = () => {
+      let target: any = null;
+      return {
+        setStart(node: any) { target = node; },
+        setEnd() {},
+        getClientRects() {
+          if (target === nameText) return [{ left: 190, top: 520, right: 220, bottom: 550, width: 30, height: 30 }];
+          if (target === linkText) return [{ left: 190, top: 685, right: 220, bottom: 710, width: 30, height: 25 }];
+          return [];
+        },
+      };
+    };
+
+    setupHeroTarget();
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const ctrl = runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone: vi.fn(),
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    const ten = fake.scenes[0].strands.find((s) => s.name === 'ten');
+    expect(ten).toBeTruthy();
+
+    for (const path of [ten!.main, ...ten!.children]) {
+      for (let i = 0; i < path.kinds.length; i++) {
+        if (path.kinds[i] !== 2) continue;
+        expect(path.pts[2 * i + 1]).toBeLessThanOrEqual(668);
+        expect(path.pts[2 * i + 3]).toBeLessThanOrEqual(668);
+      }
+    }
+
+    ctrl.dispose();
+    lease.release();
+  });
 });

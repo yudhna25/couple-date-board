@@ -1517,7 +1517,11 @@ function measureTabs(doc: Document, raster: TextRaster): Parameters<typeof tabRo
 
   const diamond: Chain[] = [];
   const diamondEl = tabbar.querySelector('.gothic-diamond');
-  if (diamondEl && isElementVisible(diamondEl)) {
+  // The current-tab marker is a flame SVG now (Jue, 23/11): weave its own outline; a bare marker keeps the rhombus.
+  const flame = diamondEl?.querySelector<SVGGraphicsElement>('svg') ?? null;
+  if (diamondEl && flame && isElementVisible(diamondEl)) {
+    diamond.push(...traceSvg(flame));
+  } else if (diamondEl && isElementVisible(diamondEl)) {
     const dr = diamondEl.getBoundingClientRect();
     const dBefore = getStyle(diamondEl, '::before');
     const bw = parseFloat(dBefore?.width ?? '') || 9;

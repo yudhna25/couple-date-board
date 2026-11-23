@@ -39,7 +39,7 @@ import { gothicSound } from '@/components/gothic/sound';
 import { gothicEase, petalBurst, reducedMotion as gothicReducedMotion } from '@/components/gothic/motion';
 import type { ShedPetals } from '@/components/gothic/Petals';
 import { gothicDateParts } from '@/lib/gothic-lore';
-import { computeGothicRibbonOptions } from '@/lib/gothic-ribbon';
+import { computeGothicRibbonLayout, GOTHIC_HOME_HEM } from '@/lib/gothic-ribbon';
 import { gothicWorld } from '@/worlds/gothic/world';
 
 interface HangingSignsHeroProps {
@@ -192,6 +192,10 @@ export function HangingSignsHero({
     let ribbonUnit = 0;
     let isVisible = true;
     const lastAngles = Array.from({ length: MAX_SIGNS }, () => 0);
+    let gothicBend: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+    let gothicRoom = gothic
+      ? parseFloat(heroEl.style.getPropertyValue?.('--gothic-ribbon-room') || '') || 0
+      : 0;
 
     const measure = () => {
       heroW = heroEl.clientWidth;
@@ -207,25 +211,75 @@ export function HangingSignsHero({
         boxes.current[i] = { w, h, top: el.offsetTop, grommets: anime ? boardGrommets(w, h) : undefined };
       });
       // The shared ribbon joins the page at its pinned endpoint. Velvet
-      // carries its rim and halo offscreen so the cord never ends in view,
-      // and stays clear of the couple names across every viewport width.
+      // carries its rim and halo offscreen under the dancers' hem while pushing
+      // the foot down by `--gothic-ribbon-room` whenever the gap is too tight.
       if (gothic) {
+        const hr = typeof heroEl.getBoundingClientRect === 'function' ? heroEl.getBoundingClientRect() : null;
+        const ribbonRect = typeof ribbonLayerRef.current?.getBoundingClientRect === 'function'
+          ? ribbonLayerRef.current.getBoundingClientRect()
+          : null;
+        const imgEl = typeof heroEl.querySelector === 'function'
+          ? heroEl.querySelector<HTMLImageElement>('.gothic-hero-art img')
+          : null;
+        const ir = imgEl && typeof imgEl.getBoundingClientRect === 'function'
+          ? imgEl.getBoundingClientRect()
+          : null;
+        const baseHeroH = Math.max(0, heroH - gothicRoom);
+        const hemY = hr && ir && ir.height > 0
+          ? (ir.top - hr.top) + GOTHIC_HOME_HEM * ir.height
+          : baseHeroH * 0.72;
+
         const namesEl = typeof heroEl.querySelector === 'function'
           ? heroEl.querySelector<HTMLElement>('.gothic-hero-names')
           : null;
-        let namesBox: { left: number; right: number; top: number } | null = null;
-        if (namesEl && typeof heroEl.getBoundingClientRect === 'function') {
-          const hr = heroEl.getBoundingClientRect();
+        let namesTopBase = NaN;
+        let namesSpan: { left: number; right: number } | null = null;
+        if (namesEl && hr && hr.width > 0) {
           const nr = namesEl.getBoundingClientRect();
-          if (hr.width > 0 && nr.width > 0) {
-            namesBox = { left: nr.left - hr.left, right: nr.right - hr.left, top: nr.top - hr.top };
+          if (nr.width > 0) {
+            namesTopBase = (nr.top - hr.top) - gothicRoom;
+            let spanLeft = nr.left;
+            let spanRight = nr.right;
+            if (typeof document !== 'undefined' && typeof document.createRange === 'function') {
+              try {
+                const range = document.createRange();
+                range.selectNodeContents(namesEl);
+                const rr = range.getBoundingClientRect?.();
+                if (rr && rr.width > 0) {
+                  spanLeft = rr.left;
+                  spanRight = rr.right;
+                }
+              } catch {
+                // Fall back to element rect when Range measurement is unavailable.
+              }
+            }
+            const originX = ribbonRect && ribbonRect.width > 0 ? ribbonRect.left : hr.left;
+            namesSpan = { left: spanLeft - originX, right: spanRight - originX };
           }
         }
-        const gOpts = computeGothicRibbonOptions(ribbonW, heroH, ribbonWidth, namesBox);
-        ribbonOptions.centerY = gOpts.centerY;
-        ribbonOptions.rise = gOpts.rise;
-        ribbonOptions.startAt = gOpts.startAt;
+
+        const gLayout = computeGothicRibbonLayout({
+          heroW: ribbonW,
+          heroH: baseHeroH,
+          ribbonWidth,
+          hemY,
+          namesTopBase,
+          namesSpan,
+        });
+        ribbonOptions.centerY = gLayout.centerY;
+        ribbonOptions.rise = gLayout.rise;
+        ribbonOptions.startAt = gLayout.startAt;
+        gothicBend = gLayout.bend;
+        if (Math.abs(gLayout.room - gothicRoom) >= 1) {
+          gothicRoom = gLayout.room;
+          heroEl.style.setProperty('--gothic-ribbon-room', `${gLayout.room}px`);
+        }
       } else {
+        if (gothicRoom !== 0 || heroEl.style.getPropertyValue?.('--gothic-ribbon-room')) {
+          gothicRoom = 0;
+          heroEl.style.removeProperty?.('--gothic-ribbon-room');
+        }
+        gothicBend = [0, 0, 0, 0, 0];
         ribbonOptions.centerY = undefined;
         ribbonOptions.rise = ribbonW < 600 ? Math.min(heroH * 0.6, ribbonW * 0.55) : undefined;
         ribbonOptions.startAt = { x: ribbonWidth * 0.5, y: heroH - ribbonWidth * 0.5 };
@@ -291,7 +345,7 @@ export function HangingSignsHero({
     let held = false;
     let heldAtRest = false;
     let heldAt = 0, heldMs = 0;
-    const wave = (k: number) => (gothic || reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
+    const wave = (k: number) => (gothic ? (gothicBend[k] ?? 0) : reducedMotion ? 0 : Math.sin(ribbonTime * 1.3 + k * 1.7) * 9);
     const stillLead = { x: 0, y: 0 };
     const ribbonOptions: { lead: { x: number; y: number }; wave: (k: number) => number; centerY?: number; rise?: number; startAt?: { x: number; y: number } } = { lead: springs.current[0], wave };
     const updateRibbonPath = (now: number) => {
@@ -415,7 +469,7 @@ export function HangingSignsHero({
       const lead = springs.current[selectedIndexRef.current] || springs.current[0];
       const t = reducedMotion ? 0 : now * 0.001;
       const points = updateRibbonPath(now);
-      const nextVelvetKey = `${ribbonW}|${heroH}|${Math.round(ribbonOptions.centerY ?? 0)}|${Math.round(ribbonOptions.startAt?.y ?? 0)}`;
+      const nextVelvetKey = `${ribbonW}|${heroH}|${Math.round(ribbonOptions.centerY ?? 0)}|${Math.round(ribbonOptions.rise ?? 0)}|${Math.round(ribbonOptions.startAt?.y ?? 0)}|${Math.round(gothicBend[1])}|${Math.round(gothicBend[3])}`;
       if (!gothic || nextVelvetKey !== velvetKey) {
         silkRef.current?.setPath(points);
         velvetKey = nextVelvetKey;
@@ -549,6 +603,10 @@ export function HangingSignsHero({
       ? heroEl.querySelector('.gothic-hero-names')
       : null;
     if (namesElForObserve) ro.observe(namesElForObserve);
+    const imgElForObserve = gothic && typeof heroEl.querySelector === 'function'
+      ? heroEl.querySelector('.gothic-hero-art img')
+      : null;
+    if (imgElForObserve) ro.observe(imgElForObserve);
     const onNamesFit = () => refreshLayout();
     if (gothic && typeof heroEl.addEventListener === 'function') {
       heroEl.addEventListener('gothic-names-fit', onNamesFit);

@@ -4,7 +4,7 @@ import { scheduleSecretReveal } from '@/lib/time';
 import { observeRoseRule } from '@/components/gothic/RoseRule';
 import { computeGothicDrop, GOTHIC_DROP_DURATION_SEC } from '@/components/gothic/drop';
 import { computeFocusDiamondPos, resolveFocusRingTarget } from '@/components/gothic/GothicFocusDiamond';
-import { computeGothicRibbonOptions, fitGothicNameSize } from '@/lib/gothic-ribbon';
+import { computeGothicRibbonLayout, fitGothicNameSize } from '@/lib/gothic-ribbon';
 import { fillRibbonSplineBuffer, ribbonPoints } from '@/lib/ribbon-math';
 
 const css = () => readFileSync('src/worlds/gothic/skin.css', 'utf8');
@@ -190,15 +190,27 @@ it('keeps gothic couple names clear of the velvet ribbon at 320, 375 and 1440 px
   expect(fitGothicNameSize(41, 540, 343)).toBeCloseTo(26.04, 1);
   expect(fitGothicNameSize(36, 900, 288)).toBeCloseTo(21.6, 1); // 60% floor
 
-  // Ribbon curve stays strictly above namesBox.top across the full span of names at 320, 375, and 1440.
+  // Ribbon curve stays strictly above namesTopBase + room across the full span of names at 320, 375, and 1440.
   for (const tc of [
-    { name: '320-rf2', w: 320, h: 686, rw: 36, names: { left: 16, right: 304, top: 495 } },
-    { name: '375-rf2', w: 375, h: 686, rw: 36, names: { left: 16, right: 359, top: 520 } },
-    { name: '375-short', w: 375, h: 686, rw: 36, names: { left: 110, right: 265, top: 545 } },
-    { name: '1440-rf2', w: 1440, h: 800, rw: 52, names: { left: 420, right: 1020, top: 580 } },
+    { name: '320-rf2', w: 320, h: 686, rw: 36, hemY: 460, names: { left: 16, right: 304, top: 495 } },
+    { name: '375-rf2', w: 375, h: 686, rw: 36, hemY: 490, names: { left: 16, right: 359, top: 520 } },
+    { name: '375-short', w: 375, h: 686, rw: 36, hemY: 490, names: { left: 110, right: 265, top: 545 } },
+    { name: '1440-rf2', w: 1440, h: 800, rw: 52, hemY: 526, names: { left: 420, right: 1020, top: 580 } },
   ]) {
-    const opts = computeGothicRibbonOptions(tc.w, tc.h, tc.rw, tc.names);
-    const pts = ribbonPoints(tc.w, tc.h, opts).map(([x, y]) => [x, y, 0] as [number, number, number]);
+    const layout = computeGothicRibbonLayout({
+      heroW: tc.w,
+      heroH: tc.h,
+      ribbonWidth: tc.rw,
+      hemY: tc.hemY,
+      namesTopBase: tc.names.top,
+      namesSpan: { left: tc.names.left, right: tc.names.right },
+    });
+    const pts = ribbonPoints(tc.w, tc.h, {
+      centerY: layout.centerY,
+      rise: layout.rise,
+      startAt: layout.startAt,
+      wave: (k) => layout.bend[k] ?? 0,
+    }).map(([x, y]) => [x, y, 0] as [number, number, number]);
     const buf = new Float32Array(121 * 3);
     fillRibbonSplineBuffer(pts, buf, 120);
     const halfBand = tc.rw * 0.5 + 10; // half stroke + silver halo
@@ -206,7 +218,7 @@ it('keeps gothic couple names clear of the velvet ribbon at 320, 375 and 1440 px
       const x = buf[i * 3];
       const y = buf[i * 3 + 1];
       if (x >= tc.names.left - 8 && x <= tc.names.right + 8) {
-        expect(y + halfBand, `${tc.name} collided at x=${x.toFixed(1)}`).toBeLessThan(tc.names.top);
+        expect(y + halfBand, `${tc.name} collided at x=${x.toFixed(1)}`).toBeLessThan(tc.names.top + layout.room);
       }
     }
   }

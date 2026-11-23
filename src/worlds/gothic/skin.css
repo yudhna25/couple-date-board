@@ -111,7 +111,7 @@
   display: flex;
   flex-direction: column;
   isolation: isolate;
-  min-height: max(590px, calc(100svh - 126px));
+  min-height: calc(max(590px, calc(100svh - 126px)) + var(--gothic-ribbon-room, 0px));
   padding: 0 0 38px;
 }
 :root[data-art-style='gothic'] .gothic-home-stage > .hero-art {
@@ -139,6 +139,9 @@
   inset: 0;
   pointer-events: none;
   background: linear-gradient(#000 9%, #0006 26%, transparent 38% 58%, #000b 73%, #000 92%);
+}
+:root[data-art-style='gothic'] .gothic-home-stage > :is(.hero-art, .gothic-hero-shade) {
+  bottom: var(--gothic-ribbon-room, 0px);
 }
 :root[data-art-style='gothic'] .gothic-lantern {
   position: absolute;
@@ -281,7 +284,7 @@
 }
 :root[data-art-style='gothic'] .gothic-home-link:is(:active, :focus-visible) { --gothic-link-line: 100%; text-shadow: 0 0 12px #fff9; }
 @container gothic-home (min-width: 900px) {
-  :root[data-art-style='gothic'] .gothic-home-stage { min-height: 800px; padding-bottom: 78px; }
+  :root[data-art-style='gothic'] .gothic-home-stage { min-height: calc(800px + var(--gothic-ribbon-room, 0px)); padding-bottom: 78px; }
   :root[data-art-style='gothic'] .gothic-home-stage > :is(.hero-art, .gothic-hero-shade) {
     inset-inline: calc(50% - 280px);
   }
@@ -598,10 +601,11 @@
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
   pointer-events: none;
 }
+/* The current-tab marker is a white candle flame standing on the tab line (Jue, 23/11; was a pink rhombus). */
 :root[data-art-style='gothic'] .gothic-diamond {
   position: absolute;
   z-index: 1;
-  top: 5px;
+  top: -9px;
   left: 0;
   display: grid;
   justify-items: center;
@@ -610,14 +614,31 @@
   transform: translateX(calc(var(--gothic-tab-index) * 100%));
   transition: transform 300ms var(--gothic-in);
 }
-:root[data-art-style='gothic'] .gothic-diamond::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  background: var(--gothic-accent);
-  box-shadow: 0 0 0 2px #000;
-  transform: rotate(45deg);
-  transition: background-color 300ms var(--gothic-in);
+:root[data-art-style='gothic'] .gothic-tab-flame {
+  display: block;
+  width: 11px;
+  height: 19px;
+  overflow: visible;
+  fill: #fff;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .9)) drop-shadow(0 0 6px rgba(255, 255, 255, .45));
+}
+:root[data-art-style='gothic'] .gothic-tab-flame-core { transform-box: fill-box; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-style='gothic']:not(.rm) .gothic-tab-flame { animation: gothic-candle-sway 1.3s ease-in-out infinite; }
+  :root[data-art-style='gothic']:not(.rm) .gothic-tab-flame-core { animation: gothic-candle-flicker .9s ease-in-out infinite; }
+}
+@keyframes gothic-candle-sway {
+  0%, 100% { transform: skewX(0deg) scale(1, 1); }
+  20% { transform: skewX(-5deg) scale(.97, 1.06); }
+  45% { transform: skewX(3deg) scale(1.03, .94); }
+  70% { transform: skewX(-2deg) scale(.98, 1.04); }
+}
+@keyframes gothic-candle-flicker {
+  0%, 100% { opacity: 1; transform: scale(1, 1); }
+  30% { opacity: .78; transform: scale(.9, .96); }
+  55% { opacity: .95; transform: scale(1.04, 1.03); }
+  80% { opacity: .84; transform: scale(.94, .98); }
 }
 :root[data-art-style='gothic'] :is(.gothic-tabbar button, .gothic-create, .gothic-pin-keys button) {
   min-width: 44px;

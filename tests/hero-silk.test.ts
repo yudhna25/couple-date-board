@@ -52,8 +52,17 @@ function rect(x: number, y: number, width: number, height: number): DOMRect {
 function node(key: string) {
   const attrs: Record<string, string> = {};
   const properties: Record<string, string> = {};
-  const style: Record<string, string> & { setProperty(name: string, value: string): void } = Object.assign(
-    {} as Record<string, string>, { setProperty: (name: string, value: string) => { properties[name] = value; } },
+  const style: Record<string, string> & {
+    setProperty(name: string, value: string): void;
+    getPropertyValue(name: string): string;
+    removeProperty(name: string): string;
+  } = Object.assign(
+    {} as Record<string, string>,
+    {
+      setProperty: (name: string, value: string) => { properties[name] = value; },
+      getPropertyValue: (name: string) => properties[name] ?? '',
+      removeProperty: (name: string) => { const prev = properties[name] ?? ''; delete properties[name]; return prev; },
+    },
   );
   return { style, properties,
     dataset: {} as Record<string, string>, clientWidth: key === 'hero-stage' ? 343 : 375,
@@ -420,4 +429,61 @@ it('keepSign hold puts the selected sign at rest before measuring', async () => 
   const afterTransform = signNode.style.transform;
   expect(afterTransform === 'none' || /translate3d\(0\.0px, 0\.0px, 0\) rotateZ\(0\.00deg\) rotateY\(0\.0deg\) rotateX\(0\.0deg\)/.test(afterTransform)).toBe(true);
   expect(nodes.get('path0')!.attrs.d).toBe(restVine);
+});
+
+it('sets --gothic-ribbon-room on the gothic stage and stays stable when re-measured with room applied', () => {
+  world.style = 'gothic';
+  Object.assign(win, { innerWidth: 430 });
+
+  let appliedRoom = 0;
+  const stage = node('hero-stage gothic-home-stage');
+  const setPropSpy = vi.fn((name: string, value: string) => {
+    stage.properties[name] = value;
+    if (name === '--gothic-ribbon-room') appliedRoom = parseFloat(value) || 0;
+  });
+  stage.style.setProperty = setPropSpy;
+  stage.clientWidth = 430;
+  Object.defineProperty(stage, 'clientHeight', { get: () => 614 + appliedRoom });
+  stage.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+
+  const imgEl = {
+    getBoundingClientRect: () => rect(-42, 56 + 73.7, 438, 657),
+  };
+  const namesEl = {
+    getBoundingClientRect: () => rect(16, 56 + 445.6 + appliedRoom, 398, 54),
+  };
+  Object.assign(stage, {
+    querySelector: (sel: string) => {
+      if (sel === '.gothic-hero-art img') return imgEl;
+      if (sel === '.gothic-hero-names') return namesEl;
+      return null;
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  Object.assign(doc, {
+    createRange: () => ({
+      selectNodeContents: () => {},
+      getBoundingClientRect: () => rect(144, 56 + 445.6 + appliedRoom, 142, 54),
+    }),
+  });
+
+  const ribbon = node('ribbon');
+  ribbon.clientWidth = 430;
+  ribbon.getBoundingClientRect = () => rect(0, 56, 430, 614 + appliedRoom);
+  nodes.set('hero-stage gothic-home-stage', stage);
+  nodes.set('ribbon', ribbon);
+
+  render();
+
+  const firstRoom = parseFloat(stage.properties['--gothic-ribbon-room']);
+  expect(firstRoom).toBeGreaterThanOrEqual(60);
+  expect(stage.properties['--gothic-ribbon-room']).toBe(`${firstRoom}px`);
+  const callsAfterMount = setPropSpy.mock.calls.filter(([k]) => k === '--gothic-ribbon-room').length;
+  expect(callsAfterMount).toBe(1);
+
+  // Re-measuring after layout applies --gothic-ribbon-room (stage taller, names shifted down by room) must not change it.
+  resize([], {} as ResizeObserver);
+  expect(stage.properties['--gothic-ribbon-room']).toBe(`${firstRoom}px`);
+  expect(setPropSpy.mock.calls.filter(([k]) => k === '--gothic-ribbon-room').length).toBe(1);
 });

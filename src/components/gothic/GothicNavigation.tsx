@@ -9,6 +9,10 @@ import { gothicSound } from './sound';
 import { circ, thornPath } from './thorns';
 
 const CREATE_RING = thornPath(circ(0, 0, 19), { steps: 48, every: 4, len: 3.4, start: 2 });
+// A candle flame standing on the tab line (base at y = 3): a slim envelope whose tip curls into a thin
+// wisp, fading toward the tip, around a bright core low in the flame.
+const FLAME_OUTER = 'M.6 -15.6C1.9 -12.8 .5 -11 2.3 -8.3C3.7 -6.1 4.3 -3.8 4.3 -1.5C4.3 1.4 2.4 3 0 3C-2.4 3 -4.3 1.4 -4.3 -1.5C-4.3 -4.5 -2.6 -6.7 -1.2 -9.1C-.1 -11 -.6 -13.2 .6 -15.6Z';
+const FLAME_CORE = 'M0 -7.4C1 -5.4 2.1 -3.6 2.1 -1.4C2.1 .7 1.2 1.9 0 1.9C-1.2 1.9 -2.1 .7 -2.1 -1.4C-2.1 -3.5 -.9 -5.2 0 -7.4Z';
 
 interface GothicNavigationProps {
   activeTab: TabKey;
@@ -51,7 +55,19 @@ export function GothicNavigation({ activeTab, onSelectTab, tabs, icons, onCreate
       <div className="gothic-brand" aria-label="Couple Date Board"><Icon name="heart" /> <span>Date Board</span></div>
       {children}
       <nav className="gothic-tabbar" aria-label="Điều hướng chính" onKeyDown={onKeyDown}>
-        <span className="gothic-diamond" style={{ '--gothic-tab-index': current } as CSSProperties} aria-hidden="true" />
+        {/* The current-tab marker: a flickering white flame (Jue, 23/11; was a pink rhombus). */}
+        <span className="gothic-diamond" style={{ '--gothic-tab-index': current } as CSSProperties} aria-hidden="true">
+          <svg className="gothic-tab-flame" viewBox="-5.5 -16 11 19" focusable="false" aria-hidden="true">
+            <defs>
+              <linearGradient id="gothic-tab-flame-fade" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0" stopColor="#fff" stopOpacity=".9" />
+                <stop offset="1" stopColor="#fff" stopOpacity=".28" />
+              </linearGradient>
+            </defs>
+            <path className="gothic-tab-flame-outer" d={FLAME_OUTER} fill="url(#gothic-tab-flame-fade)" />
+            <path className="gothic-tab-flame-core" d={FLAME_CORE} />
+          </svg>
+        </span>
         {tabs.map(({ key, label, shortLabel }, i) => (
           <button key={key} ref={(el) => { buttons.current[i] = el; }} type="button"
             aria-current={i === current ? 'page' : undefined} tabIndex={i === current ? 0 : -1}
