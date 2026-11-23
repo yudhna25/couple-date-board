@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import { loadScene } from '@/components/intro/scenes';
-import { LOOM } from '@/components/intro/loom/timeline';
+import { LOOM, LOOM_STRETCH } from '@/components/intro/loom/timeline';
 import { OurCornerView } from '@/components/tab4-corner/OurCornerView';
 import { ThemeStudioView } from '@/components/tab5-theme/ThemeStudioView';
 import { getArtWorld } from '@/lib/art-worlds';
@@ -67,4 +67,6 @@ it('registers the gothic loom intro with the spec beats', async () => {
   expect(LOOM.passes.map(([a]) => a)).toEqual([6.0, 6.56, 7.06, 7.52, 7.95]);
   expect(LOOM.form).toEqual([8.4, 9.25]);
   expect(LOOM.end).toBe(10.2);
+  expect(LOOM_STRETCH).toBe(1.5);
+  expect(LOOM.end * LOOM_STRETCH).toBeCloseTo(15.3, 5);
 });

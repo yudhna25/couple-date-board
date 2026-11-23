@@ -8,7 +8,7 @@ import type { SilkWeave } from '@/components/silk/silk-renderer';
 import type { GothicSoundEvent, SoundHandle } from '@/components/gothic/sound';
 import type { LoomAsset } from '@/lib/loom/asset';
 import type { TextRaster } from '@/components/intro/loom/dom-routes';
-import { LOOM, loomClock } from '@/components/intro/loom/timeline';
+import { LOOM, LOOM_STRETCH, loomClock } from '@/components/intro/loom/timeline';
 import { runLoomIntro, type LoomRenderer, type LoomScene } from '@/components/intro/loom/run';
 
 const hooks = vi.hoisted(() => ({
@@ -450,11 +450,11 @@ describe('loom intro orchestration and integration', () => {
     };
 
     await vi.advanceTimersByTimeAsync(0);
-    await at(5.9);
+    await at(5.9 * LOOM_STRETCH);
     expect(hero.weaves.at(-1)?.lanes.every((p) => p === 0) ?? true).toBe(true);
     expect(hero.sign.style.opacity).not.toBe('0');
 
-    await at(0.4); // 6.3 s
+    await at(0.4 * LOOM_STRETCH); // beat 6.3 s (9.45 s real)
     expect(hero.weaves.at(-1)).toBeTruthy();
     expect(hero.weaves.at(-1)!.lanes[0]).toBeGreaterThan(0);
     expect(hero.weaves.at(-1)!.lanes[0]).toBeLessThan(1e4);
@@ -464,7 +464,40 @@ describe('loom intro orchestration and integration', () => {
     lease.release();
   });
 
-  it('plays the sound cues on the beats', async () => {
+  it('the loom clock runs at 1/1.5 real speed and the intro ends at 15.3 s', async () => {
+    expect(LOOM_STRETCH).toBe(1.5);
+    expect(LOOM.end).toBe(10.2);
+    setupHeroTarget();
+    setupPaintingImg();
+    const fake = makeFakeRenderer();
+    const lease = acquireHeroHandoff({ keepSign: true })!;
+    const onDone = vi.fn();
+
+    runLoomIntro({
+      canvas: loomCanvasNode as unknown as HTMLCanvasElement,
+      doc: doc as unknown as Document,
+      lease,
+      asset: async () => sampleAsset(),
+      renderer: () => fake.renderer,
+      raster: emptyRaster,
+      sound: { play: () => null },
+      now: () => Date.now(),
+      onDone,
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(fake.frames.at(-1)!.t).toBeCloseTo(4.0, 1);
+
+    await vi.advanceTimersByTimeAsync(9200); // 15.2 s real
+    expect(onDone).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(150); // 15.35 s real (crosses 15.3 s)
+    expect(onDone).toHaveBeenCalledOnce();
+    lease.release();
+  });
+
+  it('sound cues fire at stretched real times', async () => {
     setupHeroTarget();
     setupPaintingImg();
     const fake = makeFakeRenderer();
@@ -499,24 +532,31 @@ describe('loom intro orchestration and integration', () => {
     });
 
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(10300);
+    await vi.advanceTimersByTimeAsync(15400);
 
     const cue = (name: GothicSoundEvent) => played.find((p) => p.event === name)?.t;
     const cues = (name: GothicSoundEvent) => played.filter((p) => p.event === name).map((p) => p.t);
 
     expect(cue('intro')).toBe(0);
-    expect(cues('loomLaunch')).toEqual([2.15, 2.22, 2.29, 2.36, 2.43, 2.5, 2.57]);
+    expect(played.find((p) => p.event === 'intro')?.args).toEqual([LOOM_STRETCH]);
+    const expectedLaunches = [2.15, 2.22, 2.29, 2.36, 2.43, 2.5, 2.57].map((b) => b * LOOM_STRETCH);
+    const actualLaunches = cues('loomLaunch');
+    expect(actualLaunches).toHaveLength(7);
+    actualLaunches.forEach((t, i) => expect(t).toBeCloseTo(expectedLaunches[i], 2));
     expect(played.filter((p) => p.event === 'loomLaunch').map((p) => p.args[0])).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(cues('loomPass')).toEqual([6.0, 6.56, 7.06, 7.52, 7.95]);
+    const expectedPasses = [6.0, 6.56, 7.06, 7.52, 7.95].map((b) => b * LOOM_STRETCH);
+    const actualPasses = cues('loomPass');
+    expect(actualPasses).toHaveLength(5);
+    actualPasses.forEach((t, i) => expect(t).toBeCloseTo(expectedPasses[i], 2));
     expect(played.filter((p) => p.event === 'loomPass').map((p) => p.args[0])).toEqual([0, 1, 2, 3, 4]);
-    expect(cue('loomVelvet')).toBeCloseTo(8.4, 2);
-    expect(cue('loomChrome')).toBeCloseTo(8.55, 2);
+    expect(cue('loomVelvet')).toBeCloseTo(8.4 * LOOM_STRETCH, 2);
+    expect(cue('loomChrome')).toBeCloseTo(8.55 * LOOM_STRETCH, 2);
     expect(stops.get('loomShimmer')).toHaveBeenCalled();
 
     lease.release();
   });
 
-  it('completes at 10.2 s: reveal, complete, lease released with the ribbon finished', async () => {
+  it('completes at 15.3 s: reveal, complete, lease released with the ribbon finished', async () => {
     const hero = setupHeroTarget();
     setupPaintingImg();
     const fake = makeFakeRenderer();
@@ -525,7 +565,7 @@ describe('loom intro orchestration and integration', () => {
     renderIntro();
     await vi.advanceTimersByTimeAsync(0);
 
-    await vi.advanceTimersByTimeAsync(10150);
+    await vi.advanceTimersByTimeAsync(15250);
     expect(onReveal).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
 
@@ -563,8 +603,8 @@ describe('loom intro orchestration and integration', () => {
     expect(fake.renderer.layout).toHaveBeenCalledOnce();
     expect(fake.scenes[0].painting).toBeNull();
 
-    // Clock starts at t = 0 after layout: not done at +10.0 s, done at +10.2 s
-    await vi.advanceTimersByTimeAsync(10000);
+    // Clock starts at t = 0 after layout: not done at +15.1 s, done at +15.3 s
+    await vi.advanceTimersByTimeAsync(15100);
     expect(onDone).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(250);
     expect(onDone).toHaveBeenCalledOnce();
@@ -618,7 +658,7 @@ describe('loom intro orchestration and integration', () => {
       onDone,
     });
 
-    // Waits up to 2500 ms for hero handoff, then lays out and runs 10.2 s
+    // Waits up to 2500 ms for hero handoff, then lays out and runs 15.3 s
     await vi.advanceTimersByTimeAsync(2500);
     expect(fake.scenes).toHaveLength(1);
     const { weave } = fake.scenes[0];
@@ -627,7 +667,7 @@ describe('loom intro orchestration and integration', () => {
       expect(weave.T[i]).toBeLessThanOrEqual(6.1);
     }
 
-    await vi.advanceTimersByTimeAsync(10250);
+    await vi.advanceTimersByTimeAsync(15350);
     expect(onDone).toHaveBeenCalledOnce();
   });
 

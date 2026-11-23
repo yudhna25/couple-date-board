@@ -21,7 +21,7 @@ import {
   type StrandRoute,
   type TextRaster,
 } from './dom-routes';
-import { LOOM, loomClock, type LoomClock } from './timeline';
+import { LOOM, LOOM_STRETCH, loomClock, type LoomClock } from './timeline';
 
 export interface LoomRenderer {
   layout(scene: LoomScene): void;
@@ -431,25 +431,22 @@ function measureRibbonMetrics(
   return { L, s0, s1, k };
 }
 
-function mapClockToSilkWeave(clock: LoomClock, m: RibbonMetrics): SilkWeave {
+function writeClockToSilkWeave(
+  clock: LoomClock,
+  m: RibbonMetrics,
+  out: { lanes: [number, number, number, number, number]; form: number; amp: number },
+): void {
   const span = m.s1 - m.s0;
-  const laneAt = (p: number, j: number): number => {
-    const even = j % 2 === 0;
-    if (p >= 1) return even ? 1e5 : -1e5;
-    if (p <= 0) return even ? -1e5 : 1e5;
-    return even ? m.s0 + p * span : m.s1 - p * span;
-  };
-  const lanes: [number, number, number, number, number] = [
-    laneAt(clock.lanes[0], 0),
-    laneAt(clock.lanes[1], 1),
-    laneAt(clock.lanes[2], 2),
-    laneAt(clock.lanes[3], 3),
-    laneAt(clock.lanes[4], 4),
-  ];
+  for (let j = 0; j < 5; j++) {
+    const p = clock.lanes[j];
+    const even = (j & 1) === 0;
+    out.lanes[j] =
+      p >= 1 ? (even ? 1e5 : -1e5) : p <= 0 ? (even ? -1e5 : 1e5) : even ? m.s0 + p * span : m.s1 - p * span;
+  }
   const fa = m.s0 - 150 * m.k;
   const fb = m.s1 + 260 * m.k;
-  const form = clock.form >= 1 ? m.L + 1e4 : clock.form <= 0 ? -1e4 : fa + (fb - fa) * clock.form;
-  return { lanes, form, amp: clock.amp };
+  out.form = clock.form >= 1 ? m.L + 1e4 : clock.form <= 0 ? -1e4 : fa + (fb - fa) * clock.form;
+  out.amp = clock.amp;
 }
 
 function buildTimedStrand(
@@ -987,8 +984,8 @@ export function runLoomIntro(o: {
     renderer!.frame(0, loomClock(0));
     o.canvas.parentElement?.classList?.add('is-live');
 
-    // Sound cues on the exact spec §9 beats
-    introHandle = o.sound.play('intro');
+    // Sound cues on the exact spec §9 beats, stretched by LOOM_STRETCH in wall-clock time
+    introHandle = o.sound.play('intro', LOOM_STRETCH);
 
     type Cue = { at: number; fired: boolean; run: () => void };
     const cues: Cue[] = [
@@ -1048,13 +1045,21 @@ export function runLoomIntro(o: {
           cue.fired = true;
           cue.run();
         }
-      }, Math.round(cue.at * 1000));
+      }, Math.round(cue.at * LOOM_STRETCH * 1000));
     }
 
     scheduleTimer(() => {
       fireDueCues(LOOM.end);
       finish(true, false);
-    }, Math.round(LOOM.end * 1000));
+    }, Math.round(LOOM.end * LOOM_STRETCH * 1000));
+
+    const silkLanes: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+    const silkWeaveScratch: { lanes: [number, number, number, number, number]; form: number; amp: number } = {
+      lanes: silkLanes,
+      form: 0,
+      amp: 0,
+    };
+    let weaveAttached = false;
 
     const tick = () => {
       rafId = null;
@@ -1063,7 +1068,7 @@ export function runLoomIntro(o: {
         skip();
         return;
       }
-      const t = Math.max(0, (o.now() - t0) / 1000);
+      const t = Math.max(0, (o.now() - t0) / 1000 / LOOM_STRETCH);
       fireDueCues(t);
       if (t >= LOOM.end) {
         finish(true, false);
@@ -1072,7 +1077,11 @@ export function runLoomIntro(o: {
       const clock = loomClock(t);
       renderer.frame(t, clock);
       if (t >= LOOM.passes[0][0] && activeLease && ribbonMetrics) {
-        activeLease.setRibbonWeave(mapClockToSilkWeave(clock, ribbonMetrics));
+        writeClockToSilkWeave(clock, ribbonMetrics, silkWeaveScratch);
+        if (!weaveAttached) {
+          weaveAttached = true;
+          activeLease.setRibbonWeave(silkWeaveScratch);
+        }
       }
       if (!ended) {
         rafId = requestAnimationFrame(tick);

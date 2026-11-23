@@ -2,10 +2,12 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
 import type { RibbonPoint } from '@/lib/silk-ribbon';
-import type { RibbonTipCallback, SilkFrame, SilkRibbonHandle, SilkRendererOptions, SilkWeave } from './silk-renderer';
+import type { RibbonTipCallback, SilkFallbackReason, SilkFrame, SilkRibbonHandle, SilkRendererOptions, SilkWeave } from './silk-renderer';
 import { useSilkSupport } from './useSilkSupport';
 
-export type { SilkRibbonHandle, SilkWeave } from './silk-renderer';
+export type { SilkFallbackReason, SilkRibbonHandle, SilkWeave } from './silk-renderer';
+
+const MAX_CONTEXT_LOSS_RETRIES = 3;
 
 export interface SilkRibbonProps {
   points: RibbonPoint[];
@@ -28,7 +30,7 @@ export interface SilkRibbonProps {
   onReady?: () => void;
   /** Restore the caller's fallback before renderer teardown or GPU failure. */
   onNotReady?: () => void;
-  onFallback?: () => void;
+  onFallback?: (reason?: SilkFallbackReason) => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -41,8 +43,12 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
 }, ref) {
   const supported = useSilkSupport(artStyle === 'gothic');
   const [failed, setFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [retryPending, setRetryPending] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const controller = useRef<ReturnType<typeof import('./silk-renderer').createSilkRenderer> | null>(null);
+  const retries = useRef(0);
+  const fallbackReason = useRef<SilkFallbackReason | undefined>(undefined);
   const latest = useRef({ points, paused, onReady, onNotReady, onFallback });
   latest.current.paused = paused;
   latest.current.onFallback = onFallback;
@@ -69,12 +75,52 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   const revealRef = useRef<{ reveal: number; onTip?: RibbonTipCallback }>({ reveal: 1 });
   useEffect(() => {
     if ((supported === false || failed) && !notified.current) {
-      notified.current = true; latest.current.onFallback?.();
+      notified.current = true;
+      latest.current.onFallback?.(supported === false ? 'error' : fallbackReason.current);
     }
     // A later supported renderer is a fresh attempt. Its failures must restore
     // the caller's SVG even if reduced motion already caused an earlier fallback.
     if (supported === true && !failed) notified.current = false;
   }, [supported, failed]);
+  useEffect(() => {
+    if (!failed || !retryPending) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let listening = false;
+    const retry = () => {
+      if (listening && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+        listening = false;
+      }
+      retries.current += 1;
+      setRetryPending(false);
+      setRetryNonce(retries.current);
+      setFailed(false);
+    };
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      retry();
+    };
+    const waitForVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        retry();
+        return;
+      }
+      listening = true;
+      document.addEventListener('visibilitychange', onVisible);
+    };
+    if (typeof document !== 'undefined' && document.hidden) {
+      listening = true;
+      document.addEventListener('visibilitychange', onVisible);
+    } else {
+      timer = setTimeout(waitForVisible, 1000);
+    }
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      if (listening && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
+    };
+  }, [failed, retryPending]);
   useEffect(() => {
     if (!supported || failed || !canvas.current) return;
     let cancelled = false;
@@ -85,16 +131,28 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
       if (cancelled) return;
       const options: SilkRendererOptions = { points: latest.current.points, ribbonText, width, twist, twistSpeed, wave, frame: frameRef.current, segments, artStyle, lite, paused: latest.current.paused, pauseWhileScrolling,
         onReady: () => { if (!cancelled) latest.current.onReady?.(); },
-        onFallback: () => {
+        onFallback: (reason) => {
           if (cancelled) return;
+          fallbackReason.current = reason;
           latest.current.onNotReady?.();
           setFailed(true);
+          if (reason === 'context-lost' && retries.current < MAX_CONTEXT_LOSS_RETRIES) {
+            setRetryPending(true);
+          } else {
+            setRetryPending(false);
+          }
         },
       };
       controller.current = createSilkRenderer(target, options);
       controller.current.setReveal(revealRef.current.reveal, revealRef.current.onTip);
       if (weaveRef.current) controller.current.setWeave?.(weaveRef.current);
-    }).catch(() => { if (!cancelled) setFailed(true); });
+    }).catch(() => {
+      if (!cancelled) {
+        fallbackReason.current = 'error';
+        setRetryPending(false);
+        setFailed(true);
+      }
+    });
     return () => {
       cancelled = true;
       const previous = controller.current;
@@ -120,6 +178,6 @@ export const SilkRibbon = forwardRef<SilkRibbonHandle, SilkRibbonProps>(function
   if (!supported || failed) return null;
   // dispose() explicitly releases its context. A recreated renderer must own a
   // fresh canvas rather than reuse the context being lost by its predecessor.
-  const canvasKey = JSON.stringify([ribbonText, width, twist, twistSpeed, wave, segments, artStyle, lite, pauseWhileScrolling]);
+  const canvasKey = JSON.stringify([ribbonText, width, twist, twistSpeed, wave, segments, artStyle, lite, pauseWhileScrolling, retryNonce]);
   return <canvas key={canvasKey} ref={canvas} className={className} style={{ width: '100%', height: '100%', pointerEvents: 'none', ...style }} aria-hidden="true" />;
 });

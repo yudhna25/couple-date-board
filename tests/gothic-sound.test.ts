@@ -34,11 +34,16 @@ class FakeAudioContext {
   state = 'suspended';
   destination = new FakeNode();
   sources: FakeNode[] = [];
+  gains: FakeNode[] = [];
   compressors: FakeNode[] = [];
   convolvers: FakeNode[] = [];
   decoded = {};
   constructor() { FakeAudioContext.instances.push(this); }
-  createGain() { return new FakeNode(); }
+  createGain() {
+    const node = new FakeNode();
+    this.gains.push(node);
+    return node;
+  }
   createBiquadFilter() { return new FakeNode(); }
   createConvolver() {
     const node = new FakeNode();
@@ -390,6 +395,36 @@ it('stretches the intro bed across 10 s (wind from 0, motif at 0.95 s beat from 
   expect(starts.some((s) => Math.abs(s - 8.4) < 0.01)).toBe(true);
   expect(starts.some((s) => Math.abs(s - (0.6 + 9 * 0.95)) < 0.01)).toBe(true);
   expect(Math.max(...stops)).toBeGreaterThanOrEqual(10);
+});
+
+it('the intro sound spaces its notes by the stretch factor', async () => {
+  stubBrowser();
+  const { gothicSound } = await loadSound();
+  gothicSound.unlock();
+  const k = 1.5;
+  const t0 = ctx().currentTime + 0.01;
+  const beforeSrc = ctx().sources.length;
+  const beforeGain = ctx().gains.length;
+  const handle = gothicSound.play('intro', k);
+  expect(handle?.stop).toBeTypeOf('function');
+  const created = ctx().sources.slice(beforeSrc);
+  const starts = created.map((s) => (s.start.mock.calls[0]?.[0] as number) - t0);
+  // Chimes at 0.35..1.5 scaled by k
+  for (const at of [0.35, 0.72, 1.12, 1.5]) {
+    expect(starts.some((s) => Math.abs(s - at * k) < 0.01), `chime ${at * k}`).toBe(true);
+  }
+  // Motif start 0.6 and beat 0.95 scaled by k
+  for (const b of [0, 1, 2, 3, 5, 6, 7, 8, 9]) {
+    expect(starts.some((s) => Math.abs(s - (0.6 + b * 0.95) * k) < 0.01), `motif beat ${b}`).toBe(true);
+  }
+  // Low velvet chord at 8.4 * k
+  expect(starts.some((s) => Math.abs(s - 8.4 * k) < 0.01)).toBe(true);
+  // Fade target scheduled at 9.9 * k
+  const bedGain = ctx().gains[beforeGain];
+  expect(bedGain.gain.setTargetAtTime).toHaveBeenCalledWith(0, t0 + 9.9 * k, 0.15);
+  // Note lengths stay unchanged (fundamental partial duration = 1.8 + 0.05 = 1.85 s)
+  const firstMotif = created.find((s) => Math.abs((s.start.mock.calls[0]?.[0] as number) - (t0 + 0.6 * k)) < 0.01 && s.frequency.value > 0)!;
+  expect((firstMotif.stop.mock.calls[0][0] as number) - (firstMotif.start.mock.calls[0][0] as number)).toBeCloseTo(1.85, 2);
 });
 
 it('defers building the 3.2 s hall convolver buffer off the first pointerdown gesture', async () => {

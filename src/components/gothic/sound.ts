@@ -492,24 +492,25 @@ const ev: Record<GothicSoundEvent, (this: Sound, t: number, ...args: number[]) =
     this.box('A5', t, 0.06);
     this.box('D6', t + 0.06, 0.05);
   },
-  intro(t) {
+  intro(t, k = 1) {
+    const stretch = k > 0 ? k : 1;
     const c = this.ctx, g = c.createGain();
     g.connect(this.bus);
     const wind = this.foley('wind', t, { v: 0.9, loop: true, dest: g });
     // Soft crystal chimes as motes drift out of the moon to raise the loom.
     ([['D6', 0.35, 0.032], ['A5', 0.72, 0.036], ['F6', 1.12, 0.03], ['E6', 1.5, 0.028]] as const).forEach(
-      ([n, at, v]) => this.box(n, t + at, v, { dest: g, len: 0.7 }),
+      ([n, at, v]) => this.box(n, t + at * stretch, v, { dest: g, len: 0.7 }),
     );
-    const beat = 0.95;
+    const beat = 0.95 * stretch;
     const motif: Phrase = [['A4', 0], ['D5', 1], ['F5', 2], ['E5', 3], ['D5', 5], ['Cs5', 6], ['D5', 7], ['E5', 8], ['D5', 9]];
-    motif.forEach(([n, b]) => this.box(n, t + 0.6 + b * beat, 0.13, { dest: g }));
-    // Low chord when the ribbon turns to velvet at 8.4 s.
-    this.box('D3', t + 8.4, 0.1, { dest: g, len: 1.6 });
-    this.box('A3', t + 8.4, 0.055, { dest: g, len: 1.4 });
-    this.box('D4', t + 8.4, 0.05, { dest: g, len: 1.4 });
-    // Fade the bed out cleanly after 10 s if not stopped earlier.
+    motif.forEach(([n, b]) => this.box(n, t + 0.6 * stretch + b * beat, 0.13, { dest: g }));
+    // Low chord when the ribbon turns to velvet at beat 8.4 s.
+    this.box('D3', t + 8.4 * stretch, 0.1, { dest: g, len: 1.6 });
+    this.box('A3', t + 8.4 * stretch, 0.055, { dest: g, len: 1.4 });
+    this.box('D4', t + 8.4 * stretch, 0.05, { dest: g, len: 1.4 });
+    // Fade the bed out cleanly after the intro end if not stopped earlier.
     g.gain.setValueAtTime(1, t);
-    g.gain.setTargetAtTime(0, t + 9.9, 0.15);
+    g.gain.setTargetAtTime(0, t + 9.9 * stretch, 0.15);
     let stopped = false;
     return {
       stop(at = c.currentTime) {

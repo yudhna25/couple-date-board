@@ -2,6 +2,13 @@
  * GLSL shaders for the gothic loom intro overlay (WebGL1 & WebGL2 compatible).
  * Coordinate system: orthographic screen pixels with x right (0..W) and y down (0..H via gl y = -y_css).
  */
+import { STRAND_LOOK } from './strand-look';
+
+const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : String(n));
+const P = STRAND_LOOK.plies;
+const D = STRAND_LOOK.dust;
+const S = STRAND_LOOK.sparks;
+const T = STRAND_LOOK.trail;
 
 export const coverVertex = /* glsl */ `
   varying vec2 vPx;
@@ -308,16 +315,19 @@ export const glowFragment = /* glsl */ `
  * Single-pass GPU strand renderer:
  * Every main + child + hop segment is uploaded once as an expanded quad (4 verts, 6 indices).
  * position = (x, y, segLen), aDir = (tx, ty), aTime = (t0, t1), aEnd = (endFlag 0|1, side -1|+1),
- * aMeta = (kind 0|1|2, child 0|1, strandId + domFlag*32.0 + smallFlag*64.0, pathEndTime).
+ * aMeta = (kind 0|1|2, child 0|1, strandId + domFlag*32.0 + smallFlag*64.0, pathEndTime),
+ * aDist = cumulative CSS px arc length at segment start.
  */
 export const strandVertex = /* glsl */ `
   attribute vec2 aDir;
   attribute vec2 aTime;
   attribute vec2 aEnd;
   attribute vec4 aMeta;
+  attribute float aDist;
   uniform float uTime;
   uniform float uScale;
   varying float vAcross;
+  varying float vHalfW;
   varying float vVertTime;
   varying float vDist;
   varying vec4 vMeta;
@@ -329,10 +339,11 @@ export const strandVertex = /* glsl */ `
     float isChild = aMeta.y;
     float pathEnd = aMeta.w;
 
-    float maxAge = isChild > 0.5 ? 2.4 : 4.2;
+    float maxAge = isChild > 0.5 ? ${f(T.childMaxAge)} : ${f(T.mainMaxAge)};
     if (uTime < t0 || uTime > max(t1, pathEnd) + maxAge) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vAcross = 0.0;
+      vHalfW = 1.0;
       vVertTime = 0.0;
       vDist = 0.0;
       vMeta = aMeta;
@@ -356,25 +367,25 @@ export const strandVertex = /* glsl */ `
     float capExt;
     if (isSmall > 0.5) {
       // Parts < 32 px: crisp 1 css px core and halo radius strictly <= 3.0 css px
-      halfW = isAir > 0.5 ? 1.4 : 3.0;
+      halfW = isAir > 0.5 ? ${f(P.smallAirHalfW)} : ${f(P.smallHalfW)};
       capExt = min(0.5, halfW * 0.2) * (aEnd.x < 0.5 ? -1.0 : 1.0);
-    } else if (isDom < 0.5) {
-      // Painting strands: ~1.2 css px hero silver core + soft halo <= 3.0 css px
-      halfW = isAir > 0.5 ? 2.0 : 3.0;
+    } else if (isChild > 0.5) {
+      halfW = isAir > 0.5 ? ${f(P.childAirHalfW)} : ${f(P.childHalfW)};
       capExt = min(0.55, segLen * 0.35) * (aEnd.x < 0.5 ? -1.0 : 1.0);
+    } else if (isDom < 0.5) {
+      halfW = isAir > 0.5 ? ${f(P.mainAirHalfW)} : ${f(P.mainPaintHalfW)};
+      capExt = min(0.65, segLen * 0.35) * (aEnd.x < 0.5 ? -1.0 : 1.0);
     } else {
-      float baseW = isChild > 0.5
-        ? (isAir > 0.5 ? 1.2 : 1.75)
-        : (isAir > 0.5 ? 2.4 : 3.2);
-      halfW = baseW * uScale;
-      capExt = min(halfW * 0.35, 1.2 * uScale) * (aEnd.x < 0.5 ? -1.0 : 1.0);
+      halfW = isAir > 0.5 ? ${f(P.mainAirHalfW)} : ${f(P.mainDomHalfW)} * uScale;
+      capExt = min(halfW * 0.3, 1.2 * uScale) * (aEnd.x < 0.5 ? -1.0 : 1.0);
     }
     vec2 nrm = vec2(-aDir.y, aDir.x);
     vec2 world = pos + aDir * capExt + nrm * (aEnd.y * halfW);
 
     vAcross = aEnd.y;
+    vHalfW = halfW;
     vVertTime = tVert;
-    vDist = tVert * 140.0 + segLen * frac;
+    vDist = aDist + segLen * frac;
     vMeta = aMeta;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(world.x, -world.y, 0.0, 1.0);
   }
@@ -385,6 +396,7 @@ export const strandFragment = /* glsl */ `
   uniform float uTime;
   uniform vec3 uSilver;
   varying float vAcross;
+  varying float vHalfW;
   varying float vVertTime;
   varying float vDist;
   varying vec4 vMeta;
@@ -413,10 +425,10 @@ export const strandFragment = /* glsl */ `
     float airAlpha = isAir > 0.5 ? 0.45 : 1.0;
 
     if (isSmall > 0.5) {
-      // Parts < 32 px (header/tab icons, small glyphs): ~1 css px core, halo radius <= 3 px, halo alpha <= 0.12
-      float dPx = aa * 3.0;
+      // Parts < 32 px (header/tab icons, small glyphs): keep crisp <= 3 px look, laid glow extended to 1.2 s
+      float dPx = aa * ${f(P.smallHalfW)};
       float core = exp(-pow(dPx / 0.52, 2.0));
-      float halo = (1.0 - smoothstep(0.55, 3.0, dPx)) * 0.12;
+      float halo = (1.0 - smoothstep(0.55, ${f(P.smallHalfW)}, dPx)) * 0.12;
       float activeLum = 0.0;
       if (trailAge >= 0.0 && trailAge <= trailDur && outFade > 0.001) {
         float tProg = pow(1.0 - clamp(trailAge / trailDur, 0.0, 1.0), 1.3) * outFade * airAlpha;
@@ -424,119 +436,103 @@ export const strandFragment = /* glsl */ `
       }
       float laidLum = 0.0;
       if (isDrawn > 0.5) {
-        float tau = isChild > 0.5 ? 0.55 : 0.95;
-        float settledSpan = tau + 0.27;
-        float decay = exp(-age / tau) * (1.0 - smoothstep(tau * 0.8, settledSpan, age)) * smoothstep(0.0, 0.02, age);
+        float settledSpan = ${f(T.smallSpan)};
+        float tau = isChild > 0.5 ? 0.72 : 0.92;
+        float decay = exp(-age / tau) * (1.0 - smoothstep(settledSpan * 0.65, settledSpan, age)) * smoothstep(0.0, 0.02, age);
         laidLum = (core * 0.62 + halo * 0.85) * decay;
-      } else if (isAir > 0.5 && isChild > 0.5 && age < 0.24) {
-        float decay = exp(-age / 0.1) * smoothstep(0.0, 0.015, age);
+      } else if (isAir > 0.5 && isChild > 0.5 && age < ${f(T.airChildSpan)}) {
+        float decay = exp(-age / 0.1) * smoothstep(0.0, 0.015, age) * (1.0 - smoothstep(${f(T.airChildSpan * 0.7)}, ${f(T.airChildSpan)}, age));
         laidLum = core * 0.35 * decay;
       }
       float total = clamp(max(activeLum, laidLum), 0.0, 0.86);
       if (total <= 0.004) discard;
-      vec3 col = mix(uSilver, vec3(0.95, 0.97, 1.0), clamp(core * 0.3, 0.0, 0.35));
+      vec3 col = mix(uSilver, vec3(${f(T.colorWhite[0])}, ${f(T.colorWhite[1])}, ${f(T.colorWhite[2])}), clamp(core * 0.3, 0.0, 0.35));
       gl_FragColor = vec4(col * total, total * 0.85);
       return;
     }
 
-    if (isDom < 0.5) {
-      // Painting comet-tail silver thread:
-      // The full-brightness core covers only the leading 24 css px (or 0.15 s, whichever is shorter along the strand) behind each head.
-      // After that, the trail falls within 0.20 s to the silver ink-glow level (<= +0.25 above the painting),
-      // then decays over 0.8 s into the painting. Child branches stay delicate gossamer silver.
-      float halfW = isAir > 0.5 ? 2.0 : 3.0;
-      float dPx = aa * halfW;
-      float coreSigma = isChild > 0.5 ? 0.44 : 0.64;
-      float core = exp(-pow(dPx / coreSigma, 2.0));
-      float halo = (1.0 - smoothstep(0.62, 3.0, dPx)) * (isChild > 0.5 ? 0.03 : 0.12);
-      float cometHeadDur = isChild > 0.5 ? 0.04 : 0.08;
-      float cometFallDur = isChild > 0.5 ? 0.07 : 0.14;
-      float heroDur = cometHeadDur + cometFallDur;
-      float heroOut = 1.0 - clamp((uTime - pathEnd) / 0.22, 0.0, 1.0);
-      float shimmer = 0.94 + 0.06 * sin(vDist * 0.16 - uTime * 8.5 + strandId * 2.1);
+    // Spec §9c(d): cooling trail over 2.4 s (main) or 1.4 s (child) — discard expired pixels before ply trig
+    vec3 colWhite = vec3(${f(T.colorWhite[0])}, ${f(T.colorWhite[1])}, ${f(T.colorWhite[2])});
+    vec3 colInk = vec3(${f(T.colorInk[0])}, ${f(T.colorInk[1])}, ${f(T.colorInk[2])});
+    float coolLum = 0.0;
+    vec3 coolCol = uSilver;
 
-      float activeLum = 0.0;
-      float activeHot = 0.0;
-      if (trailAge >= 0.0 && trailAge <= heroDur && heroOut > 0.001) {
-        if (trailAge <= cometHeadDur) {
-          float u = clamp(trailAge / cometHeadDur, 0.0, 1.0);
-          float env = mix(1.0, 0.88, u * u) * heroOut * airAlpha;
-          float coreBoost = isChild > 0.5 ? 0.24 : 0.94;
-          activeLum = env * (core * coreBoost * shimmer + halo);
-          activeHot = core * env * (isChild > 0.5 ? 0.18 : 1.0);
-        } else {
-          float v = clamp((trailAge - cometHeadDur) / cometFallDur, 0.0, 1.0);
-          float fall = (1.0 - v) * (1.0 - v);
-          float headLum = 0.88 * (core * (isChild > 0.5 ? 0.24 : 0.94) * shimmer + halo);
-          float silverInkLum = (core * (isChild > 0.5 ? 0.12 : 0.20) + halo * 0.20);
-          activeLum = mix(silverInkLum, headLum, fall) * heroOut * airAlpha;
-          activeHot = core * fall * heroOut * (isChild > 0.5 ? 0.10 : 0.40);
-        }
-      }
-
-      float laidLum = 0.0;
-      if (isDrawn > 0.5) {
-        // Starts at the silver ink-glow level (<= 0.25) and decays over 0.8 s after the comet window
-        float decayAge = max(0.0, age - heroDur);
-        float decaySpan = isChild > 0.5 ? 0.45 : 0.80;
-        float decayTau = isChild > 0.5 ? 0.18 : 0.34;
-        float decay = exp(-decayAge / decayTau) * smoothstep(heroDur + decaySpan, heroDur, age) * smoothstep(0.0, 0.015, age);
-        float laidBoost = isChild > 0.5 ? 0.12 : 0.20;
-        laidLum = min(0.25, (core * laidBoost + halo * 0.20) * decay);
-      } else if (isAir > 0.5 && isChild > 0.5 && age < 0.18) {
-        float decay = exp(-age / 0.06) * smoothstep(0.0, 0.015, age);
-        laidLum = core * 0.20 * decay;
-      }
-
-      float total = clamp(max(activeLum, laidLum), 0.0, 0.96);
-      if (total <= 0.004) discard;
-      vec3 col = mix(uSilver, vec3(0.97, 0.98, 1.0), clamp(activeHot * 0.72 + core * 0.16, 0.0, 0.85));
-      gl_FragColor = vec4(col * total, total * 0.90);
-      return;
-    }
-
-    // Active trail for DOM strands (board/names): 5-filament silver bundle with flow & glints (0.5 s main, 0.25 s child)
-    float activeLum = 0.0;
-    float activeHot = 0.0;
-    if (trailAge >= 0.0 && trailAge <= trailDur && outFade > 0.001) {
-      float tProg = pow(1.0 - clamp(trailAge / trailDur, 0.0, 1.0), 1.3) * outFade * airAlpha;
-      float core = exp(-pow(aa / (isChild > 0.5 ? 0.22 : 0.30), 2.0));
-      float fil = 0.5 + 0.5 * cos(vAcross * 3.14159265 * 5.0 * 1.45);
-      float flow = 0.58 + 0.42 * sin(vDist * 0.16 - uTime * 9.5 + strandId * 2.1 + vAcross * 3.8);
-      float glint = pow(max(0.0, sin(vDist * 0.27 + uTime * 7.0 + strandId * 1.7)), 16.0);
-      float halo = exp(-aa * 4.5) * (isChild > 0.5 ? 0.06 : 0.18);
-      float bundle = isChild > 0.5
-        ? core * (0.52 + 0.24 * fil) * flow + halo
-        : core * (0.46 + 0.42 * fil) * flow + core * 0.45 * glint + halo;
-      float childScale = isDom > 0.5 ? 0.50 : 0.22;
-      float mainScale = isDom > 0.5 ? 0.80 : 0.72;
-      activeLum = tProg * bundle * (isChild > 0.5 ? childScale : mainScale);
-      activeHot = core * tProg;
-    }
-
-    // Laid thread glow (1.1 s main, 0.6 s child; max-blended so dense stone/DOM overlaps stay delicate silver)
-    float laidLum = 0.0;
     if (isDrawn > 0.5) {
-      float tau = isChild > 0.5 ? 0.6 : 1.1;
-      float settledSpan = tau + 0.57;
-      float decay = exp(-age / tau) * (1.0 - smoothstep(tau * 0.8, settledSpan, age)) * smoothstep(0.0, 0.02, age);
-      float laidCore = exp(-pow(aa / (isDom > 0.5 ? 0.18 : 0.14), 2.0));
-      float laidHalo = exp(-aa * 5.2) * (isDom > 0.5 ? 0.12 : 0.025);
-      float boost = isDom > 0.5
-        ? (isChild > 0.5 ? 0.44 : 0.64)
-        : (isChild > 0.5 ? 0.11 : 0.22);
-      laidLum = (laidCore * 0.92 + laidHalo) * boost * decay;
-    } else if (isAir > 0.5 && isChild > 0.5 && age < 0.28) {
-      // Brief faint lifted connection to a far child (hop style, 0.45 alpha)
-      float decay = exp(-age / 0.11) * smoothstep(0.0, 0.015, age);
-      laidLum = exp(-pow(aa / 0.2, 2.0)) * 0.45 * decay;
+      float span = isChild > 0.5 ? ${f(T.childSpan)} : ${f(T.mainSpan)};
+      if (age >= span) discard;
+      // Map child age onto the main 2.4 s curve so every knot compresses proportionally
+      float ca = age * (${f(T.mainSpan)} / span);
+      if (ca < ${f(T.tSilver)}) {
+        float u = clamp(ca / ${f(T.tSilver)}, 0.0, 1.0);
+        coolCol = mix(colWhite, uSilver, u);
+        coolLum = mix(${f(T.lumHead)}, ${f(T.lumSilver)}, u);
+      } else if (ca < ${f(T.tInk)}) {
+        float u = clamp((ca - ${f(T.tSilver)}) / (${f(T.tInk)} - ${f(T.tSilver)}), 0.0, 1.0);
+        coolCol = mix(uSilver, colInk, u);
+        coolLum = mix(${f(T.lumSilver)}, ${f(T.lumInk)}, u);
+      } else {
+        float u = clamp((ca - ${f(T.tInk)}) / (${f(T.mainSpan)} - ${f(T.tInk)}), 0.0, 1.0);
+        coolCol = colInk;
+        coolLum = mix(${f(T.lumInk)}, ${f(T.lumEnd)}, u);
+      }
+      // Keep child clusters on dense stone/dress subordinate to main strands
+      if (isChild > 0.5) coolLum *= (isDom > 0.5 ? 0.60 : 0.34);
+    } else {
+      // Air hops and warp launch segments fade swiftly without leaving a 2.4 s laid trail
+      float airSpan = isChild > 0.5 ? ${f(T.airChildSpan)} : ${f(T.airMainSpan)};
+      if (age >= airSpan) discard;
+      float u = clamp(age / airSpan, 0.0, 1.0);
+      coolCol = mix(colWhite, uSilver, smoothstep(0.0, 0.5, u));
+      coolLum = pow(1.0 - u, 1.4) * ${f(T.lumHead)} * airAlpha * (isChild > 0.5 ? 0.6 : 0.85);
+    }
+    if (coolLum <= 0.004) discard;
+
+    // Spec §9c(a): twisted plies (3 plies on main, 2 plies on child) + soft halo <= 0.14
+    float yPx = vAcross * vHalfW;
+    float dPx = abs(yPx);
+    float plyAmp = ${f(P.offsetFrac)} * vHalfW;
+    float plySigma = isChild > 0.5 ? ${f(P.childSigma)} : ${f(P.mainSigma)};
+    float invTwoSig2 = 1.0 / (2.0 * plySigma * plySigma);
+    float twistBase = vDist * (6.28318530718 / ${f(P.twistPeriodPx)}) + uTime * ${f(P.twistSpeed)};
+    float s0 = sin(twistBase);
+    float c0 = cos(twistBase);
+
+    float ply = 0.0;
+    if (isChild > 0.5) {
+      // 2 plies at phases 0 and pi
+      float dy0 = yPx - plyAmp * s0;
+      float dy1 = yPx + plyAmp * s0;
+      ply = max(
+        exp(-dy0 * dy0 * invTwoSig2) * (${f(P.depthBase)} + ${f(P.depthAmp)} * c0),
+        exp(-dy1 * dy1 * invTwoSig2) * (${f(P.depthBase)} - ${f(P.depthAmp)} * c0)
+      );
+    } else {
+      // 3 plies at phases 0, 2pi/3, 4pi/3 (exact angle-addition identity)
+      float s1 = -0.5 * s0 + 0.86602540378 * c0;
+      float c1 = -0.5 * c0 - 0.86602540378 * s0;
+      float s2 = -0.5 * s0 - 0.86602540378 * c0;
+      float c2 = -0.5 * c0 + 0.86602540378 * s0;
+      float dy0 = yPx - plyAmp * s0;
+      float dy1 = yPx - plyAmp * s1;
+      float dy2 = yPx - plyAmp * s2;
+      float g0 = exp(-dy0 * dy0 * invTwoSig2) * (${f(P.depthBase)} + ${f(P.depthAmp)} * c0);
+      float g1 = exp(-dy1 * dy1 * invTwoSig2) * (${f(P.depthBase)} + ${f(P.depthAmp)} * c1);
+      float g2 = exp(-dy2 * dy2 * invTwoSig2) * (${f(P.depthBase)} + ${f(P.depthAmp)} * c2);
+      ply = max(g0, max(g1, g2));
     }
 
-    float total = clamp(max(activeLum, laidLum), 0.0, 0.95);
+    float flow = 0.78 + 0.22 * sin(vDist * 0.18 - uTime * 8.5 + strandId * 2.1);
+    float glint = pow(max(0.0, sin(vDist * 0.27 + uTime * 7.0 + strandId * 1.7)), 14.0);
+    float plyBody = clamp(ply * flow + ply * (isChild > 0.5 ? 0.18 : 0.30) * glint, 0.0, 1.0);
+    float haloEdge = min(${f(P.haloRadiusPx)}, vHalfW);
+    float haloA = isChild > 0.5 ? ${f(P.childHaloAlpha)} : ${f(P.haloAlpha)};
+    float halo = (1.0 - smoothstep(0.6, haloEdge, dPx)) * haloA;
+    float shape = clamp(plyBody + halo * (1.0 - plyBody * 0.5), 0.0, 1.0);
+
+    float total = clamp(shape * coolLum, 0.0, ${f(T.lumHead)});
     if (total <= 0.004) discard;
-    vec3 col = mix(uSilver, vec3(0.97, 0.98, 1.0), clamp(activeHot * 0.45 + laidLum * 0.15, 0.0, 0.55));
     float a = clamp(total, 0.0, 1.0);
-    gl_FragColor = vec4(col * a, a * 0.85);
+    gl_FragColor = vec4(coolCol * a, a * 0.90);
   }
 `;
 
@@ -760,6 +756,57 @@ export const moteVertex = /* glsl */ `
   }
 `;
 
+export const dustVertex = /* glsl */ `
+  attribute vec2 aOrigin;
+  attribute vec2 aVel;
+  attribute vec4 aParams;
+  attribute float aFreq;
+  uniform float uTime;
+  uniform float uDpr;
+  varying float vAlpha;
+  varying float vTwinkle;
+
+  void main() {
+    float te = aParams.x;
+    float life = aParams.y;
+    float sz = aParams.z;
+    float seed = aParams.w;
+    float dt = uTime - te;
+    if (dt < 0.0 || dt > life) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      vAlpha = 0.0;
+      vTwinkle = 0.0;
+      return;
+    }
+    vec2 p = aOrigin + aVel * dt + vec2(0.0, 0.5 * ${f(D.gravityPx)} * dt * dt);
+    float s = sin(uTime * aFreq + seed);
+    vAlpha = pow(1.0 - dt / max(life, 0.01), ${f(D.alphaPow)}) * (${f(D.twinkleBase)} + ${f(D.twinkleAmp)} * s);
+    vTwinkle = 0.5 + 0.5 * s;
+    gl_PointSize = clamp(sz * uDpr, 1.0, ${f(D.sizeMaxPx)} * uDpr);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0);
+  }
+`;
+
+export const dustFragment = /* glsl */ `
+  precision highp float;
+  uniform vec3 uSilver;
+  varying float vAlpha;
+  varying float vTwinkle;
+
+  void main() {
+    if (vAlpha <= 0.002) discard;
+    float r = length(gl_PointCoord - 0.5) * 2.0;
+    if (r > 1.0) discard;
+    float shape = exp(-r * r * 3.8) * (1.0 - smoothstep(0.65, 1.0, r));
+    float g = shape * vAlpha;
+    if (g <= 0.003) discard;
+    vec3 col = mix(uSilver, vec3(1.0), smoothstep(0.55, 1.0, vTwinkle));
+    float a = clamp(g, 0.0, 1.0);
+    gl_FragColor = vec4(col * a, a * 0.85);
+  }
+`;
+
 export const sparkVertex = /* glsl */ `
   attribute vec2 aOrigin;
   attribute vec2 aVel;
@@ -780,30 +827,68 @@ export const sparkVertex = /* glsl */ `
       vAlpha = 0.0;
       return;
     }
-    vec2 p = aOrigin + aVel * dt + vec2(0.0, 30.0 * uScale * dt * dt);
+    vec2 p = aOrigin + aVel * dt + vec2(0.0, 0.5 * ${f(S.gravityPx)} * dt * dt);
     vAlpha = pow(1.0 - dt / max(life, 0.01), 1.5);
-    gl_PointSize = clamp(sz * uDpr, 1.0, 1.5 * uDpr);
+    gl_PointSize = clamp(sz * uDpr, 1.0, ${f(S.sizeMaxPx)} * uDpr);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0);
   }
 `;
 
 export const headVertex = /* glsl */ `
-  attribute vec2 aSizeAlpha;
+  attribute vec4 aHead;
   uniform float uDpr;
   varying float vAlpha;
+  varying vec2 vHeadStyle;
 
   void main() {
-    float r = aSizeAlpha.x;
-    float a = aSizeAlpha.y;
+    float r = aHead.x;
+    float a = aHead.y;
     if (a <= 0.002 || r <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       gl_PointSize = 0.0;
       vAlpha = 0.0;
+      vHeadStyle = vec2(0.0);
       return;
     }
     vAlpha = a;
+    vHeadStyle = aHead.zw;
     gl_PointSize = clamp(r * 2.0 * uDpr, 1.0, 128.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, -position.y, 0.0, 1.0);
+  }
+`;
+
+/** Strictly round bead head (white core, silver rim, soft corona) or radial bloom point — never a cross or star. */
+export const headFragment = /* glsl */ `
+  precision highp float;
+  uniform vec3 uSilver;
+  varying float vAlpha;
+  varying vec2 vHeadStyle;
+
+  void main() {
+    if (vAlpha <= 0.002) discard;
+    float r = length(gl_PointCoord - 0.5) * 2.0;
+    if (r > 1.0) discard;
+    float coreFrac = vHeadStyle.x;
+    if (coreFrac > 0.001) {
+      float coronaA = vHeadStyle.y;
+      float core = 1.0 - smoothstep(coreFrac * 0.78, coreFrac * 1.15, r);
+      float rim = exp(-pow((r - coreFrac * 1.15) / max(0.08, coreFrac * 0.36), 2.0)) * 0.65;
+      float cf = 1.0 - smoothstep(coreFrac, 1.0, r);
+      float corona = cf * cf * coronaA;
+      float g = clamp(max(core, rim) + corona, 0.0, 1.0) * vAlpha;
+      if (g <= 0.003) discard;
+      vec3 col = mix(uSilver, vec3(1.0), clamp(core * 0.95, 0.0, 1.0));
+      gl_FragColor = vec4(col * g, g * 0.92);
+      return;
+    }
+    float core = exp(-r * r * 14.0);
+    float mid = exp(-r * r * 4.2) * 0.45;
+    float soft = (1.0 - smoothstep(0.45, 1.0, r)) * 0.14;
+    float g = (core + mid + soft) * vAlpha;
+    if (g <= 0.003) discard;
+    vec3 col = mix(uSilver, vec3(1.0), clamp(core * 0.85, 0.0, 1.0));
+    float a = clamp(g, 0.0, 1.0);
+    gl_FragColor = vec4(col * a, a * 0.85);
   }
 `;
 

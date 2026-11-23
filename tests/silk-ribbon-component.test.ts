@@ -88,7 +88,7 @@ it('resets readiness synchronously on GPU failure before React commits fallback'
   const notReady = vi.fn();
   await render(seed(), 48, undefined, undefined, notReady);
   notReady.mockClear();
-  runtime.create.mock.calls[0][1].onFallback();
+  runtime.create.mock.calls[0][1].onFallback('error');
   expect(notReady).toHaveBeenCalledOnce();
 });
 it('replaces the canvas for a recreated renderer so it cannot inherit the released WebGL context', async () => {
@@ -98,7 +98,7 @@ it('replaces the canvas for a recreated renderer so it cannot inherit the releas
   const resized = await render(seed(), 80);
   expect(resized.key).not.toBe(first.key);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it('delivers first-paint readiness to the latest committed callback', async () => {
   const first = vi.fn(), latest = vi.fn();
   await render(seed(), 48, first);
@@ -114,11 +114,86 @@ it('reports a later GPU fallback after reduced motion has been disabled again', 
   expect(fallback).toHaveBeenCalledOnce();
   runtime.supported = true;
   await render(seed(), 48, undefined, fallback);
-  runtime.create.mock.calls.at(-1)![1].onFallback();
+  runtime.create.mock.calls.at(-1)![1].onFallback('slow');
   await render(seed(), 48, undefined, fallback);
   expect(fallback).toHaveBeenCalledTimes(2);
   await render(seed(), 48, undefined, fallback);
   expect(fallback).toHaveBeenCalledTimes(2);
+});
+it('rebuilds the WebGL ribbon after a context loss once the page is visible', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', doc);
+  const ready = vi.fn(), fallback = vi.fn(), notReady = vi.fn();
+  const first = await render(seed(), 48, ready, fallback, notReady);
+  expect(first).not.toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+
+  // Visible now: falls back to SVG, then retries after 1000 ms.
+  runtime.create.mock.calls[0][1].onFallback('context-lost');
+  const fallen = await render(seed(), 48, ready, fallback, notReady);
+  expect(fallen).toBeNull();
+  expect(fallback).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(999);
+  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  vi.advanceTimersByTime(1);
+  const rebuilt = await render(seed(), 48, ready, fallback, notReady);
+  expect(rebuilt).not.toBeNull();
+  expect(rebuilt.key).not.toBe(first.key);
+  expect(runtime.create).toHaveBeenCalledTimes(2);
+  runtime.create.mock.calls[1][1].onReady();
+  expect(ready).toHaveBeenCalledTimes(1);
+
+  // Hidden now: waits for visibilitychange back to visible before retrying.
+  doc.hidden = true;
+  runtime.create.mock.calls[1][1].onFallback('context-lost');
+  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  vi.advanceTimersByTime(5000);
+  expect(await render(seed(), 48, ready, fallback, notReady)).toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(2);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  const rebuiltVisible = await render(seed(), 48, ready, fallback, notReady);
+  expect(rebuiltVisible).not.toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(3);
+  runtime.create.mock.calls[2][1].onReady();
+  expect(ready).toHaveBeenCalledTimes(2);
+});
+it('stops retrying after three context losses', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', doc);
+  await render(seed());
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+  for (let i = 0; i < 3; i++) {
+    runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
+    expect(await render(seed())).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(await render(seed())).not.toBeNull();
+  }
+  expect(runtime.create).toHaveBeenCalledTimes(4);
+  // A fourth context loss exceeds the 3-retry budget and stays on SVG.
+  runtime.create.mock.calls.at(-1)![1].onFallback('context-lost');
+  expect(await render(seed())).toBeNull();
+  vi.advanceTimersByTime(5000);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  expect(await render(seed())).toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(4);
+});
+it('an init error stays on the SVG fallback', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', doc);
+  const fallback = vi.fn();
+  await render(seed(), 48, undefined, fallback);
+  expect(runtime.create).toHaveBeenCalledTimes(1);
+  runtime.create.mock.calls[0][1].onFallback('error');
+  expect(await render(seed(), 48, undefined, fallback)).toBeNull();
+  expect(fallback).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(5000);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  expect(await render(seed(), 48, undefined, fallback)).toBeNull();
+  expect(runtime.create).toHaveBeenCalledTimes(1);
 });
 it('preserves an imperative path across fresh equal props and renderer recreation', async () => {
   await render(seed());

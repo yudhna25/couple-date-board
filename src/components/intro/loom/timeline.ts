@@ -1,3 +1,5 @@
+export const LOOM_STRETCH = 1.5;
+
 export const LOOM = {
   moon: [0.05, 0.7],
   posts: [0.45, 1.25],

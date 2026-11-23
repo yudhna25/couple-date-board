@@ -5,12 +5,16 @@ import type { RibbonPoint } from '@/lib/silk-ribbon';
 import type { StrandName } from './dom-routes';
 import type { LoomBox, LoomRenderer, LoomScene } from './run';
 import { LOOM, type LoomClock } from './timeline';
+import { STRAND_LOOK } from './strand-look';
 import {
   bloomPointFragment,
   coverFragment,
   coverVertex,
+  dustFragment,
+  dustVertex,
   glowFragment,
   glowVertex,
+  headFragment,
   headVertex,
   loomDynFragment,
   loomDynVertex,
@@ -25,6 +29,8 @@ import {
   strandFragment,
   strandVertex,
 } from './shaders';
+
+export { STRAND_LOOK } from './strand-look';
 
 const MOON_COLOR = new THREE.Vector3(0.86, 0.9, 0.96);
 const DOM_STRANDS = new Set<StrandName>(['bang', 'ten', 'dauTrai', 'dauPhai', 'tabTrai', 'tabPhai']);
@@ -617,19 +623,19 @@ function buildWeaveTexture(scene: LoomScene, useHalfFloatLinear: boolean): THREE
 
 /**
  * Compute the last time (s) at which a strand segment's shader luminance stays above 0.004,
- * using the exact constants from strandVertex and strandFragment.
+ * using the exact constants from STRAND_LOOK (strandVertex and strandFragment).
  */
 function computeSegmentLastVisibleTime(
   t0: number,
   t1: number,
   kind: number,
   isChild: number,
-  isDom: number,
+  _isDom: number,
   isSmall: number,
   pathEnd: number,
 ): number {
   const THRESHOLD = 0.004;
-  const maxAge = isChild > 0.5 ? 2.4 : 4.2;
+  const maxAge = isChild > 0.5 ? STRAND_LOOK.trail.childMaxAge : STRAND_LOOK.trail.mainMaxAge;
   const vertexCut = Math.max(t1, pathEnd) + maxAge;
   const isAir = kind > 0.5 && kind < 1.5 ? 1 : 0;
   const isDrawn = kind > 1.5 ? 1 : 0;
@@ -640,60 +646,20 @@ function computeSegmentLastVisibleTime(
   let laidEnd = t0;
 
   if (isSmall > 0.5) {
-    // Small part (< 32 px): core = 1, halo = 0.12 -> active peak = (0.78 + 0.12) * airAlpha = 0.90 * airAlpha
     const activePeak = 0.9 * airAlpha;
     if (activePeak > THRESHOLD) {
       activeEnd = pathEnd + trailDur * Math.min(0.999, 1 - THRESHOLD / activePeak);
     }
     if (isDrawn) {
-      const tau = isChild > 0.5 ? 0.55 : 0.95;
-      const laidPeak = 0.62 + 0.12 * 0.85; // 0.722
-      const rawLaidEnd = t1 + tau * Math.log(laidPeak / THRESHOLD);
-      laidEnd = Math.min(rawLaidEnd, t1 + tau + 0.27);
+      laidEnd = t1 + STRAND_LOOK.trail.smallSpan;
     } else if (isAir && isChild > 0.5) {
-      laidEnd = t1 + Math.min(0.24, 0.1 * Math.log(0.35 / THRESHOLD));
+      laidEnd = t1 + STRAND_LOOK.trail.airChildSpan;
     }
-  } else if (isDom < 0.5) {
-    // Painting strand: cometHeadDur (0.04 | 0.08), cometFallDur (0.07 | 0.14), heroOut fade over 0.22 s
-    const cometHeadDur = isChild > 0.5 ? 0.04 : 0.08;
-    const cometFallDur = isChild > 0.5 ? 0.07 : 0.14;
-    const heroDur = cometHeadDur + cometFallDur;
-    const coreBoost = isChild > 0.5 ? 0.24 : 0.94;
-    const haloPeak = isChild > 0.5 ? 0.03 : 0.12;
-    const activePeak = (coreBoost + haloPeak) * airAlpha;
-    if (activePeak > THRESHOLD) {
-      activeEnd = pathEnd + 0.22 * Math.min(0.999, 1 - THRESHOLD / activePeak);
-    }
-    if (isDrawn) {
-      // Smoothstep(heroDur + decaySpan, heroDur, age) reaches 0 at age = heroDur + decaySpan
-      const decaySpan = isChild > 0.5 ? 0.45 : 0.8;
-      const decayTau = isChild > 0.5 ? 0.18 : 0.34;
-      const laidPeak = Math.min(0.25, (isChild > 0.5 ? 0.12 : 0.2) + haloPeak * 0.2);
-      const tauSpan = laidPeak > THRESHOLD ? decayTau * Math.log(laidPeak / THRESHOLD) : 0;
-      laidEnd = t1 + heroDur + Math.min(decaySpan, tauSpan);
-    } else if (isAir && isChild > 0.5) {
-      laidEnd = t1 + Math.min(0.18, 0.06 * Math.log(0.2 / THRESHOLD));
-    }
+  } else if (isDrawn) {
+    // Spec §9c(d): cooling trail over 2.4 s (main) or 1.4 s (child)
+    laidEnd = t1 + (isChild > 0.5 ? STRAND_LOOK.trail.childSpan : STRAND_LOOK.trail.mainSpan);
   } else {
-    // DOM strand (board/names/chrome): 5-filament silver bundle + laid thread glow
-    // Once a DOM cell's reveal T has arrived (at pathEnd + trailDur + LOOM.feather), the glowing silver thread has woven into the real DOM text/border beneath.
-    const haloPeak = isChild > 0.5 ? 0.06 : 0.18;
-    const bundlePeak = isChild > 0.5 ? 0.76 + haloPeak : 0.88 + 0.45 + haloPeak;
-    const scale = isChild > 0.5 ? 0.5 : 0.8;
-    const activePeak = bundlePeak * scale * airAlpha;
-    if (activePeak > THRESHOLD) {
-      activeEnd = pathEnd + trailDur * Math.min(0.999, 1 - THRESHOLD / activePeak);
-    }
-    if (isDrawn) {
-      const tau = isChild > 0.5 ? 0.6 : 1.1;
-      const boost = isChild > 0.5 ? 0.44 : 0.64;
-      const laidPeak = (0.92 + 0.12) * boost;
-      const rawLaidEnd = t1 + tau * Math.log(laidPeak / THRESHOLD);
-      const domSettledCap = Math.max(t1, pathEnd) + (isChild > 0.5 ? 0.6 : 1.1) + 0.57;
-      laidEnd = Math.min(rawLaidEnd, domSettledCap);
-    } else if (isAir && isChild > 0.5) {
-      laidEnd = t1 + Math.min(0.28, 0.11 * Math.log(0.45 / THRESHOLD));
-    }
+    laidEnd = t1 + (isChild > 0.5 ? STRAND_LOOK.trail.airChildSpan : STRAND_LOOK.trail.airMainSpan);
   }
 
   return Math.min(vertexCut, Math.max(activeEnd, laidEnd));
@@ -707,12 +673,13 @@ function buildStrandMeshGeometry(scene: LoomScene): {
   firstBatchIndices: number;
   totalIndices: number;
 } {
-  // Build one indexed BufferGeometry directly from strandBuffers(scene) plus per-segment pathEnd times.
+  // Build one indexed BufferGeometry directly from strandBuffers(scene) plus per-segment pathEnd and cumulative arc length.
   const base = strandBuffers(scene);
   const segCount = base.positions.length / 4;
 
-  // Map each segment's path end time cleanly (main uses strand.tb; each child uses its own end time).
+  // Map each segment's path end time and cumulative CSS px arc length (matching strandBuffers sort order).
   const pathEnds = new Float32Array(segCount);
+  const segDists = new Float32Array(segCount);
   const isDomFlags = new Float32Array(segCount);
   const isChromeFlags = new Uint8Array(segCount);
   let cursor = 0;
@@ -720,21 +687,34 @@ function buildStrandMeshGeometry(scene: LoomScene): {
     const s = scene.strands[si];
     const domFlag = DOM_STRANDS.has(s.name) ? 1 : 0;
     const chromeFlag = CHROME_STRANDS.has(s.name) ? 1 : 0;
-    const recs: { t0: number; t1: number; isChild: number; end: number }[] = [];
+    const recs: { t0: number; t1: number; isChild: number; end: number; dist: number }[] = [];
+    let mainDist = 0;
     for (let i = 0; i < s.main.kinds.length; i++) {
       const t0 = s.main.tt[i];
-      recs.push({ t0, t1: Math.max(t0, s.main.tt[i + 1]), isChild: 0, end: s.tb });
+      const len = Math.hypot(
+        s.main.pts[2 * (i + 1)] - s.main.pts[2 * i],
+        s.main.pts[2 * (i + 1) + 1] - s.main.pts[2 * i + 1],
+      );
+      recs.push({ t0, t1: Math.max(t0, s.main.tt[i + 1]), isChild: 0, end: s.tb, dist: mainDist });
+      mainDist += len;
     }
     for (const c of s.children) {
       const cEnd = c.tt[c.tt.length - 1] ?? s.tb;
+      let chDist = 0;
       for (let i = 0; i < c.kinds.length; i++) {
         const t0 = c.tt[i];
-        recs.push({ t0, t1: Math.max(t0, c.tt[i + 1]), isChild: 1, end: cEnd });
+        const len = Math.hypot(
+          c.pts[2 * (i + 1)] - c.pts[2 * i],
+          c.pts[2 * (i + 1) + 1] - c.pts[2 * i + 1],
+        );
+        recs.push({ t0, t1: Math.max(t0, c.tt[i + 1]), isChild: 1, end: cEnd, dist: chDist });
+        chDist += len;
       }
     }
     recs.sort((a, b) => a.t0 - b.t0 || a.isChild - b.isChild || a.t1 - b.t1);
     for (let i = 0; i < recs.length; i++) {
       pathEnds[cursor] = recs[i].end;
+      segDists[cursor] = recs[i].dist;
       isDomFlags[cursor] = domFlag;
       isChromeFlags[cursor] = chromeFlag;
       cursor++;
@@ -783,6 +763,7 @@ function buildStrandMeshGeometry(scene: LoomScene): {
   const tim = new Float32Array(vCount * 2);
   const end = new Float32Array(vCount * 2);
   const meta = new Float32Array(vCount * 4);
+  const dist = new Float32Array(vCount);
   const idx = vCount > 65535 ? new Uint32Array(segCount * 6) : new Uint16Array(segCount * 6);
 
   for (let outIdx = 0; outIdx < segCount; outIdx++) {
@@ -805,6 +786,7 @@ function buildStrandMeshGeometry(scene: LoomScene): {
     const kind = base.kinds[i * 2];
     const isChild = base.child[i * 2];
     const pEnd = pathEnds[i];
+    const d0 = segDists[i];
 
     const vBase = outIdx * 4;
     const coords: [number, number, number, number][] = [
@@ -828,6 +810,7 @@ function buildStrandMeshGeometry(scene: LoomScene): {
       meta[v * 4 + 1] = isChild;
       meta[v * 4 + 2] = id;
       meta[v * 4 + 3] = pEnd;
+      dist[v] = d0;
     }
 
     const io = outIdx * 6;
@@ -840,14 +823,14 @@ function buildStrandMeshGeometry(scene: LoomScene): {
   }
 
   // Build coarse 0.1 s draw-range buckets for firstBatch segments so decayed segments are skipped at the draw-call level
-  const BUCKETS = 32;
+  const BUCKETS = 33;
   const rangeThresholds = new Float32Array(BUCKETS);
   const rangeStartIndices = new Int32Array(BUCKETS);
   let scan = 0;
   for (let b = 0; b < BUCKETS; b++) {
     const th = 5.5 + b * 0.1;
     rangeThresholds[b] = th;
-    while (scan < firstBatchSegCount && segEnds[orderArr[scan]] < th) {
+    while (scan < firstBatchSegCount && segEnds[orderArr[scan]] < th - 0.02) {
       scan++;
     }
     rangeStartIndices[b] = scan * 6;
@@ -859,6 +842,7 @@ function buildStrandMeshGeometry(scene: LoomScene): {
   geo.setAttribute('aTime', new THREE.BufferAttribute(tim, 2));
   geo.setAttribute('aEnd', new THREE.BufferAttribute(end, 2));
   geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 4));
+  geo.setAttribute('aDist', new THREE.BufferAttribute(dist, 1));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   return {
     geo,
@@ -1266,7 +1250,8 @@ function buildParticleGeometries(
   moteGeo.setAttribute('aParams', new THREE.BufferAttribute(mParams, 4));
   moteGeo.setAttribute('aMode', new THREE.BufferAttribute(mMode, 1));
 
-  // 2. Sparks + Shards along all strands and ribbon passes
+  // 2. Glitter dust (spec §9c(b)), Sparks (spec §9c(c)), and Shards along all strands and ribbon passes
+  type DustRec = { x: number; y: number; vx: number; vy: number; te: number; life: number; sz: number; seed: number; freq: number };
   type SparkRec = { x: number; y: number; vx: number; vy: number; te: number; life: number; sz: number };
   type ShardRec = {
     S: [number, number];
@@ -1281,29 +1266,64 @@ function buildParticleGeometries(
     ph: number;
     len: number;
   };
+  const dustCandidates: DustRec[] = [];
   const sparks: SparkRec[] = [];
   const shards: ShardRec[] = [];
 
-  const pushCappedSparks = (
-    candidates: SparkRec[],
-    maxLive: number,
-  ) => {
-    // Enforce strictly <= maxLive simultaneous sparks per strand/pass at any time t
-    candidates.sort((a, b) => a.te - b.te);
-    const activeEnds: number[] = [];
-    for (const sp of candidates) {
-      let write = 0;
-      for (let i = 0; i < activeEnds.length; i++) {
-        if (activeEnds[i] > sp.te) activeEnds[write++] = activeEnds[i];
-      }
-      activeEnds.length = write;
-      if (activeEnds.length >= maxLive) continue;
-      activeEnds.push(sp.te + sp.life);
-      sparks.push(sp);
-    }
-  };
+  const dustCfg = STRAND_LOOK.dust;
+  const sparkCfg = STRAND_LOOK.sparks;
+  const coneRad = (sparkCfg.coneHalfDeg * Math.PI) / 180;
+  const minDustDt = 1 / dustCfg.maxPerStrandPerSec;
 
   for (const st of scene.strands) {
+    const isDom = DOM_STRANDS.has(st.name);
+    const halfW = isDom ? STRAND_LOOK.plies.mainDomHalfW * k : STRAND_LOOK.plies.mainPaintHalfW;
+    const smallFlags = computeSmallFlags(st.main, isDom);
+
+    // 2a. Glitter dust behind every main head (painting and DOM, not small): 1 per 6 css px, <= 40/s per strand
+    let distSinceEmit = dustCfg.spacingPx;
+    let lastEmitT = -Infinity;
+    const { pts, kinds: mk, tt } = st.main;
+    for (let i = 0; i < mk.length; i++) {
+      if (mk[i] !== 2 || smallFlags[i] === 1) {
+        distSinceEmit = dustCfg.spacingPx;
+        continue;
+      }
+      const ax = pts[2 * i], ay = pts[2 * i + 1];
+      const bx = pts[2 * (i + 1)], by = pts[2 * (i + 1) + 1];
+      const dx = bx - ax, dy = by - ay;
+      const segLen = Math.hypot(dx, dy);
+      if (segLen < 1e-4) continue;
+      const tx = dx / segLen, ty = dy / segLen;
+      const nx = -ty, ny = tx;
+      const t0 = tt[i], t1 = Math.max(t0, tt[i + 1]);
+      let pos = Math.max(0, dustCfg.spacingPx - distSinceEmit);
+      while (pos <= segLen) {
+        const u = pos / segLen;
+        const te = t0 + (t1 - t0) * u;
+        if (te - lastEmitT >= minDustDt - 1e-6) {
+          const across = (rnd() * 2 - 1) * halfW;
+          const dirAng = rnd() * Math.PI * 2;
+          const speed = rnd() * dustCfg.maxSpeedPx;
+          dustCandidates.push({
+            x: ax + dx * u + nx * across,
+            y: ay + dy * u + ny * across,
+            vx: Math.cos(dirAng) * speed,
+            vy: Math.sin(dirAng) * speed,
+            te,
+            life: dustCfg.lifeMin + rnd() * (dustCfg.lifeMax - dustCfg.lifeMin),
+            sz: dustCfg.sizeMinPx + rnd() * (dustCfg.sizeMaxPx - dustCfg.sizeMinPx),
+            seed: rnd() * Math.PI * 2,
+            freq: dustCfg.twinkleFreqMin + rnd() * (dustCfg.twinkleFreqMax - dustCfg.twinkleFreqMin),
+          });
+          lastEmitT = te;
+        }
+        pos += dustCfg.spacingPx;
+      }
+      distSinceEmit = segLen - (pos - dustCfg.spacingPx);
+    }
+
+    // 2b. Shards swept from the moon into passing main heads
     const t1 = st.main.tt[1] ?? st.ta;
     const span = Math.max(0.1, st.tb - t1);
     for (let q = 0; q < 8; q++) {
@@ -1330,26 +1350,92 @@ function buildParticleGeometries(
         len: (4.5 + rnd() * 4.5) * Math.min(k, 1.4),
       });
     }
+
+    // 2c. Main-head sparks: 10–14 per beat second, speed 30–70 css px/s, within ±70° of backwards, life 0.25–0.5 s, size 1.0–1.6 px
     const strandSpan = Math.max(0.1, st.tb - st.ta);
-    const sparkCount = Math.min(24, Math.max(6, Math.round(strandSpan * 7)));
-    const strandSparks: SparkRec[] = [];
+    const sparkCount = Math.max(
+      Math.ceil(strandSpan * sparkCfg.rateMinPerSec),
+      Math.min(Math.floor(strandSpan * sparkCfg.rateMaxPerSec), Math.round(strandSpan * sparkCfg.rateDefaultPerSec)),
+    );
     for (let q = 0; q < sparkCount; q++) {
-      const te = st.ta + ((q + 0.25 + rnd() * 0.5) / sparkCount) * strandSpan;
+      const te = st.ta + ((q + 0.15 + rnd() * 0.7) / sparkCount) * strandSpan;
       const P = headAtPath(st.main, te);
-      const sp = (16 + rnd() * 36) * k;
-      const a = rnd() * Math.PI * 2;
-      strandSparks.push({
+      const sp = sparkCfg.speedMinPx + rnd() * (sparkCfg.speedMaxPx - sparkCfg.speedMinPx);
+      const backAng = Math.atan2(-P.ty, -P.tx);
+      const ang = backAng + (rnd() * 2 - 1) * coneRad;
+      sparks.push({
         x: P.x,
         y: P.y,
-        vx: -P.tx * sp * 0.7 + Math.cos(a) * 20 * k,
-        vy: -P.ty * sp * 0.7 + Math.sin(a) * 20 * k - 18 * k,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
         te,
-        life: 0.22 + rnd() * 0.22, // <= 0.44 s (strictly <= 0.45 s)
-        sz: 0.9 + rnd() * 0.55, // <= 1.45 css px (strictly <= 1.5 css px)
+        life: sparkCfg.lifeMin + rnd() * (sparkCfg.lifeMax - sparkCfg.lifeMin),
+        sz: sparkCfg.sizeMinPx + rnd() * (sparkCfg.sizeMaxPx - sparkCfg.sizeMinPx),
       });
     }
-    pushCappedSparks(strandSparks, 6);
   }
+
+  // Cap glitter dust deterministically (1800 on 390 px / mobile, 2400 on desktop), preserving coverage across all strands.
+  // Order first-batch dust by ascending end time (te + life) and chrome dust at the end so drawRange skips dead particles.
+  const dustCap = scene.w >= dustCfg.desktopMinWidth ? dustCfg.capDesktop : dustCfg.capMobile;
+  const dustList: DustRec[] =
+    dustCandidates.length <= dustCap
+      ? dustCandidates.slice()
+      : Array.from({ length: dustCap }, (_, i) => dustCandidates[Math.floor((i * dustCandidates.length) / dustCap)]);
+
+  dustList.sort((a, b) => {
+    const ca = a.te >= LOOM.strands.dauTrai[0] ? 1 : 0;
+    const cb = b.te >= LOOM.strands.dauTrai[0] ? 1 : 0;
+    if (ca !== cb) return ca - cb;
+    return (a.te + a.life) - (b.te + b.life) || a.te - b.te;
+  });
+
+  let dustFirstStart = Infinity;
+  let dustFirstEnd = -Infinity;
+  let dustChromeStart = Infinity;
+  let dustChromeEnd = -Infinity;
+  let dustFirstCount = 0;
+  const dOrigin = new Float32Array(dustList.length * 2);
+  const dVel = new Float32Array(dustList.length * 2);
+  const dParams = new Float32Array(dustList.length * 4);
+  const dFreq = new Float32Array(dustList.length);
+  for (let i = 0; i < dustList.length; i++) {
+    const d = dustList[i];
+    dOrigin[i * 2] = d.x;
+    dOrigin[i * 2 + 1] = d.y;
+    dVel[i * 2] = d.vx;
+    dVel[i * 2 + 1] = d.vy;
+    dParams[i * 4] = d.te;
+    dParams[i * 4 + 1] = d.life;
+    dParams[i * 4 + 2] = d.sz;
+    dParams[i * 4 + 3] = d.seed;
+    dFreq[i] = d.freq;
+    const endT = d.te + d.life;
+    if (d.te < LOOM.strands.dauTrai[0]) {
+      dustFirstCount = i + 1;
+      if (d.te < dustFirstStart) dustFirstStart = d.te;
+      if (endT > dustFirstEnd) dustFirstEnd = endT;
+    } else {
+      if (d.te < dustChromeStart) dustChromeStart = d.te;
+      if (endT > dustChromeEnd) dustChromeEnd = endT;
+    }
+  }
+  const DUST_BUCKETS = 33;
+  const dustRangeStarts = new Int32Array(DUST_BUCKETS);
+  let dustScan = 0;
+  for (let b = 0; b < DUST_BUCKETS; b++) {
+    const th = 5.5 + b * 0.1;
+    while (dustScan < dustFirstCount && dustList[dustScan].te + dustList[dustScan].life < th - 0.02) {
+      dustScan++;
+    }
+    dustRangeStarts[b] = dustScan;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dustList.length * 3), 3));
+  dustGeo.setAttribute('aOrigin', new THREE.BufferAttribute(dOrigin, 2));
+  dustGeo.setAttribute('aVel', new THREE.BufferAttribute(dVel, 2));
+  dustGeo.setAttribute('aParams', new THREE.BufferAttribute(dParams, 4));
+  dustGeo.setAttribute('aFreq', new THREE.BufferAttribute(dFreq, 1));
 
   if (ribbon) {
     const span = ribbon.s1 - ribbon.s0;
@@ -1382,29 +1468,32 @@ function buildParticleGeometries(
           len: (4.5 + rnd() * 4.5) * Math.min(k, 1.4),
         });
       }
-      const passSparks: SparkRec[] = [];
-      for (let q = 0; q < 14; q++) {
-        const u = (q + 0.2 + rnd() * 0.6) / 14;
-        const te = p0 + u * (p1 - p0);
+      const passSpan = Math.max(0.1, p1 - p0);
+      const passCount = Math.max(5, Math.round(passSpan * sparkCfg.rateDefaultPerSec));
+      for (let q = 0; q < passCount; q++) {
+        const u = (q + 0.45 + rnd() * 0.4) / passCount;
+        const te = p0 + u * passSpan;
         const pf = easeInOut(u);
         const s = j % 2 === 0 ? ribbon.s0 + pf * span : ribbon.s1 - pf * span;
         const P = ribbonPointAt(ribbon, s, -0.8 + 0.4 * j);
-        const sp = (20 + rnd() * 45) * k;
-        const a = rnd() * Math.PI * 2;
-        passSparks.push({
+        const sp = sparkCfg.speedMinPx + rnd() * (sparkCfg.speedMaxPx - sparkCfg.speedMinPx);
+        const backAng = Math.atan2(-P.ty * dir, -P.tx * dir);
+        const ang = backAng + (rnd() * 2 - 1) * coneRad;
+        sparks.push({
           x: P.x,
           y: P.y,
-          vx: -P.tx * dir * sp * 0.8 + Math.cos(a) * 22 * k,
-          vy: -P.ty * dir * sp * 0.8 + Math.sin(a) * 22 * k - 22 * k,
+          vx: Math.cos(ang) * sp,
+          vy: Math.sin(ang) * sp,
           te,
-          life: 0.24 + rnd() * 0.20, // <= 0.44 s
-          sz: 0.95 + rnd() * 0.55, // <= 1.5 css px
+          life: sparkCfg.lifeMin + rnd() * (sparkCfg.lifeMax - sparkCfg.lifeMin),
+          sz: sparkCfg.sizeMinPx + rnd() * (sparkCfg.sizeMaxPx - sparkCfg.sizeMinPx),
         });
       }
-      pushCappedSparks(passSparks, 6);
     }
   }
 
+  let sparkMinStart = Infinity;
+  let sparkMaxEnd = -Infinity;
   const sOrigin = new Float32Array(sparks.length * 2);
   const sVel = new Float32Array(sparks.length * 2);
   const sParams = new Float32Array(sparks.length * 3);
@@ -1417,6 +1506,8 @@ function buildParticleGeometries(
     sParams[i * 3] = sp.te;
     sParams[i * 3 + 1] = sp.life;
     sParams[i * 3 + 2] = sp.sz;
+    if (sp.te < sparkMinStart) sparkMinStart = sp.te;
+    if (sp.te + sp.life > sparkMaxEnd) sparkMaxEnd = sp.te + sp.life;
   }
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparks.length * 3), 3));
@@ -1478,7 +1569,21 @@ function buildParticleGeometries(
   shardGeo.setAttribute('aSpin', new THREE.BufferAttribute(shSpin, 4));
   shardGeo.setIndex(new THREE.BufferAttribute(shIdx, 1));
 
-  return { moteGeo, sparkGeo, shardGeo };
+  return {
+    moteGeo,
+    dustGeo,
+    sparkGeo,
+    shardGeo,
+    dustFirstStart,
+    dustFirstEnd,
+    dustChromeStart,
+    dustChromeEnd,
+    dustFirstCount,
+    dustTotalCount: dustList.length,
+    dustRangeStarts,
+    sparkMinStart,
+    sparkMaxEnd,
+  };
 }
 
 /**
@@ -1533,6 +1638,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
   let bloomFlashes: LoomBloomFlash[] = [];
   let growingTips: GrowingTip[] = [];
   let strandIsChrome: Uint8Array = new Uint8Array(0);
+  let strandIsDom: Uint8Array = new Uint8Array(0);
   let childStarts: Float32Array[] = [];
   let childEnds: Float32Array[] = [];
   const tmpHead: PathHead = { x: 0, y: 0, tx: 1, ty: 0, kind: 2 };
@@ -1547,11 +1653,23 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
   let strandUniforms: Record<string, THREE.IUniform> | null = null;
   let loomStaticUniforms: Record<string, THREE.IUniform> | null = null;
   let moteUniforms: Record<string, THREE.IUniform> | null = null;
+  let dustUniforms: Record<string, THREE.IUniform> | null = null;
   let sparkUniforms: Record<string, THREE.IUniform> | null = null;
   let shardUniforms: Record<string, THREE.IUniform> | null = null;
   let headUniforms: Record<string, THREE.IUniform> | null = null;
 
+  let dustPoints: THREE.Points | null = null;
+  let dustGeoRef: THREE.BufferGeometry | null = null;
+  let dustFirstStart = Infinity;
+  let dustFirstEnd = -Infinity;
+  let dustChromeStart = Infinity;
+  let dustChromeEnd = -Infinity;
+  let dustFirstCount = 0;
+  let dustTotalCount = 0;
+  let dustRangeStarts: Int32Array = new Int32Array(0);
   let sparkPoints: THREE.Points | null = null;
+  let sparkMinStart = Infinity;
+  let sparkMaxEnd = -Infinity;
   let shardMesh: THREE.Mesh | null = null;
   let motePoints: THREE.Points | null = null;
   let loomStaticMesh: THREE.Mesh | null = null;
@@ -1563,6 +1681,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
   let strandRangeThresholds: Float32Array = new Float32Array(0);
   let strandRangeStarts: Int32Array = new Int32Array(0);
   let glowMeshRef: THREE.Mesh | null = null;
+  const warpSwayCache = new Float32Array(33);
 
   // Dynamic buffers (pre-allocated in layout, zero allocations in frame())
   const MAX_DYN_SEGS = 2800;
@@ -1574,10 +1693,10 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
 
   const MAX_HEADS = 512;
   let headPosAttr: THREE.BufferAttribute | null = null;
-  let headSizeAttr: THREE.BufferAttribute | null = null;
+  let headParamAttr: THREE.BufferAttribute | null = null;
   let headGeo: THREE.BufferGeometry | null = null;
   const headPosRange = { start: 0, count: 0 };
-  const headSizeRange = { start: 0, count: 0 };
+  const headParamRange = { start: 0, count: 0 };
 
   const SHUTTLE_STEPS = 12;
   let shuttlePosAttr: THREE.BufferAttribute | null = null;
@@ -1898,11 +2017,13 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
 
     // Layer 3: All 11 strands (max-blended so overlapping icon strokes & dense stone details never saturate to white)
     strandIsChrome = new Uint8Array(scene.strands.length);
+    strandIsDom = new Uint8Array(scene.strands.length);
     childStarts = new Array(scene.strands.length);
     childEnds = new Array(scene.strands.length);
     for (let si = 0; si < scene.strands.length; si++) {
       const st = scene.strands[si];
       strandIsChrome[si] = CHROME_STRANDS.has(st.name) ? 1 : 0;
+      strandIsDom[si] = DOM_STRANDS.has(st.name) ? 1 : 0;
       const starts = new Float32Array(st.children.length);
       const ends = new Float32Array(st.children.length);
       for (let ci = 0; ci < st.children.length; ci++) {
@@ -1991,7 +2112,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     shuttleMesh.renderOrder = 5;
     threeScene.add(shuttleMesh);
 
-    // Layer 5: GPU-animated particles (motes+dust, sparks, shards)
+    // Layer 5: GPU-animated particles (motes, glitter dust, sparks, shards)
     const particles = buildParticleGeometries(
       scene,
       frameLayout,
@@ -2000,7 +2121,17 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       staticLoom.moteTargets,
       staticLoom.dissolveSegs,
     );
-    resources.push(particles.moteGeo, particles.sparkGeo, particles.shardGeo);
+    resources.push(particles.moteGeo, particles.dustGeo, particles.sparkGeo, particles.shardGeo);
+    dustGeoRef = particles.dustGeo;
+    dustFirstStart = particles.dustFirstStart;
+    dustFirstEnd = particles.dustFirstEnd;
+    dustChromeStart = particles.dustChromeStart;
+    dustChromeEnd = particles.dustChromeEnd;
+    dustFirstCount = particles.dustFirstCount;
+    dustTotalCount = particles.dustTotalCount;
+    dustRangeStarts = particles.dustRangeStarts;
+    sparkMinStart = particles.sparkMinStart;
+    sparkMaxEnd = particles.sparkMaxEnd;
 
     moteUniforms = {
       uTime: { value: 0 },
@@ -2021,6 +2152,23 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     motePoints.renderOrder = 6;
     threeScene.add(motePoints);
 
+    dustUniforms = {
+      uTime: { value: 0 },
+      uDpr: { value: dpr },
+      uSilver: { value: MOON_COLOR },
+    };
+    const dustMat = new THREE.ShaderMaterial({
+      uniforms: dustUniforms,
+      vertexShader: dustVertex,
+      fragmentShader: dustFragment,
+      ...additiveBlend,
+    });
+    resources.push(dustMat);
+    dustPoints = new THREE.Points(particles.dustGeo, dustMat);
+    dustPoints.frustumCulled = false;
+    dustPoints.renderOrder = 7;
+    threeScene.add(dustPoints);
+
     sparkUniforms = {
       uTime: { value: 0 },
       uDpr: { value: dpr },
@@ -2036,7 +2184,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     resources.push(sparkMat);
     sparkPoints = new THREE.Points(particles.sparkGeo, sparkMat);
     sparkPoints.frustumCulled = false;
-    sparkPoints.renderOrder = 7;
+    sparkPoints.renderOrder = 8;
     threeScene.add(sparkPoints);
 
     shardUniforms = {
@@ -2053,17 +2201,17 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     resources.push(shardMat);
     shardMesh = new THREE.Mesh(particles.shardGeo, shardMat);
     shardMesh.frustumCulled = false;
-    shardMesh.renderOrder = 8;
+    shardMesh.renderOrder = 9;
     threeScene.add(shardMesh);
 
-    // Layer 6: Dynamic bloom heads (strand heads, active child heads, warp beads, shuttle comet, flashes)
+    // Layer 6: Dynamic bead heads & bloom sprites (strand bead heads, active child heads, warp beads, shuttle comet, flashes)
     headGeo = new THREE.BufferGeometry();
     headPosAttr = new THREE.BufferAttribute(new Float32Array(MAX_HEADS * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    headSizeAttr = new THREE.BufferAttribute(new Float32Array(MAX_HEADS * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    headParamAttr = new THREE.BufferAttribute(new Float32Array(MAX_HEADS * 4), 4).setUsage(THREE.DynamicDrawUsage);
     headPosAttr.addUpdateRange(0, 0);
-    headSizeAttr.addUpdateRange(0, 0);
+    headParamAttr.addUpdateRange(0, 0);
     headGeo.setAttribute('position', headPosAttr);
-    headGeo.setAttribute('aSizeAlpha', headSizeAttr);
+    headGeo.setAttribute('aHead', headParamAttr);
     headGeo.setDrawRange(0, 0);
     resources.push(headGeo);
     headUniforms = {
@@ -2073,13 +2221,13 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     const headMat = new THREE.ShaderMaterial({
       uniforms: headUniforms,
       vertexShader: headVertex,
-      fragmentShader: bloomPointFragment,
+      fragmentShader: headFragment,
       ...additiveBlend,
     });
     resources.push(headMat);
     const headPoints = new THREE.Points(headGeo, headMat);
     headPoints.frustumCulled = false;
-    headPoints.renderOrder = 9;
+    headPoints.renderOrder = 10;
     threeScene.add(headPoints);
 
     // Pre-compile all shader programs and upload all static VBOs & textures behind the solid black cover
@@ -2090,6 +2238,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
     if (strandUniforms) strandUniforms.uTime.value = -1;
     if (loomStaticUniforms) loomStaticUniforms.uTime.value = -1;
     if (moteUniforms) moteUniforms.uTime.value = -1;
+    if (dustUniforms) dustUniforms.uTime.value = -1;
     if (sparkUniforms) sparkUniforms.uTime.value = -1;
     if (shardUniforms) shardUniforms.uTime.value = -1;
     if (shuttleMesh) shuttleMesh.visible = true;
@@ -2144,18 +2293,35 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       moteUniforms.uFade.value = fade;
     }
     if (motePoints) motePoints.visible = t < 2.6 || (t >= LOOM.dissolve[0] && t <= 10.05);
+    if (dustUniforms) dustUniforms.uTime.value = t;
+    if (dustPoints) {
+      dustPoints.visible =
+        (t >= dustFirstStart && t <= dustFirstEnd) ||
+        (t >= dustChromeStart && t <= dustChromeEnd);
+    }
+    if (dustGeoRef && dustPoints?.visible) {
+      if (t < 5.5) {
+        dustGeoRef.setDrawRange(0, dustFirstCount);
+      } else if (t < LOOM.strands.dauTrai[0]) {
+        const b = Math.min(dustRangeStarts.length - 1, Math.max(0, Math.floor((t - 5.5) * 10)));
+        const start = dustRangeStarts[b] ?? 0;
+        dustGeoRef.setDrawRange(start, Math.max(0, dustFirstCount - start));
+      } else {
+        dustGeoRef.setDrawRange(dustFirstCount, Math.max(0, dustTotalCount - dustFirstCount));
+      }
+    }
     if (sparkUniforms) sparkUniforms.uTime.value = t;
-    if (sparkPoints) sparkPoints.visible = budget.sparks && t >= LOOM.strands.trang[0] && t <= 9.95;
+    if (sparkPoints) sparkPoints.visible = budget.sparks && t >= sparkMinStart && t <= sparkMaxEnd;
     if (shardUniforms) shardUniforms.uTime.value = t;
     if (shardMesh) shardMesh.visible = budget.shards && t >= 0.95 && t <= 8.6;
 
-    // Fill dynamic glow-line quads & bloom head sprites (zero heap allocations)
+    // Fill dynamic glow-line quads & bloom/bead head sprites (zero heap allocations)
     let segCount = 0;
     let headCount = 0;
     const dynPos = dynPosAttr!.array as Float32Array;
     const dynSide = dynSideAttr!.array as Float32Array;
     const headPos = headPosAttr!.array as Float32Array;
-    const headSize = headSizeAttr!.array as Float32Array;
+    const headParam = headParamAttr!.array as Float32Array;
 
     const addDynSeg = (ax: number, ay: number, bx: number, by: number, halfW: number, alpha: number) => {
       if (alpha <= 0.003 || segCount >= MAX_DYN_SEGS) return;
@@ -2179,13 +2345,16 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       segCount++;
     };
 
-    const addHead = (x: number, y: number, r: number, alpha: number) => {
+    const addHead = (x: number, y: number, r: number, alpha: number, coreFrac = 0, coronaAlpha = 0) => {
       if (alpha <= 0.003 || r <= 0 || headCount >= MAX_HEADS) return;
       headPos[headCount * 3] = x;
       headPos[headCount * 3 + 1] = y;
       headPos[headCount * 3 + 2] = 0;
-      headSize[headCount * 2] = r;
-      headSize[headCount * 2 + 1] = alpha;
+      const o = headCount * 4;
+      headParam[o] = r;
+      headParam[o + 1] = alpha;
+      headParam[o + 2] = coreFrac;
+      headParam[o + 3] = coronaAlpha;
       headCount++;
     };
 
@@ -2257,6 +2426,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
             : bump(th.launch - 0.05, th.launch + 0.75, t);
         const wAlpha = 0.64 * fade * settle * (dim >= flare ? dim : flare);
         const swayBase = swayAmp * Math.sin(t * 1.25 + th.i * 1.31);
+        warpSwayCache[wi] = swayBase;
         const shedSign = th.i & 1 ? -shedAmp : shedAmp;
         const thYc = th.yc;
         const useThShed = hasShed && thYc != null;
@@ -2265,7 +2435,8 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
         let py = th.top;
         if (useThShed) {
           const d0 = (py - thYc!) * invShedScale;
-          px += shedSign * Math.exp(-d0 * d0);
+          const d02 = d0 * d0;
+          if (d02 < 9) px += shedSign * Math.exp(-d02);
         }
         for (let q = 1; q <= warpSteps; q++) {
           const ny = th.top + ((yEnd - th.top) * q) / warpSteps;
@@ -2273,7 +2444,8 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
           let nx = th.x + swayBase * f * f;
           if (useThShed) {
             const d = (ny - thYc!) * invShedScale;
-            nx += shedSign * Math.exp(-d * d);
+            const d2 = d * d;
+            if (d2 < 9) nx += shedSign * Math.exp(-d2);
           }
           addDynSeg(px, py, nx, ny, hw, wAlpha);
           px = nx;
@@ -2291,7 +2463,8 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
             let bx = th.x + swayBase * ef * ef;
             if (useThShed) {
               const d = (by - thYc!) * invShedScale;
-              bx += shedSign * Math.exp(-d * d);
+              const d2 = d * d;
+              if (d2 < 9) bx += shedSign * Math.exp(-d2);
             }
             const mdx = bx - moonX;
             const mdy = by - moonY;
@@ -2304,7 +2477,8 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
           let wx = th.x + swayBase * fWy * fWy;
           if (useThShed) {
             const d = (th.wy - thYc!) * invShedScale;
-            wx += shedSign * Math.exp(-d * d);
+            const d2 = d * d;
+            if (d2 < 9) wx += shedSign * Math.exp(-d2);
           }
           if (allSettled) {
             if (ringA > 0.003 && segCount + 13 <= MAX_DYN_SEGS) {
@@ -2377,7 +2551,7 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
         if (th.s == null || th.yc == null) continue;
         const keep = (1 - clamp01((formPx - th.s) * invFormScale)) * fade;
         if (keep <= 0.005) continue;
-        const swayBase = swayAmp * Math.sin(t * 1.25 + th.i * 1.31);
+        const swayBase = warpSwayCache[wi];
         const invSpanY = 1 / ((th.bot - th.top) || 1);
         const shedSign = th.i & 1 ? -shedAmp : shedAmp;
         const thYc = th.yc;
@@ -2405,56 +2579,68 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       }
     }
 
-    // 5. Active main strand heads & active child heads (chrome strands use compact pinpoint heads so 20 px icons never saturate)
+    // 5. Active main strand bead heads & active child bead heads (spec §9c(c); chrome icons keep compact beads)
     if ((t >= LOOM.strands.trang[0] && t <= 6.36) || t >= LOOM.strands.dauTrai[0]) {
+      const hd = STRAND_LOOK.head;
       for (let si = 0; si < currentScene.strands.length; si++) {
         const st = currentScene.strands[si];
         if (t < st.ta || t > st.tb + 0.5) continue;
-      const isChrome = strandIsChrome[si] === 1;
-      const out = clamp01((t - st.tb) / 0.5);
-      const live = 1 - out;
-      const h = headAtPathInto(st.main, t < st.tb ? t : st.tb, tmpHead);
-      if (live > 0.002) {
-        if (isChrome) {
-          addHead(h.x, h.y, 4.8 * k, 0.28 * live);
-          addHead(h.x, h.y, 1.9 * k, 0.78 * live);
-          addDynSeg(h.x - h.tx * 4.5 * k, h.y - h.ty * 4.5 * k, h.x, h.y, 1.1 * k, 0.70 * live);
-        } else {
-          // Keep strand head bloom compact when gliding across the moon disc so it never washes out crater detail
-          const onMoon = Math.hypot(h.x - currentScene.moon.x, h.y - currentScene.moon.y) < currentScene.moon.r * 1.1;
-          addHead(h.x, h.y, (onMoon ? 8.5 : 13) * k, (onMoon ? 0.55 : 0.72) * live);
-          addHead(h.x, h.y, (onMoon ? 3.5 : 4.8) * k, live);
-          addDynSeg(h.x - h.tx * 9 * k, h.y - h.ty * 9 * k, h.x, h.y, 2.8 * k, 0.90 * live);
+        const isChrome = strandIsChrome[si] === 1;
+        const isDom = strandIsDom[si] === 1;
+        const out = clamp01((t - st.tb) / 0.5);
+        const live = 1 - out;
+        const h = headAtPathInto(st.main, t < st.tb ? t : st.tb, tmpHead);
+        const breathe =
+          hd.breatheMin + (hd.breatheMax - hd.breatheMin) * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * hd.breatheHz + si * 1.3));
+        if (live > 0.002) {
+          if (isChrome) {
+            const outerR = 4.8 * k * breathe;
+            const coreR = 1.6 * k * breathe;
+            addHead(h.x, h.y, outerR, 0.82 * live, coreR / outerR, 0.25);
+          } else {
+            const onMoon = Math.hypot(h.x - currentScene.moon.x, h.y - currentScene.moon.y) < currentScene.moon.r * 1.1;
+            const coreR = (isDom ? hd.mainDomCoreRadiusPx : hd.mainPaintCoreRadiusPx) * breathe;
+            const outerR = (onMoon ? Math.min(7.0, hd.mainCoronaRadiusPx) : hd.mainCoronaRadiusPx) * breathe;
+            const coronaA = onMoon ? Math.min(0.24, hd.mainCoronaAlpha) : hd.mainCoronaAlpha;
+            addHead(h.x, h.y, outerR, live, coreR / outerR, coronaA);
+          }
         }
-      }
-      if (out > 0.002) {
-        if (isChrome) {
-          addHead(h.x, h.y, 5.2 * k * (1 + 0.9 * out), 0.42 * (1 - out));
-        } else {
-          addHead(h.x, h.y, 14 * k * (1 + 1.4 * out), 0.75 * (1 - out));
+        if (out > 0.002) {
+          if (isChrome) {
+            addHead(h.x, h.y, 4.8 * k * (1 + 0.6 * out), 0.35 * (1 - out));
+          } else {
+            addHead(h.x, h.y, hd.mainCoronaRadiusPx * (1 + 0.7 * out), 0.35 * (1 - out));
+          }
         }
-      }
 
-      // Active child heads: delicate pinpoint silver tips (zero allocations)
-      const cStarts = childStarts[si];
-      const cEnds = childEnds[si];
-      const chList = st.children;
-      for (let ci = 0; ci < chList.length; ci++) {
-        const cStart = cStarts[ci];
-        if (t < cStart) continue;
-        const cEnd = cEnds[ci];
-        if (t > cEnd + 0.08) continue;
-        const chOut = clamp01((t - cEnd) / 0.08);
-        const chLive = 1 - chOut;
-        const chHead = headAtPathInto(chList[ci], t < cEnd ? t : cEnd, tmpHead);
-        const airScale = chHead.kind === 1 ? 0.45 : 1.0;
-        if (isChrome) {
-          addHead(chHead.x, chHead.y, 1.5 * k * airScale, 0.45 * chLive * airScale);
-        } else {
-          addHead(chHead.x, chHead.y, 1.3 * k * airScale, 0.55 * chLive * airScale);
+        // Active child heads: round bead core 1.2 css px, corona 4 px, no sparks (zero allocations)
+        if (t > st.tb + 0.09) continue;
+        const cStarts = childStarts[si];
+        const cEnds = childEnds[si];
+        const chList = st.children;
+        for (let ci = 0; ci < chList.length; ci++) {
+          const cStart = cStarts[ci];
+          if (t < cStart) continue;
+          const cEnd = cEnds[ci];
+          if (t > cEnd + 0.08) continue;
+          const chOut = clamp01((t - cEnd) / 0.08);
+          const chLive = 1 - chOut;
+          const chHead = headAtPathInto(chList[ci], t < cEnd ? t : cEnd, tmpHead);
+          const airScale = chHead.kind === 1 ? 0.45 : 1.0;
+          if (isChrome) {
+            addHead(chHead.x, chHead.y, 2.2 * k * airScale, 0.36 * chLive * airScale, 0.45, 0.14);
+          } else {
+            addHead(
+              chHead.x,
+              chHead.y,
+              hd.childCoronaRadiusPx * airScale,
+              (isDom ? 0.48 : 0.36) * chLive * airScale,
+              hd.childCoreRadiusPx / hd.childCoronaRadiusPx,
+              hd.childCoronaAlpha,
+            );
+          }
         }
       }
-    }
     }
 
     // 6. Silver shuttle boat + bobbin + comet tail during the 5 ribbon passes
@@ -2530,10 +2716,10 @@ export function createLoomRenderer(canvas: HTMLCanvasElement): LoomRenderer | nu
       headPosAttr!.updateRanges.length = 0;
       headPosAttr!.updateRanges.push(headPosRange);
       headPosAttr!.needsUpdate = true;
-      headSizeRange.count = headCount * 2;
-      headSizeAttr!.updateRanges.length = 0;
-      headSizeAttr!.updateRanges.push(headSizeRange);
-      headSizeAttr!.needsUpdate = true;
+      headParamRange.count = headCount * 4;
+      headParamAttr!.updateRanges.length = 0;
+      headParamAttr!.updateRanges.push(headParamRange);
+      headParamAttr!.needsUpdate = true;
     }
     headGeo!.setDrawRange(0, headCount);
 

@@ -9,6 +9,8 @@ import { silkFragment, silkVertex } from './silk-shaders';
 import { velvetFragment, velvetMoteFragment, velvetMoteVertex, velvetVertex } from './velvet-shaders';
 import { buildVelvetTile } from './velvet-tile';
 
+export type SilkFallbackReason = 'context-lost' | 'error' | 'slow';
+
 export interface SilkRendererOptions {
   points: RibbonPoint[];
   ribbonText: string;
@@ -26,7 +28,7 @@ export interface SilkRendererOptions {
   /** Hero callers can suspend drawing until scrolling settles. Default false. */
   pauseWhileScrolling?: boolean;
   onReady?: () => void;
-  onFallback: () => void;
+  onFallback: (reason: SilkFallbackReason) => void;
 }
 
 export interface SilkFrame { phase: number; offset: number }
@@ -246,9 +248,9 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
     scene.add(mesh, neonEdges);
 
     const stop = () => { cancelAnimationFrame(raf); raf = 0; last = null; dirty = true; };
-    const fallback = () => {
+    const fallback = (reason: SilkFallbackReason) => {
       if (disposed || failed) return;
-      failed = true; onTip = undefined; stop(); options.onFallback();
+      failed = true; onTip = undefined; stop(); options.onFallback(reason);
     };
     const canDraw = () => !disposed && !failed && !document.hidden && visible && !paused && !scrolling &&
       (hasPath || needsClear) && !!uniforms.uText.value && (!usingVelvet || !still || dirty);
@@ -260,7 +262,7 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         velvet.group.visible = hasPath;
         if (hasPath) velvet.update(currentPoints, velvetTime, weave, still, uniforms.uProgress.value);
       }
-      try { renderer.render(scene, camera); } catch { fallback(); return false; }
+      try { renderer.render(scene, camera); } catch { fallback('error'); return false; }
       if (onTip && hasPath) {
         ribbonTipAt(currentPoints, uniforms.uProgress.value, tip);
         onTip(tip[0], tip[1], tip[2], tip[3]);
@@ -271,8 +273,8 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       if (!canDraw()) stop();
       else if (!raf) raf = requestAnimationFrame(frame);
     };
-    // Velvet stands still under reduced motion, and on a GPU too slow to animate it, except while the loom weaves it.
-    const syncStill = () => { still = reducedStill || (slowVelvet && !weave); };
+    // Velvet stands still only under reduced motion.
+    const syncStill = () => { still = reducedStill; };
     const onMotionChange = () => {
       reducedStill = motionQuery?.matches ?? false;
       syncStill();
@@ -288,10 +290,10 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         if (activeMs >= 1000) {
           measured = true;
           if (!shouldUseSilk({ webgl: true, reducedMotion: false, averageFrameMs: activeMs / samples })) {
-            // Velvet keeps its look on a slow GPU as one still draw (the loom handoff still animates it);
-            // the other materials take the SVG fallback.
-            if (!usingVelvet) { fallback(); return; }
-            slowVelvet = true; syncStill(); dirty = true;
+            // Velvet never stills on a slow GPU; it keeps advancing at the lite draw cadence.
+            // Other materials keep the SVG fallback.
+            if (!usingVelvet) { fallback('slow'); return; }
+            slowVelvet = true;
           }
         }
       }
@@ -302,7 +304,9 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
       if (usingVelvet && !still) velvetTime += delta / 1000;
       uniforms.uOffset.value = offset;
       sinceDraw += delta;
-      if (externalFrame ? dirty : (!lite || dirty || sinceDraw >= LITE_IDLE_FRAME_MS)) {
+      const throttled = lite || (usingVelvet && slowVelvet);
+      const weaving = usingVelvet && weave !== null;
+      if (externalFrame ? (dirty || weaving) : (!throttled || dirty || sinceDraw >= LITE_IDLE_FRAME_MS)) {
         // Reuse the path, scratch buffers and GPU attributes. Paused time never
         // advances the roll, and lite mode only refills on an actual draw.
         if (!usingVelvet && hasPath && (stripDirty || (!externalFrame && twistSpeed !== 0))) updateStrip();
@@ -429,14 +433,14 @@ export function createSilkRenderer(canvas: HTMLCanvasElement, options: SilkRende
         fabricKey = key;
         dirty = true;
         updateRepeat(tileWidth, tileHeight); sync();
-      } catch { if (ticket === revision) fallback(); }
+      } catch { if (ticket === revision) fallback('error'); }
     }
     const onScroll = () => {
       if (!options.pauseWhileScrolling) return;
       scrolling = true; sync(); clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => { scrolling = false; sync(); }, 180);
     };
-    const onContextLost = (event: Event) => { event.preventDefault(); fallback(); };
+    const onContextLost = (event: Event) => { event.preventDefault(); fallback('context-lost'); };
     const intersection = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver((entries) => {
       visible = entries[0]?.isIntersecting ?? false; sync();
     });

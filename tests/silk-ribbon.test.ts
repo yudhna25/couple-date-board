@@ -505,29 +505,82 @@ describe('silk renderer lifecycle', () => {
     const { controller, canvas } = await start(fallback);
     for (let time = 0; time <= 1050; time += 30) tick(time);
     expect(fallback).toHaveBeenCalledTimes(1);
+    expect(fallback).toHaveBeenCalledWith('slow');
     expect(frames.size).toBe(0);
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     expect(fallback).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
-  it('stills a slow velvet ribbon instead of falling back, and keeps it weaving while the loom drives it', async () => {
+  it('keeps a slow velvet ribbon moving at the lite cadence', async () => {
+    const { LITE_IDLE_FRAME_MS } = await import('@/lib/physics');
     const fallback = vi.fn();
     const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
     doc.createElement = vi.fn(() => ({ getContext: () => new Proxy({}, any), width: 0, height: 0 }));
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
     vi.stubGlobal('Path2D', class {});
-    const { controller } = await start(fallback, { artStyle: 'gothic' });
+    const { controller } = await start(fallback, { artStyle: 'gothic', lite: false });
     for (let i = 0; i < 8; i++) await Promise.resolve();
     for (let time = 0; time <= 1050; time += 30) tick(time);
     expect(fallback).not.toHaveBeenCalled();
     const render = gpu.instances[0].render;
-    tick(1080);
-    const stilled = render.mock.calls.length;
-    tick(1110); tick(1140);
-    expect(render.mock.calls.length).toBe(stilled);
-    // The loom sends a new weave every frame.
-    for (const time of [1170, 1200]) { controller.setWeave!({ lanes: [time - 1000, 300, -1, 300, -1], form: -1, amp: 0 }); tick(time); }
-    expect(render.mock.calls.length).toBeGreaterThanOrEqual(stilled + 2);
+    const scene = render.mock.calls[0][0] as import('three').Scene;
+    const velvetGroup = scene.children[2] as import('three').Group;
+    const velvetMesh = velvetGroup.children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    const startTime = velvetMesh.material.uniforms.uTime.value as number;
+    const drawTimes: number[] = [];
+    let prevCalls = render.mock.calls.length;
+    for (let time = 1066; time <= 1400; time += 16) {
+      tick(time);
+      if (render.mock.calls.length > prevCalls) {
+        drawTimes.push(time);
+        prevCalls = render.mock.calls.length;
+      }
+    }
+    expect(drawTimes.length).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < drawTimes.length; i++) {
+      expect(drawTimes[i] - drawTimes[i - 1]).toBeGreaterThanOrEqual(LITE_IDLE_FRAME_MS);
+    }
+    expect(velvetMesh.material.uniforms.uTime.value).toBeGreaterThan(startTime + 0.25);
+    controller.dispose();
+  });
+  it('a velvet ribbon stands still only under reduced motion', async () => {
+    const fallback = vi.fn();
+    const any: ProxyHandler<object> = { get: (_t, key) => key === 'measureText' ? (s: string) => ({ width: s.length * 30, actualBoundingBoxAscent: 80, actualBoundingBoxDescent: 20 }) : (key === 'canvas' ? {} : vi.fn()), set: () => true };
+    doc.createElement = vi.fn(() => ({ getContext: () => new Proxy({}, any), width: 0, height: 0 }));
+    const motionListeners = new Set<() => void>();
+    const motionQuery = {
+      matches: false,
+      addEventListener: (_: string, fn: () => void) => motionListeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => motionListeners.delete(fn),
+    };
+    vi.stubGlobal('matchMedia', () => motionQuery);
+    vi.stubGlobal('Path2D', class {});
+    const { controller } = await start(fallback, { artStyle: 'gothic', lite: false });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    // Even after slow frames, velvet keeps moving when reduced motion is off.
+    for (let time = 0; time <= 1200; time += 30) tick(time);
+    const render = gpu.instances[0].render;
+    const scene = render.mock.calls[0][0] as import('three').Scene;
+    const velvetMesh = (scene.children[2] as import('three').Group).children[0] as import('three').Mesh<import('three').BufferGeometry, import('three').ShaderMaterial>;
+    const movingTime = velvetMesh.material.uniforms.uTime.value as number;
+    expect(movingTime).toBeGreaterThan(1.0);
+    expect(frames.size).toBe(1);
+    // Turning on reduced motion draws one still frame and stops advancing.
+    motionQuery.matches = true;
+    motionListeners.forEach((fn) => fn());
+    tick(1260);
+    const stilledCalls = render.mock.calls.length;
+    expect(velvetMesh.material.uniforms.uTime.value).toBe(6);
+    expect(velvetMesh.material.uniforms.uSparkle.value).toBe(0);
+    expect(frames.size).toBe(0);
+    tick(1320); tick(1400);
+    expect(render.mock.calls.length).toBe(stilledCalls);
+    // Turning reduced motion off resumes animation.
+    motionQuery.matches = false;
+    motionListeners.forEach((fn) => fn());
+    tick(1460); tick(1520);
+    expect(render.mock.calls.length).toBeGreaterThan(stilledCalls);
+    expect(frames.size).toBe(1);
     controller.dispose();
   });
   it('falls back immediately on context loss without waiting for slow-frame detection', async () => {
@@ -535,6 +588,7 @@ describe('silk renderer lifecycle', () => {
     const { controller, canvas } = await start(fallback);
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     expect(fallback).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledWith('context-lost');
     expect(frames.size).toBe(0);
     controller.dispose();
   });
