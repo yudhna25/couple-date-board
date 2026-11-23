@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { ArtWorldProvider } from '@/components/ArtWorldProvider';
 import { AuthPinGate } from '@/components/AuthPinGate';
+import { FLAME_CORE, FLAME_OUTER } from '@/components/gothic/GothicNavigation';
 import { NavigationShell } from '@/components/NavigationShell';
 import type { ArtStyle, PartnerProfile } from '@/types/domain';
 
@@ -42,6 +43,16 @@ it('marks the current tab with a flickering white flame instead of the pink rhom
   expect(css).toMatch(/:not\(\.rm\)[^{]*\.gothic-tab-flame[^{]*\{[^}]*animation:[^}]*gothic-candle-sway/);
   expect(css).toMatch(/@keyframes gothic-candle-sway/);
   expect(css).toMatch(/@keyframes gothic-candle-flicker/);
+});
+
+it('marks primary buttons such as "Chấm điểm buổi hẹn" with the same white flame (Jue, 23/11)', () => {
+  const css = readFileSync('src/worlds/gothic/skin.css', 'utf8');
+  const marker = css.match(/\.tactile-btn:is\(\.hot, \.ink, \[type='submit'\]\)::before\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(marker).not.toContain('--gothic-accent');
+  expect(marker).toContain('data:image/svg+xml');
+  expect(marker).toContain(FLAME_OUTER);
+  expect(marker).toContain(FLAME_CORE);
+  expect(css).toMatch(/:not\(\.rm\) \.tactile-btn:is\(\.hot, \.ink, \[type='submit'\]\)::before\s*\{[^}]*gothic-candle-sway/);
 });
 
 it('keeps the thorn-ringed create button, partner switch, and notification slot', () => {
